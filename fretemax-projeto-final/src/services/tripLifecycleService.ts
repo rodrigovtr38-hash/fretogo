@@ -74,11 +74,18 @@ export class TripLifecycleService {
     const functions = getFunctions(db.app);
     const validarPinDaEtapa = httpsCallable(functions, 'validarPinDaEtapa');
     
+    let resultado: any;
     try {
-      await validarPinDaEtapa({ freteId, pin });
+      resultado = await validarPinDaEtapa({ freteId, pin });
     } catch (error: any) {
       console.error('[CTO-Log] Erro na validação de PIN no backend:', error);
       throw new Error(error.message || 'Falha sistêmica ao comunicar com o servidor central.');
+    }
+    // Etapa 0.3: PIN incorreto ou bloqueado volta como { success: false } (o servidor
+    // precisa gravar a tentativa, então não lança erro). Antes isso era tratado como
+    // sucesso e o motorista não via o aviso de PIN incorreto.
+    if (resultado?.data?.success === false) {
+      throw new Error(resultado.data.message || 'PIN incorreto.');
     }
   }
 

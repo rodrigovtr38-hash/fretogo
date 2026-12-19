@@ -3,6 +3,7 @@
 // Configuração de testes isolada do build (não carrega o plugin PWA).
 // - tests/unit  → testes rápidos, sem emulador
 // - tests/rules → regras do Firestore, exigem o emulador (npm run test:rules)
+// - tests/functions → Cloud Functions contra o emulador (npm run test:functions)
 // =========================================================
 
 import { defineConfig } from 'vitest/config';
@@ -19,7 +20,7 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     testTimeout: 20000,
     hookTimeout: 30000,
-    // Os testes de regras compartilham o mesmo emulador: executar em série.
+    // Os testes de regras e de functions usam o emulador: executar em série.
     fileParallelism: false,
   },
 });
