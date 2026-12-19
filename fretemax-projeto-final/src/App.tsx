@@ -4,19 +4,13 @@
 // O Motorista agora está corretamente envelopado pelo seu Contexto nativo.
 // =========================================================
 
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 
 import ErrorBoundary from './components/ErrorBoundary';
 import AppShell from './layouts/AppShell';
 
-import Home from './pages/Home';
-import Cliente from './pages/Cliente';
-import Motorista from './pages/Motorista';
-import Admin from './pages/Admin';
-
-import { ClientProvider } from './context/ClientContext';
-import { DriverProvider } from './context/DriverContext'; // 🔥 CTO FIX: Importação do Provedor do Motorista
+import AppRoutes from './routes/AppRoutes';
 
 // =========================================================
 // INJEÇÃO DA INTELIGÊNCIA ARTIFICIAL (FTI)
@@ -100,61 +94,8 @@ export default function App() {
     <BrowserRouter>
       <ErrorBoundary>
         <AppShell>
-          <Routes>
-
-            {/* ======================================================
-                PORTAL UNIFICADO (Landing Page B2B/B2C)
-            ====================================================== */}
-            <Route path="/" element={<Home />} />
-
-            {/* ======================================================
-                MÓDULO: EMBARCADOR (Empresas / B2B)
-            ====================================================== */}
-            <Route 
-              path="/cliente" 
-              element={
-                <ClientProvider>
-                  <Cliente />
-                </ClientProvider>
-              } 
-            />
-
-            {/* ======================================================
-                MÓDULO: TRANSPORTADOR (Motoristas / Agregados)
-                🔥 CTO FIX: Rota do Motorista agora envelopada pelo DriverProvider
-            ====================================================== */}
-            <Route 
-              path="/motorista" 
-              element={
-                <DriverProvider>
-                  <Motorista />
-                </DriverProvider>
-              } 
-            />
-
-            {/* ======================================================
-                MÓDULO: TORRE DE CONTROLE (Admin)
-            ====================================================== */}
-            <Route path="/admin" element={<Admin />} />
-
-            {/* ======================================================
-                REDIRECIONAMENTOS DE SEO E LINKS ANTIGOS
-            ====================================================== */}
-            <Route path="/contratar" element={<Navigate to="/cliente" replace />} />
-            <Route path="/simular" element={<Navigate to="/cliente" replace />} />
-            <Route path="/frete" element={<Navigate to="/cliente" replace />} />
-            <Route path="/cargas" element={<Navigate to="/cliente" replace />} />
-            
-            <Route path="/parceiros" element={<Navigate to="/motorista" replace />} />
-            <Route path="/motoristas" element={<Navigate to="/motorista" replace />} />
-            <Route path="/radar" element={<Navigate to="/motorista" replace />} />
-
-            {/* ======================================================
-                FALLBACK (Página 404 Catcher)
-            ====================================================== */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-
-          </Routes>
+          {/* Rotas: src/routes/AppRoutes.tsx (etapa 1.2) */}
+          <AppRoutes />
 
           {/* ======================================================
               MOTOR NEURAL (FTI) - ASSISTENTE FLUTUANTE GLOBAL

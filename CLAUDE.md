@@ -13,6 +13,15 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
 - Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`).
 
+## Rotas e conta única (etapa 1.2)
+- Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.
+- **Rotas que não podem mudar**: `/cliente` (retorno do Mercado Pago em `/cliente?order=<freteId>`, ver `api/pagamento.js`), `/motorista` (`start_url` dos PWAs instalados), `/admin` e os 7 redirecionamentos antigos (`REDIRECIONAMENTOS_LEGADOS`). Coberto por `tests/unit/navegacao.test.tsx`.
+- Conta única: `/entrar` e `/inicio` ficam dentro do `ContaLayout` (`ContaProvider`). `/cliente`, `/motorista` e `/admin` ainda usam o login próprio e não dependem do provedor.
+- Regras da conta (opções do `/inicio`, `decidirAcesso`, `destinoSeguro`) em `src/lib/conta.ts`, sem Firebase. Telas usam `useConta()` de `src/context/contaContexto.ts`; nos testes, injeta-se uma conta simulada por esse contexto.
+- Se `usuarios/{uid}` não puder ser lido (regras ou funções da 1.1 não publicadas), a conta fica `indisponivel` e o `/inicio` mostra só os atalhos antigos.
+- A matriz de papéis do app (`src/lib/permissoesOrganizacao.ts`) é cópia da do servidor; `tests/unit/conta.test.ts` falha se divergirem.
+- AdSense: só na página pública (injetado pela Home). O `index.html` guarda apenas a meta de identificação da conta.
+
 ## Testes (rodar dentro de `fretemax-projeto-final/`)
 ```
 npm run type-check      # falha só com erro NOVO; 16 erros antigos estão em tsc-baseline.txt
@@ -23,6 +32,7 @@ npm run test:functions  # emulador do Firestore
 npm run test:integracao # emuladores do Firestore e do Auth
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). Projeto de teste: `demo-fretogo` (nunca um projeto real).
+Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
 `tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 40). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não converter em `skip` para obter CI verde.
 
