@@ -8,17 +8,12 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import crypto from 'crypto';
+import { isQAToken } from './_lib/autorizacao.js';
 
 const CHECKOUT_TTL_MS = 15 * 60 * 1000;
 const CHECKOUT_LOCK_MS = 30 * 1000;
 const REQUEST_TIMEOUT_MS = 12000;
 const MERCADO_PAGO_HOSTS = ['mercadopago.com', 'mercadopago.com.br'];
-
-// Contas autorizadas para gerar fretes de homologação sem MP Real
-const AUTHORIZED_SANDBOX_ACCOUNTS = new Set([
-  'contato@fretogo.com.br',
-  'rodrigovtr38@gmail.com',
-]);
 
 let firebaseServices = null;
 
@@ -220,10 +215,9 @@ export default async function handler(req, res) {
 
     // ===============================================================
     // FLUXO QA: APROVAÇÃO SIMULADA DE FRETE SEM CUSTO
-    // Somente para emails autorizados na matriz de sandbox do servidor.
+    // Somente para contas de QA (claim isQA; e-mails legados na transição).
     // ===============================================================
-    const normalizedEmail = String(decodedToken.email || '').trim().toLowerCase();
-    const isAuthorizedSandbox = decodedToken.email_verified === true && AUTHORIZED_SANDBOX_ACCOUNTS.has(normalizedEmail);
+    const isAuthorizedSandbox = isQAToken(decodedToken);
 
     if (isAuthorizedSandbox) {
       const qaTransactionId = `QA_BYPASS_${crypto.randomUUID()}`;

@@ -8,6 +8,7 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 import { eventBusService, AppEvents } from './eventBusService';
+import { isAdminUsuario, lerClaims } from '../lib/autorizacao';
 
 type PaymentPayload = {
   valor: number;
@@ -30,7 +31,6 @@ type CheckoutResponse = {
   error?: unknown;
 };
 
-const ADMIN_UID = 'uV1yeZoGfhZTRWDVL1CnMW6b6NY2';
 const ELIGIBLE_PAYMENT_STATUSES = new Set(['aguardando_pagamento']);
 const MERCADO_PAGO_HOSTS = new Set(['mercadopago.com', 'mercadopago.com.br']);
 
@@ -206,7 +206,8 @@ class PaymentService {
 
       const freteData = freteSnap.data();
       const isOwner = freteData.clienteId === currentUser.uid;
-      const isAdmin = currentUser.uid === ADMIN_UID;
+      // Etapa 0.4: admin centralizado (claim admin ou UID legado). O /api/reembolso decide de fato.
+      const isAdmin = isAdminUsuario(currentUser, await lerClaims(currentUser));
       if (!isOwner && !isAdmin) return false;
 
       const idToken = await currentUser.getIdToken();

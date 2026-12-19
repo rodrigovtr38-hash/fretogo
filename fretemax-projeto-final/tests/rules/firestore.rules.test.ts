@@ -434,3 +434,50 @@ describe('F5: dados de frete e localização restritos', () => {
     await assertSucceeds(getDoc(doc(db(MOTORISTA), 'motoristas_online', MOTORISTA)));
   });
 });
+
+// ---------------------------------------------------------
+// 4) ETAPA 0.4: identificação única de administradores e QA
+// ---------------------------------------------------------
+describe('etapa 0.4: Torre e QA por claims', () => {
+  const comClaims = (uid: string, claims: Record<string, unknown>) =>
+    env.authenticatedContext(uid, claims).firestore();
+
+  it('claim admin dá acesso de Torre (ler secrets, cadastros e enviar como Torre)', async () => {
+    const torre = comClaims('torre_nova', { admin: true });
+    await assertSucceeds(getDoc(doc(torre, 'fretes/frete_ativo/secrets/pins')));
+    await assertSucceeds(getDoc(doc(torre, 'motoristas_cadastros', MOTORISTA)));
+    await assertSucceeds(addDoc(collection(torre, 'fretes/frete_ativo/chat'), mensagem('admin', { nome: 'Operador da Torre' })));
+  });
+
+  it('o UID legado da Torre continua com acesso (transição, sem claim)', async () => {
+    const { ADMIN_UIDS_LEGADOS } = await import('../../src/lib/autorizacao');
+    const torreLegada = db(ADMIN_UIDS_LEGADOS[0]);
+    await assertSucceeds(getDoc(doc(torreLegada, 'fretes/frete_ativo/secrets/pins')));
+    await assertSucceeds(getDoc(doc(torreLegada, 'motoristas_cadastros', MOTORISTA)));
+  });
+
+  it('usuário comum, ou com admin diferente de true, não é Torre', async () => {
+    for (const claims of [{}, { admin: false }, { admin: 'true' }, { role: 'admin' }]) {
+      const usuario = comClaims('usuario_comum', claims);
+      await assertFails(getDoc(doc(usuario, 'fretes/frete_ativo/secrets/pins')));
+      await assertFails(addDoc(collection(usuario, 'fretes/frete_ativo/chat'), mensagem('admin')));
+    }
+  });
+
+  it('claim isQA dá o acesso de homologação', async () => {
+    await assertSucceeds(getDocs(collection(comClaims('qa_novo', { isQA: true }), 'analytics_demand')));
+    await assertFails(getDocs(collection(comClaims('qa_falso', { isQA: 'sim' }), 'analytics_demand')));
+  });
+
+  it('e-mail legado de QA só vale verificado', async () => {
+    const { QA_EMAILS_LEGADOS } = await import('../../src/lib/autorizacao');
+    const email = QA_EMAILS_LEGADOS[0];
+    await assertSucceeds(getDocs(collection(comClaims('qa_legado', { email, email_verified: true }), 'analytics_demand')));
+    await assertFails(getDocs(collection(comClaims('qa_nao_verificado', { email, email_verified: false }), 'analytics_demand')));
+  });
+
+  it('auditoria de permissões não é acessível pelo app, nem pela Torre', async () => {
+    await assertFails(getDocs(collection(comClaims('torre_nova', { admin: true }), 'auditoria_permissoes')));
+    await assertFails(addDoc(collection(db(CLIENTE), 'auditoria_permissoes'), { x: 1 }));
+  });
+});

@@ -72,3 +72,6 @@ jobs:
 
       - name: Testes das Cloud Functions (emulador)
         run: npm run test:functions
+
+      - name: Testes de integração do /api e scripts (emuladores)
+        run: npm run test:integracao
