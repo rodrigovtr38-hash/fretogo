@@ -1,0 +1,278 @@
+// =========================================================
+// NOME DO ARQUIVO: src/lib/conta.ts
+// Etapa 1.2: regras puras da conta única (sem Firebase).
+// - Que opções a área inicial (/inicio) mostra para cada conta.
+// - Quem pode entrar em cada rota protegida.
+// - Destino seguro depois do login (sem redirecionamento para fora do app).
+// Modelo de dados: docs/modelo-dados-1.1.md. Testes: tests/unit/conta.test.ts.
+// =========================================================
+
+import { temPermissaoOrganizacao } from './permissoesOrganizacao';
+
+/**
+ * carregando   → ainda lendo o login ou os dados.
+ * anonimo      → sem login.
+ * sem_registro → logado, mas sem usuarios/{uid} (precisa completar o cadastro).
+ * pronto       → logado e registrado.
+ * indisponivel → logado, mas o cadastro novo não pôde ser lido (ex.: regras
+ *                ou funções da etapa 1.1 ainda não publicadas). A área inicial
+ *                mostra só os caminhos antigos, que continuam funcionando.
+ */
+export type EstadoConta = 'carregando' | 'anonimo' | 'sem_registro' | 'pronto' | 'indisponivel';
+
+export interface MotoristaResumo {
+  /** Status do cadastro legado (motoristas_cadastros), fonte da aprovação. */
+  status: string;
+  nome?: string | null;
+  telefone?: string | null;
+}
+
+export interface OrganizacaoResumo {
+  id: string;
+  nome: string;
+  papel: string;
+  statusMembro: string;
+  modulos: { fretes: boolean; servicos: boolean };
+  papeis: { contratante: boolean; prestadora: boolean };
+  verificacao: string;
+}
+
+export interface UsuarioResumo {
+  nome: string | null;
+  telefone: string | null;
+  prestador: { habilitada: boolean; status: string } | null;
+}
+
+export interface ResumoConta {
+  estado: EstadoConta;
+  uid: string | null;
+  email: string | null;
+  nomeExibicao: string | null;
+  usuario: UsuarioResumo | null;
+  motorista: MotoristaResumo | null;
+  organizacoes: OrganizacaoResumo[];
+  isAdmin: boolean;
+}
+
+export const CONTA_ANONIMA: ResumoConta = Object.freeze({
+  estado: 'anonimo',
+  uid: null,
+  email: null,
+  nomeExibicao: null,
+  usuario: null,
+  motorista: null,
+  organizacoes: [],
+  isAdmin: false,
+}) as ResumoConta;
+
+// ---------------------------------------------------------
+// Conversão dos documentos do Firestore (dados não confiáveis do banco)
+// ---------------------------------------------------------
+const texto = (valor: unknown): string | null => (typeof valor === 'string' && valor.trim() ? valor.trim() : null);
+
+export function resumirUsuario(dados: Record<string, any> | null | undefined): UsuarioResumo | null {
+  if (!dados) return null;
+  const prestador = dados.atividades?.prestador;
+  return {
+    nome: texto(dados.nome),
+    telefone: texto(dados.telefone),
+    prestador: prestador?.habilitada === true ? { habilitada: true, status: texto(prestador.status) || 'pendente' } : null,
+  };
+}
+
+export function resumirMotorista(dados: Record<string, any> | null | undefined): MotoristaResumo | null {
+  if (!dados) return null;
+  return {
+    status: texto(dados.status) || 'pendente',
+    nome: texto(dados.nome),
+    telefone: texto(dados.telefone) || texto(dados.whatsapp),
+  };
+}
+
+export function resumirOrganizacao(
+  id: string,
+  org: Record<string, any> | null | undefined,
+  membro: Record<string, any> | null | undefined,
+): OrganizacaoResumo | null {
+  if (!org || !membro) return null;
+  return {
+    id,
+    nome: texto(org.nomeFantasia) || texto(org.razaoSocial) || 'Empresa',
+    papel: texto(membro.papel) || '',
+    statusMembro: texto(membro.status) || '',
+    modulos: { fretes: org.modulos?.fretes === true, servicos: org.modulos?.servicos === true },
+    papeis: { contratante: org.papeis?.contratante === true, prestadora: org.papeis?.prestadora === true },
+    verificacao: texto(org.verificacao?.status) || 'pendente',
+  };
+}
+
+// ---------------------------------------------------------
+// Área inicial
+// ---------------------------------------------------------
+export type SituacaoOpcao = 'disponivel' | 'em_analise' | 'recusado' | 'em_breve';
+
+export interface AcaoInicio {
+  id: string;
+  rotulo: string;
+  /** Rota interna; null quando a ação ainda não existe (situação em_breve). */
+  destino: string | null;
+  situacao: SituacaoOpcao;
+}
+
+export interface GrupoInicio {
+  id: string;
+  titulo: string;
+  descricao: string;
+  /** Aviso curto sobre a situação do cadastro, quando houver. */
+  aviso: string | null;
+  acoes: AcaoInicio[];
+}
+
+const AVISO_ANALISE = 'Seu cadastro está em análise. Avisaremos quando for aprovado.';
+const AVISO_RECUSADO = 'Seu cadastro não foi aprovado. Fale com o suporte para revisar.';
+const AVISO_SUSPENSO = 'Seu cadastro está suspenso. Fale com o suporte.';
+
+function situacaoDoStatus(status: string): { situacao: SituacaoOpcao; aviso: string | null } {
+  if (status === 'aprovado' || status === 'aprovada') return { situacao: 'disponivel', aviso: null };
+  if (status === 'recusado' || status === 'recusada') return { situacao: 'recusado', aviso: AVISO_RECUSADO };
+  if (status === 'suspenso' || status === 'suspensa') return { situacao: 'recusado', aviso: AVISO_SUSPENSO };
+  return { situacao: 'em_analise', aviso: AVISO_ANALISE };
+}
+
+/** Caminhos que já existiam antes do cadastro único: sempre disponíveis. */
+function gruposLegados(): GrupoInicio[] {
+  return [
+    {
+      id: 'fretes_motorista',
+      titulo: 'Encontrar fretes',
+      descricao: 'Para motoristas: veja fretes compatíveis com o seu veículo.',
+      aviso: null,
+      acoes: [{ id: 'encontrar_fretes', rotulo: 'Encontrar fretes', destino: '/motorista', situacao: 'disponivel' }],
+    },
+    {
+      id: 'contratar_frete',
+      titulo: 'Contratar frete',
+      descricao: 'Para quem precisa transportar uma carga.',
+      aviso: null,
+      acoes: [{ id: 'publicar_frete', rotulo: 'Publicar frete', destino: '/cliente', situacao: 'disponivel' }],
+    },
+  ];
+}
+
+export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
+  if (conta.estado === 'indisponivel') return gruposLegados();
+  if (conta.estado !== 'pronto') return [];
+
+  const grupos: GrupoInicio[] = [];
+
+  // Motorista: a aprovação continua vindo de motoristas_cadastros.
+  if (conta.motorista) {
+    const { situacao, aviso } = situacaoDoStatus(conta.motorista.status);
+    grupos.push({
+      id: 'fretes_motorista',
+      titulo: 'Encontrar fretes',
+      descricao: 'Fretes compatíveis com o seu veículo.',
+      aviso,
+      acoes: [{
+        id: 'encontrar_fretes',
+        rotulo: situacao === 'disponivel' ? 'Encontrar fretes' : 'Ver meu cadastro de motorista',
+        destino: '/motorista',
+        situacao,
+      }],
+    });
+  }
+
+  // Prestador de serviços operacionais: feed na Fase 3.
+  if (conta.usuario?.prestador) {
+    const { aviso } = situacaoDoStatus(conta.usuario.prestador.status);
+    grupos.push({
+      id: 'servicos_prestador',
+      titulo: 'Encontrar serviços',
+      descricao: 'Serviços perto de você, conforme sua região, função e disponibilidade.',
+      aviso,
+      acoes: [{ id: 'encontrar_servicos', rotulo: 'Encontrar serviços', destino: null, situacao: 'em_breve' }],
+    });
+  }
+
+  // Empresas em que a pessoa é membro ativo.
+  for (const org of conta.organizacoes) {
+    if (org.statusMembro !== 'ativo') continue;
+    const podePublicar = temPermissaoOrganizacao(org.papel, 'operacoes.publicar');
+    const acoes: AcaoInicio[] = [];
+    if (org.modulos.fretes && podePublicar) {
+      acoes.push({ id: `publicar_frete:${org.id}`, rotulo: 'Publicar frete', destino: '/cliente', situacao: 'disponivel' });
+    }
+    if (org.modulos.servicos && podePublicar) {
+      acoes.push({ id: `solicitar_servicos:${org.id}`, rotulo: 'Solicitar ajudantes', destino: null, situacao: 'em_breve' });
+    }
+    acoes.push({ id: `area_empresa:${org.id}`, rotulo: 'Área da empresa', destino: null, situacao: 'em_breve' });
+    grupos.push({
+      id: `empresa:${org.id}`,
+      titulo: org.nome,
+      descricao: `Você participa como ${rotuloPapel(org.papel)}.`,
+      aviso: org.verificacao === 'aprovada' ? null : situacaoDoStatus(org.verificacao).aviso,
+      acoes,
+    });
+  }
+
+  // Quem ainda não tem empresa continua publicando pelo fluxo atual.
+  if (!conta.organizacoes.some(org => org.statusMembro === 'ativo')) {
+    grupos.push({
+      id: 'contratar_frete',
+      titulo: 'Contratar frete',
+      descricao: 'Para quem precisa transportar uma carga.',
+      aviso: null,
+      acoes: [
+        { id: 'publicar_frete', rotulo: 'Publicar frete', destino: '/cliente', situacao: 'disponivel' },
+        { id: 'cadastrar_empresa', rotulo: 'Cadastrar minha empresa', destino: null, situacao: 'em_breve' },
+      ],
+    });
+  }
+
+  // Atividades que a pessoa ainda pode habilitar.
+  const habilitar: AcaoInicio[] = [];
+  if (!conta.motorista) habilitar.push({ id: 'quero_fretes', rotulo: 'Quero trabalhar com fretes', destino: '/motorista', situacao: 'disponivel' });
+  if (!conta.usuario?.prestador) habilitar.push({ id: 'quero_servicos', rotulo: 'Quero trabalhar em serviços', destino: null, situacao: 'em_breve' });
+  if (habilitar.length) {
+    grupos.push({ id: 'habilitar', titulo: 'Trabalhar com o FRETOGO', descricao: 'Você pode ter mais de uma atividade na mesma conta.', aviso: null, acoes: habilitar });
+  }
+
+  if (conta.isAdmin) {
+    grupos.push({
+      id: 'torre',
+      titulo: 'Torre de Controle',
+      descricao: 'Acompanhamento das operações.',
+      aviso: null,
+      acoes: [{ id: 'torre', rotulo: 'Abrir Torre de Controle', destino: '/admin', situacao: 'disponivel' }],
+    });
+  }
+
+  return grupos;
+}
+
+export function rotuloPapel(papel: string): string {
+  return ({ dono: 'dono', gestor: 'gestor', operador: 'operador', financeiro: 'financeiro' } as Record<string, string>)[papel] || 'membro';
+}
+
+// ---------------------------------------------------------
+// Proteção de rotas
+// ---------------------------------------------------------
+export type RequisitoRota = 'login' | 'registro' | 'admin';
+export type DecisaoAcesso = 'carregando' | 'entrar' | 'completar' | 'negado' | 'ok';
+
+export function decidirAcesso(conta: Pick<ResumoConta, 'estado' | 'isAdmin'>, requisito: RequisitoRota): DecisaoAcesso {
+  if (conta.estado === 'carregando') return 'carregando';
+  if (conta.estado === 'anonimo') return 'entrar';
+  if (requisito === 'admin') return conta.isAdmin ? 'ok' : 'negado';
+  if (requisito === 'registro' && conta.estado === 'sem_registro') return 'completar';
+  if (requisito === 'registro' && conta.estado === 'indisponivel') return 'negado';
+  return 'ok';
+}
+
+/** Só aceita caminho interno do app; qualquer outra coisa volta para /inicio. */
+export function destinoSeguro(voltar: unknown): string {
+  if (typeof voltar !== 'string') return '/inicio';
+  if (!voltar.startsWith('/') || voltar.startsWith('//') || voltar.includes('\\') || /[\u0000-\u001F]/.test(voltar)) return '/inicio';
+  if (voltar === '/entrar' || voltar.startsWith('/entrar?') || voltar.startsWith('/entrar/')) return '/inicio';
+  return voltar;
+}

@@ -4,12 +4,14 @@
 // - tests/unit  → testes rápidos, sem emulador
 // - tests/rules → regras do Firestore, exigem o emulador (npm run test:rules)
 // - tests/functions → Cloud Functions contra o emulador (npm run test:functions)
+// - tests/unit/*.test.tsx → telas e rotas no jsdom (// @vitest-environment jsdom)
 // =========================================================
 
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 
 export default defineConfig({
+  esbuild: { jsx: 'automatic' },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -17,7 +19,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
     testTimeout: 20000,
     hookTimeout: 30000,
     // Os testes de regras e de functions usam o emulador: executar em série.

@@ -1,0 +1,93 @@
+// =========================================================
+// NOME DO ARQUIVO: src/routes/AppRoutes.tsx
+// Etapa 1.2: mapa de rotas do app (antes dentro de App.tsx).
+//
+// PRESERVADO sem mudança de comportamento:
+// - /cliente (inclusive o retorno do Mercado Pago em /cliente?order=...)
+// - /motorista (start_url dos apps PWA já instalados)
+// - /admin e os redirecionamentos de links antigos.
+// NOVO: /entrar e /inicio, dentro do ContaLayout (conta única).
+//
+// Cada área é carregada só quando aberta (React.lazy). A Home continua no
+// pacote principal para a página pública abrir rápido.
+// =========================================================
+
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+
+import Home from '../pages/Home';
+import { ClientProvider } from '../context/ClientContext';
+import { DriverProvider } from '../context/DriverContext';
+import RotaProtegida, { TelaCarregando } from '../components/RotaProtegida';
+
+const Cliente = lazy(() => import('../pages/Cliente'));
+const Motorista = lazy(() => import('../pages/Motorista'));
+const Admin = lazy(() => import('../pages/Admin'));
+const ContaLayout = lazy(() => import('../context/ContaLayout'));
+const Entrar = lazy(() => import('../pages/Entrar'));
+const Inicio = lazy(() => import('../pages/Inicio'));
+
+/** Endereços antigos que continuam funcionando. */
+export const REDIRECIONAMENTOS_LEGADOS: ReadonlyArray<readonly [string, string]> = Object.freeze([
+  ['/contratar', '/cliente'],
+  ['/simular', '/cliente'],
+  ['/frete', '/cliente'],
+  ['/cargas', '/cliente'],
+  ['/parceiros', '/motorista'],
+  ['/motoristas', '/motorista'],
+  ['/radar', '/motorista'],
+] as const);
+
+export default function AppRoutes() {
+  return (
+    <Suspense fallback={<TelaCarregando texto="Carregando..." />}>
+      <Routes>
+        {/* Portal público */}
+        <Route path="/" element={<Home />} />
+
+        {/* Empresa publica e paga o frete (fluxo atual, retorno do Mercado Pago) */}
+        <Route
+          path="/cliente"
+          element={(
+            <ClientProvider>
+              <Cliente />
+            </ClientProvider>
+          )}
+        />
+
+        {/* Motorista (fluxo atual) */}
+        <Route
+          path="/motorista"
+          element={(
+            <DriverProvider>
+              <Motorista />
+            </DriverProvider>
+          )}
+        />
+
+        {/* Torre de Controle (a própria página confere a permissão) */}
+        <Route path="/admin" element={<Admin />} />
+
+        {/* Conta única (etapa 1.2) */}
+        <Route element={<ContaLayout />}>
+          <Route path="/entrar" element={<Entrar />} />
+          <Route
+            path="/inicio"
+            element={(
+              <RotaProtegida requisito="login">
+                <Inicio />
+              </RotaProtegida>
+            )}
+          />
+        </Route>
+
+        {/* Links antigos */}
+        {REDIRECIONAMENTOS_LEGADOS.map(([de, para]) => (
+          <Route key={de} path={de} element={<Navigate to={para} replace />} />
+        ))}
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
+  );
+}
