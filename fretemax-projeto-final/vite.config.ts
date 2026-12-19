@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 import { VitePWA } from 'vite-plugin-pwa';
+import { MANIFESTO } from './src/pwa/manifesto';
 
 export default defineConfig({
   plugins: [
@@ -16,43 +17,22 @@ export default defineConfig({
     }),
     tailwindcss(),
     
-    // PWA Blindado para Google Play Protect (Target Moderno)
+    // PWA-1: um manifesto (src/pwa/manifesto.ts), um service worker
+    // (src/pwa/sw.js → /sw.js) e um registro (src/pwa/registro.ts).
     VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: 'auto',
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        maximumFileSizeToCacheInBytes: 4000000 
+      strategies: 'injectManifest',
+      srcDir: 'src/pwa',
+      filename: 'sw.js',
+      registerType: 'prompt',
+      injectRegister: false,
+      manifest: MANIFESTO as any,
+      manifestFilename: 'manifest.webmanifest',
+      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'sons/*.wav'],
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,wav}'],
+        maximumFileSizeToCacheInBytes: 4000000,
       },
-      manifest: {
-        id: "fretogo-app-v2", // Força o Google a recriar o WebAPK
-        name: "FRETOGO — Ecossistema Logístico Realtime",
-        short_name: "FRETOGO",
-        description: "Infraestrutura logística inteligente em tempo real. Da moto ao Bi-trem em segundos.",
-        theme_color: "#0f172a",
-        background_color: "#0f172a",
-        display: "standalone",
-        orientation: "portrait",
-        start_url: "/motorista",
-        lang: "pt-BR",
-        dir: "ltr",
-        categories: ["business", "navigation", "logistics"],
-        prefer_related_applications: false, // Diz ao Android que o PWA é a versão oficial
-        icons: [
-          {
-            src: "/icon-192.png",
-            sizes: "192x192",
-            type: "image/png",
-            purpose: "any maskable"
-          },
-          {
-            src: "/icon-512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "any maskable"
-          }
-        ]
-      }
+      devOptions: { enabled: false },
     })
   ],
 

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertOctagon, CheckCircle2, Flame, Package, Zap, ShieldCheck, Ruler, CalendarClock, Scale, Layers, FileText } from 'lucide-react';
 import { dispatchRealtimeService } from '../../../services/dispatchRealtimeService';
 import type { OperationalFreight } from './DriverDashboardLayout';
+import { SONS } from '../../../lib/sons';
 
 interface AvailableFreightsProps {
   freights: OperationalFreight[];
@@ -67,7 +68,7 @@ export default function AvailableFreights({
 
       if (hasNewFreight || (currentTopFreight && currentTopFreight.id !== prevTopFreightId.current)) {
         try {
-          const beep = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+          const beep = new Audio(SONS.nova_carga);
           beep.play().catch(() => console.warn('[UX] Bloqueio nativo evitado.'));
           
           if (Notification.permission === 'granted') {
