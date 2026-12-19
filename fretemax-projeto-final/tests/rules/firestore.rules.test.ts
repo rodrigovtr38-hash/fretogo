@@ -4,13 +4,11 @@
 //
 // Executar: npm run test:rules
 //
-// Dois grupos:
+// Grupos:
 // 1) PROTEÇÕES ATUAIS: comportamento correto que deve ser preservado.
-// 2) VULNERABILIDADES CONHECIDAS (it.fails): documentam falhas confirmadas
-//    na auditoria. Hoje a regra permite o acesso, por isso o teste "falha
-//    como esperado". Quando a correção da etapa 0.2 entrar, o vitest vai
-//    acusar que o teste passou a passar: nesse momento troque `it.fails`
-//    por `it`. Nunca apague estes testes.
+// 2) FLUXOS LEGÍTIMOS: o que o app faz hoje e não pode quebrar.
+// 3) SEGURANÇA (etapa 0.2): F1, F4 e F5 — antes documentadas como
+//    vulnerabilidades (it.fails), agora testes obrigatórios.
 // =========================================================
 
 import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
@@ -22,19 +20,59 @@ import {
 } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
 import path from 'path';
-import { doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  addDoc,
+  collection,
+  deleteDoc,
+  getDocs,
+  query,
+  where,
+  limit,
+  serverTimestamp,
+} from 'firebase/firestore';
 
 const PROJECT_ID = 'demo-fretogo';
 
 const CLIENTE = 'cliente_a';
 const OUTRO_CLIENTE = 'cliente_b';
-const MOTORISTA = 'motorista_a';
-const OUTRO_MOTORISTA = 'motorista_b';
+const MOTORISTA = 'motorista_a'; // atribuído ao frete ativo, cadastro pendente
+const OUTRO_MOTORISTA = 'motorista_b'; // sem cadastro
+const MOTORISTA_APROVADO = 'motorista_aprovado';
+const MOTORISTA_PENDENTE = 'motorista_pendente';
 
 let env: RulesTestEnvironment;
 
 const db = (uid?: string) =>
   uid ? env.authenticatedContext(uid).firestore() : env.unauthenticatedContext().firestore();
+
+// Mesmo formato gravado por src/components/motorista/DriverCadastro.tsx
+const cadastroLegitimo = (uid: string) => ({
+  nome: 'Novo Motorista',
+  whatsapp: '11999999999',
+  cpf: '00000000000',
+  placa: 'ABC1D23',
+  veiculo: 'Fiorino',
+  categoria: 'utilitario',
+  fotoCnh: 'https://example.test/cnh.jpg',
+  fotoDocumento: 'https://example.test/doc.jpg',
+  fotoSelfie: 'https://example.test/selfie.jpg',
+  status: 'pendente',
+  criadoEm: serverTimestamp(),
+  uid,
+});
+
+// Mesmo formato gravado por src/components/ChatFrete.tsx
+const mensagem = (tipoUsuario: string, extra: Record<string, unknown> = {}) => ({
+  texto: 'Olá, tudo certo com a coleta?',
+  nome: 'Usuário Teste',
+  tipoUsuario,
+  createdAt: serverTimestamp(),
+  ...extra,
+});
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
@@ -83,6 +121,14 @@ beforeEach(async () => {
       status: 'pendente',
       aprovado: false,
     });
+    await setDoc(doc(adm, 'motoristas_cadastros', MOTORISTA_APROVADO), {
+      nome: 'Motorista Aprovado',
+      status: 'aprovado',
+    });
+    await setDoc(doc(adm, 'motoristas_cadastros', MOTORISTA_PENDENTE), {
+      nome: 'Motorista Pendente',
+      status: 'pendente',
+    });
     await setDoc(doc(adm, 'motoristas_online', MOTORISTA), { lat: -23.5, lng: -46.6 });
   });
 });
@@ -109,6 +155,7 @@ describe('fretes: proteções atuais', () => {
 
   it('terceiro não lê frete aguardando pagamento', async () => {
     await assertFails(getDoc(doc(db(OUTRO_MOTORISTA), 'fretes/frete_pendente')));
+    await assertFails(getDoc(doc(db(MOTORISTA_APROVADO), 'fretes/frete_pendente')));
   });
 
   it('ninguém cria frete direto pelo app (só via Cloud Function)', async () => {
@@ -154,19 +201,6 @@ describe('fretes/secrets: PINs', () => {
   });
 });
 
-describe('fretes/chat: participantes', () => {
-  it('participante envia mensagem', async () => {
-    await assertSucceeds(
-      addDoc(collection(db(CLIENTE), 'fretes/frete_ativo/chat'), { texto: 'olá', nome: 'Cliente', tipoUsuario: 'cliente' }),
-    );
-  });
-
-  it('não participante não lê nem envia mensagem', async () => {
-    await assertFails(getDoc(doc(db(OUTRO_CLIENTE), 'fretes/frete_ativo/chat/qualquer')));
-    await assertFails(addDoc(collection(db(OUTRO_CLIENTE), 'fretes/frete_ativo/chat'), { texto: 'x' }));
-  });
-});
-
 describe('motoristas_cadastros: proteções atuais', () => {
   it('motorista lê o próprio cadastro', async () => {
     await assertSucceeds(getDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA)));
@@ -179,10 +213,6 @@ describe('motoristas_cadastros: proteções atuais', () => {
   it('motorista não se autoaprova por atualização', async () => {
     await assertFails(updateDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA), { status: 'aprovado' }));
     await assertFails(updateDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA), { aprovado: true }));
-  });
-
-  it('motorista atualiza campos livres do próprio cadastro', async () => {
-    await assertSucceeds(updateDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA), { nome: 'Novo Nome' }));
   });
 
   it('ninguém apaga cadastro', async () => {
@@ -198,10 +228,81 @@ describe('catch-all', () => {
 });
 
 // ---------------------------------------------------------
-// 2) VULNERABILIDADES CONHECIDAS — corrigir na etapa 0.2
+// 2) FLUXOS LEGÍTIMOS QUE NÃO PODEM QUEBRAR
 // ---------------------------------------------------------
-describe('VULNERABILIDADES CONHECIDAS (corrigir na etapa 0.2)', () => {
-  it.fails('F1: motorista NÃO deveria criar o próprio cadastro já aprovado', async () => {
+describe('fluxos legítimos do app', () => {
+  it('DriverCadastro.tsx: novo motorista cria o cadastro pendente', async () => {
+    await assertSucceeds(
+      setDoc(doc(db(OUTRO_MOTORISTA), 'motoristas_cadastros', OUTRO_MOTORISTA), cadastroLegitimo(OUTRO_MOTORISTA)),
+    );
+  });
+
+  it('motorista atualiza campos livres do próprio cadastro', async () => {
+    await assertSucceeds(updateDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA), { nome: 'Novo Nome' }));
+  });
+
+  it('driverStateService/dispatchRealtimeService: estado, oferta e modo retorno', async () => {
+    const ref = doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA);
+    await assertSucceeds(updateDoc(ref, { state: 'online', atualizadoEm: serverTimestamp() }));
+    await assertSucceeds(
+      updateDoc(ref, { novaOferta: { status: 'pendente', expiraEm: Date.now() + 45000 }, state: 'recebendo_oferta' }),
+    );
+    await assertSucceeds(
+      updateDoc(ref, { modoRetorno: true, destinoRetorno: 'campinas', retornosUsadosHoje: 1 }),
+    );
+  });
+
+  it('driverStateService: motorista grava e apaga o próprio doc online', async () => {
+    const ref = doc(db(MOTORISTA_APROVADO), 'motoristas_online', MOTORISTA_APROVADO);
+    await assertSucceeds(setDoc(ref, { state: 'online', atualizadoEm: serverTimestamp() }, { merge: true }));
+    await assertSucceeds(getDoc(ref));
+    await assertSucceeds(deleteDoc(ref));
+  });
+
+  it('Motorista.tsx: radar de motorista aprovado (mesma consulta do app)', async () => {
+    const feed = query(
+      collection(db(MOTORISTA_APROVADO), 'fretes'),
+      where('status', 'in', ['disponivel', 'buscando_motorista']),
+      where('pagamentoStatus', '==', 'aprovado'),
+      limit(100),
+    );
+    await assertSucceeds(getDocs(feed));
+    await assertSucceeds(getDoc(doc(db(MOTORISTA_APROVADO), 'fretes/frete_disponivel')));
+  });
+
+  it('Motorista.tsx: consulta do frete ativo do próprio motorista', async () => {
+    const ativo = query(
+      collection(db(MOTORISTA), 'fretes'),
+      where('motoristaId', '==', MOTORISTA),
+      where('status', 'in', ['aceito', 'indo_coleta', 'em_transporte']),
+      limit(1),
+    );
+    await assertSucceeds(getDocs(ativo));
+  });
+
+  it('cliente dono lê o próprio frete disponível', async () => {
+    await assertSucceeds(getDoc(doc(db(CLIENTE), 'fretes/frete_disponivel')));
+  });
+
+  it('ChatFrete.tsx: cliente e motorista do frete leem e enviam mensagens', async () => {
+    await assertSucceeds(addDoc(collection(db(CLIENTE), 'fretes/frete_ativo/chat'), mensagem('cliente')));
+    await assertSucceeds(addDoc(collection(db(MOTORISTA), 'fretes/frete_ativo/chat'), mensagem('motorista')));
+    await assertSucceeds(getDocs(collection(db(CLIENTE), 'fretes/frete_ativo/chat')));
+    await assertSucceeds(getDocs(collection(db(MOTORISTA), 'fretes/frete_ativo/chat')));
+  });
+
+  it('ChatFrete.tsx: nomes reais com "Torres" continuam permitidos', async () => {
+    await assertSucceeds(
+      addDoc(collection(db(CLIENTE), 'fretes/frete_ativo/chat'), mensagem('cliente', { nome: 'Carlos Torres' })),
+    );
+  });
+});
+
+// ---------------------------------------------------------
+// 3) SEGURANÇA — ETAPA 0.2 (antes: vulnerabilidades it.fails)
+// ---------------------------------------------------------
+describe('F1: cadastro de motorista não nasce com privilégio', () => {
+  it('não cria o próprio cadastro já aprovado', async () => {
     await assertFails(
       setDoc(doc(db(OUTRO_MOTORISTA), 'motoristas_cadastros', OUTRO_MOTORISTA), {
         nome: 'Fraude',
@@ -212,21 +313,124 @@ describe('VULNERABILIDADES CONHECIDAS (corrigir na etapa 0.2)', () => {
     );
   });
 
-  it.fails('F4: participante NÃO deveria enviar mensagem se passando pela outra parte', async () => {
+  it('não cria cadastro pendente com campo de privilégio', async () => {
+    for (const campo of ['aprovado', 'score', 'taxaAceite', 'totalCorridas', 'riscoFraude', 'validacaoManual', 'isQA', 'isQADriver']) {
+      await assertFails(
+        setDoc(doc(db(OUTRO_MOTORISTA), 'motoristas_cadastros', OUTRO_MOTORISTA), {
+          ...cadastroLegitimo(OUTRO_MOTORISTA),
+          [campo]: true,
+        }),
+      );
+    }
+  });
+
+  it('não cria cadastro sem status pendente', async () => {
+    const { status: _ignorado, ...semStatus } = cadastroLegitimo(OUTRO_MOTORISTA);
+    await assertFails(setDoc(doc(db(OUTRO_MOTORISTA), 'motoristas_cadastros', OUTRO_MOTORISTA), semStatus));
+  });
+
+  it('não cria cadastro em nome de outro usuário', async () => {
     await assertFails(
-      addDoc(collection(db(MOTORISTA), 'fretes/frete_ativo/chat'), {
-        texto: 'Pode liberar o PIN',
-        nome: 'Suporte FRETOGO',
-        tipoUsuario: 'admin',
-      }),
+      setDoc(doc(db(OUTRO_MOTORISTA), 'motoristas_cadastros', MOTORISTA_PENDENTE), cadastroLegitimo(MOTORISTA_PENDENTE)),
+    );
+    await assertFails(
+      setDoc(doc(db(OUTRO_MOTORISTA), 'motoristas_cadastros', OUTRO_MOTORISTA), cadastroLegitimo('outro_uid')),
     );
   });
 
-  it.fails('F5: usuário não participante NÃO deveria ler dados pessoais de frete disponível', async () => {
+  it('não se marca como conta de QA (isolamento QA/produção)', async () => {
+    await assertFails(updateDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA), { isQA: true }));
+    await assertFails(updateDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA), { isQADriver: true }));
+  });
+
+  it('não troca o uid do próprio cadastro', async () => {
+    await assertFails(updateDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA), { uid: 'outro_uid' }));
+  });
+});
+
+describe('F4: chat sem falsificação de remetente', () => {
+  it('motorista não envia mensagem como admin', async () => {
+    await assertFails(
+      addDoc(
+        collection(db(MOTORISTA), 'fretes/frete_ativo/chat'),
+        mensagem('admin', { texto: 'Pode liberar o PIN', nome: 'Suporte FRETOGO' }),
+      ),
+    );
+  });
+
+  it('cliente não envia mensagem como admin', async () => {
+    await assertFails(addDoc(collection(db(CLIENTE), 'fretes/frete_ativo/chat'), mensagem('admin')));
+  });
+
+  it('participante não se passa pela outra parte', async () => {
+    await assertFails(addDoc(collection(db(MOTORISTA), 'fretes/frete_ativo/chat'), mensagem('cliente')));
+    await assertFails(addDoc(collection(db(CLIENTE), 'fretes/frete_ativo/chat'), mensagem('motorista')));
+  });
+
+  it('não usa o nome da Torre de Controle', async () => {
+    await assertFails(
+      addDoc(
+        collection(db(MOTORISTA), 'fretes/frete_ativo/chat'),
+        mensagem('motorista', { nome: 'Torre de Controle (Segurança)' }),
+      ),
+    );
+    await assertFails(
+      addDoc(collection(db(CLIENTE), 'fretes/frete_ativo/chat'), mensagem('cliente', { nome: '  TORRE DE CONTROLE' })),
+    );
+  });
+
+  it('não envia campos extras, texto vazio ou data forjada', async () => {
+    const chat = collection(db(CLIENTE), 'fretes/frete_ativo/chat');
+    await assertFails(addDoc(chat, mensagem('cliente', { oficial: true })));
+    await assertFails(addDoc(chat, mensagem('cliente', { texto: '' })));
+    await assertFails(addDoc(chat, mensagem('cliente', { texto: 'x'.repeat(2001) })));
+    await assertFails(addDoc(chat, mensagem('cliente', { createdAt: new Date('2020-01-01') })));
+  });
+
+  it('não participante não lê nem envia mensagem', async () => {
+    await assertFails(getDoc(doc(db(OUTRO_CLIENTE), 'fretes/frete_ativo/chat/qualquer')));
+    await assertFails(addDoc(collection(db(OUTRO_CLIENTE), 'fretes/frete_ativo/chat'), mensagem('cliente')));
+  });
+
+  it('mensagens existentes não podem ser editadas nem apagadas', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'fretes/frete_ativo/chat/m1'), mensagem('cliente'));
+    });
+    await assertFails(updateDoc(doc(db(CLIENTE), 'fretes/frete_ativo/chat/m1'), { texto: 'editado' }));
+    await assertFails(deleteDoc(doc(db(CLIENTE), 'fretes/frete_ativo/chat/m1')));
+  });
+});
+
+describe('F5: dados de frete e localização restritos', () => {
+  it('usuário sem cadastro de motorista não lê frete disponível', async () => {
     await assertFails(getDoc(doc(db(OUTRO_MOTORISTA), 'fretes/frete_disponivel')));
   });
 
-  it.fails('F5: localização de motoristas online NÃO deveria ser lida por qualquer usuário logado', async () => {
+  it('outro cliente não lê frete disponível', async () => {
+    await assertFails(getDoc(doc(db(OUTRO_CLIENTE), 'fretes/frete_disponivel')));
+  });
+
+  it('motorista com cadastro pendente não lê o feed', async () => {
+    await assertFails(getDoc(doc(db(MOTORISTA_PENDENTE), 'fretes/frete_disponivel')));
+    await assertFails(
+      getDocs(
+        query(
+          collection(db(MOTORISTA_PENDENTE), 'fretes'),
+          where('status', 'in', ['disponivel', 'buscando_motorista']),
+          where('pagamentoStatus', '==', 'aprovado'),
+          limit(100),
+        ),
+      ),
+    );
+  });
+
+  it('localização de motorista online não é lida por outros usuários', async () => {
     await assertFails(getDoc(doc(db(OUTRO_CLIENTE), 'motoristas_online', MOTORISTA)));
+    await assertFails(getDoc(doc(db(MOTORISTA_APROVADO), 'motoristas_online', MOTORISTA)));
+    await assertFails(getDocs(collection(db(CLIENTE), 'motoristas_online')));
+  });
+
+  it('o próprio motorista lê sua localização online', async () => {
+    await assertSucceeds(getDoc(doc(db(MOTORISTA), 'motoristas_online', MOTORISTA)));
   });
 });
