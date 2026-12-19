@@ -1,0 +1,433 @@
+// =========================================================
+// NOME DO ARQUIVO: functions/modulos/cadastro.js
+// Etapa 1.1: Cloud Functions do cadastro único (usuários, organizações,
+// membros, prestadores e verificações). Modelo: docs/modelo-dados-1.1.md.
+//
+// O servidor é o ÚNICO escritor destas coleções: as regras do Firestore negam
+// gravação de clientes. Status de verificação, papéis e vínculos nunca vêm do
+// navegador. motoristas_cadastros é apenas LIDO aqui (fonte da aprovação do
+// motorista, inalterada).
+// =========================================================
+
+const regras = require('../lib/cadastro-regras');
+
+const LIMITE_ORGANIZACOES_POR_USUARIO = 20;
+// verificacao.status (feminino, do cadastro) → atividades.prestador.status.
+const STATUS_ATIVIDADE_POR_VERIFICACAO = Object.freeze({
+  pendente: 'pendente', aprovada: 'aprovado', recusada: 'recusado', suspensa: 'suspenso',
+});
+
+module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue, isAdminAuth, runtimeOpts }) {
+  const HttpsError = functions.https.HttpsError;
+  const onCall = handler => functions.runWith(runtimeOpts).https.onCall(async (data, context) => {
+    try {
+      return await handler(data || {}, context);
+    } catch (erro) {
+      if (erro instanceof regras.ErroValidacao) {
+        throw new HttpsError('invalid-argument', erro.message, { campo: erro.campo });
+      }
+      throw erro;
+    }
+  });
+
+  const col = {
+    usuarios: () => db.collection('usuarios'),
+    organizacoes: () => db.collection('organizacoes'),
+    documentos: () => db.collection('organizacoes_documentos'),
+    prestadores: () => db.collection('prestadores'),
+    verificacoes: () => db.collection('verificacoes'),
+    auditoria: () => db.collection('auditoria_cadastro'),
+    motoristasLegado: () => db.collection('motoristas_cadastros'),
+  };
+  const membroRef = (orgId, uid) => col.organizacoes().doc(orgId).collection('membros').doc(uid);
+
+  function exigirLogin(context) {
+    if (!context.auth || !context.auth.uid) throw new HttpsError('unauthenticated', 'Faça login para continuar.');
+    return context.auth.uid;
+  }
+
+  function exigirId(valor, campo) {
+    if (!regras.idValido(valor)) throw new HttpsError('invalid-argument', `Identificador inválido: ${campo}.`);
+    return valor;
+  }
+
+  function auditar(transaction, registro) {
+    transaction.set(col.auditoria().doc(), { ...registro, criadoEm: FieldValue.serverTimestamp() });
+  }
+
+  async function exigirUsuarioRegistrado(transaction, uid) {
+    const snap = await transaction.get(col.usuarios().doc(uid));
+    if (!snap.exists) throw new HttpsError('failed-precondition', 'Complete seu cadastro (registrarUsuario) antes de continuar.');
+    return snap;
+  }
+
+  /** Vínculo ativo de `uid` na organização, com a permissão exigida. */
+  async function exigirMembro(transaction, orgId, uid, permissao) {
+    const [orgSnap, membroSnap] = await Promise.all([
+      transaction.get(col.organizacoes().doc(orgId)),
+      transaction.get(membroRef(orgId, uid)),
+    ]);
+    // Mesma resposta para "não existe" e "não é membro": não revela empresas alheias.
+    if (!orgSnap.exists || !membroSnap.exists || membroSnap.data().status !== 'ativo') {
+      throw new HttpsError('permission-denied', 'Você não tem acesso a esta organização.');
+    }
+    const membro = membroSnap.data();
+    if (permissao && !regras.temPermissao(membro.papel, permissao)) {
+      throw new HttpsError('permission-denied', 'Seu papel nesta organização não permite esta ação.');
+    }
+    return { orgSnap, membro };
+  }
+
+  // -------------------------------------------------------
+  // usuarios/{uid}
+  // -------------------------------------------------------
+  const registrarUsuario = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const nome = regras.texto(data.nome, 120, 'nome', { obrigatorio: true });
+    const telefone = regras.validarTelefone(data.telefone);
+    const usuarioRef = col.usuarios().doc(uid);
+
+    return db.runTransaction(async transaction => {
+      const [usuarioSnap, motoristaSnap] = await Promise.all([
+        transaction.get(usuarioRef),
+        transaction.get(col.motoristasLegado().doc(uid)),
+      ]);
+      const novo = !usuarioSnap.exists;
+      const atual = usuarioSnap.exists ? usuarioSnap.data() : {};
+
+      if (novo && data.aceiteTermos !== true) {
+        throw new HttpsError('failed-precondition', 'É preciso aceitar os termos de uso e a política de privacidade.');
+      }
+
+      const agora = FieldValue.serverTimestamp();
+      const atualizacao = {
+        uid,
+        email: context.auth.token?.email ? String(context.auth.token.email).toLowerCase() : null,
+        nome,
+        telefone,
+        atualizadoEm: agora,
+      };
+      if (novo) {
+        atualizacao.criadoEm = agora;
+        atualizacao.organizacoesIds = [];
+        atualizacao.atividades = {};
+      }
+      const versaoAtual = atual.consentimentos?.termosUso?.versao;
+      if (data.aceiteTermos === true && versaoAtual !== regras.VERSAO_TERMOS) {
+        atualizacao.consentimentos = {
+          termosUso: { versao: regras.VERSAO_TERMOS, aceitoEm: agora },
+          privacidade: { versao: regras.VERSAO_TERMOS, aceitoEm: agora },
+        };
+      }
+      // Motorista legado: só aponta para motoristas_cadastros (status continua lá).
+      if (motoristaSnap.exists) {
+        atualizacao.atividades = {
+          ...(atual.atividades || {}),
+          motorista: { habilitada: true, fonte: 'motoristas_cadastros' },
+        };
+      }
+
+      transaction.set(usuarioRef, atualizacao, { merge: true });
+      if (novo) auditar(transaction, { tipo: 'usuario_registrado', uid, motoristaLegado: motoristaSnap.exists });
+
+      return {
+        success: true,
+        novo,
+        motoristaLegado: motoristaSnap.exists,
+        versaoTermos: regras.VERSAO_TERMOS,
+      };
+    });
+  });
+
+  // -------------------------------------------------------
+  // organizacoes/{orgId}
+  // -------------------------------------------------------
+  const criarOrganizacao = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const dados = regras.validarDadosOrganizacao(data.organizacao, { criacao: true });
+    const chaveDocumento = `${dados.tipoDocumento}_${dados.documento}`;
+    const indiceRef = col.documentos().doc(chaveDocumento);
+    const orgRef = col.organizacoes().doc();
+
+    return db.runTransaction(async transaction => {
+      const usuarioSnap = await exigirUsuarioRegistrado(transaction, uid);
+      const indiceSnap = await transaction.get(indiceRef);
+      if (indiceSnap.exists) {
+        throw new HttpsError('already-exists', 'Este documento já tem uma organização na plataforma. Peça a um responsável por ela para adicionar você.');
+      }
+      if ((usuarioSnap.data().organizacoesIds || []).length >= LIMITE_ORGANIZACOES_POR_USUARIO) {
+        throw new HttpsError('resource-exhausted', 'Limite de organizações por usuário atingido.');
+      }
+
+      const agora = FieldValue.serverTimestamp();
+      transaction.set(orgRef, {
+        ...dados,
+        verificacao: { status: 'pendente', motivo: null, atualizadaEm: agora },
+        criadoPor: uid,
+        criadoEm: agora,
+        atualizadoEm: agora,
+      });
+      transaction.set(indiceRef, { organizacaoId: orgRef.id, criadoEm: agora });
+      transaction.set(membroRef(orgRef.id, uid), {
+        uid, papel: 'dono', status: 'ativo', adicionadoPor: uid, criadoEm: agora, atualizadoEm: agora,
+      });
+      transaction.update(col.usuarios().doc(uid), {
+        organizacoesIds: FieldValue.arrayUnion(orgRef.id),
+        atualizadoEm: agora,
+      });
+      auditar(transaction, { tipo: 'organizacao_criada', organizacaoId: orgRef.id, uid });
+      return { success: true, organizacaoId: orgRef.id };
+    });
+  });
+
+  const atualizarOrganizacao = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const orgId = exigirId(data.organizacaoId, 'organizacaoId');
+    const dados = regras.validarDadosOrganizacao(data.dados, { criacao: false });
+    if (Object.keys(dados).length === 0) throw new HttpsError('invalid-argument', 'Nada para atualizar.');
+
+    return db.runTransaction(async transaction => {
+      await exigirMembro(transaction, orgId, uid, 'org.editar');
+      transaction.update(col.organizacoes().doc(orgId), { ...dados, atualizadoEm: FieldValue.serverTimestamp() });
+      auditar(transaction, { tipo: 'organizacao_atualizada', organizacaoId: orgId, uid, campos: Object.keys(dados) });
+      return { success: true };
+    });
+  });
+
+  // -------------------------------------------------------
+  // organizacoes/{orgId}/membros/{uid}
+  // -------------------------------------------------------
+  const adicionarMembroOrganizacao = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const orgId = exigirId(data.organizacaoId, 'organizacaoId');
+    const email = regras.validarEmail(data.email);
+    if (!email) throw new HttpsError('invalid-argument', 'Informe o e-mail do usuário.');
+    if (!regras.PAPEIS.includes(data.papel)) throw new HttpsError('invalid-argument', 'Papel inválido.');
+
+    let alvoUid;
+    try {
+      alvoUid = (await admin.auth().getUserByEmail(email)).uid;
+    } catch {
+      throw new HttpsError('not-found', 'Nenhuma conta com este e-mail. A pessoa precisa criar a conta primeiro.');
+    }
+    if (alvoUid === uid) throw new HttpsError('invalid-argument', 'Você já faz parte desta organização.');
+
+    return db.runTransaction(async transaction => {
+      const { membro: ator } = await exigirMembro(transaction, orgId, uid, 'membros.ver');
+      if (!regras.podeGerirMembro(ator.papel, null, data.papel)) {
+        throw new HttpsError('permission-denied', 'Seu papel não permite adicionar este tipo de membro.');
+      }
+      const [alvoUsuarioSnap, alvoMembroSnap] = await Promise.all([
+        transaction.get(col.usuarios().doc(alvoUid)),
+        transaction.get(membroRef(orgId, alvoUid)),
+      ]);
+      if (!alvoUsuarioSnap.exists) {
+        throw new HttpsError('failed-precondition', 'A pessoa precisa concluir o cadastro antes de ser adicionada.');
+      }
+      if (alvoMembroSnap.exists) throw new HttpsError('already-exists', 'Esta pessoa já está vinculada à organização.');
+
+      const agora = FieldValue.serverTimestamp();
+      transaction.set(membroRef(orgId, alvoUid), {
+        uid: alvoUid, papel: data.papel, status: 'ativo', adicionadoPor: uid, criadoEm: agora, atualizadoEm: agora,
+      });
+      transaction.update(col.usuarios().doc(alvoUid), { organizacoesIds: FieldValue.arrayUnion(orgId), atualizadoEm: agora });
+      auditar(transaction, { tipo: 'membro_adicionado', organizacaoId: orgId, uid, alvoUid, papel: data.papel });
+      return { success: true, uid: alvoUid };
+    });
+  });
+
+  const ACOES_MEMBRO = ['alterar_papel', 'suspender', 'reativar', 'remover'];
+
+  const alterarMembroOrganizacao = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const orgId = exigirId(data.organizacaoId, 'organizacaoId');
+    const alvoUid = exigirId(data.uid, 'uid');
+    const acao = data.acao;
+    if (!ACOES_MEMBRO.includes(acao)) throw new HttpsError('invalid-argument', 'Ação inválida.');
+    if (acao === 'alterar_papel' && !regras.PAPEIS.includes(data.papel)) throw new HttpsError('invalid-argument', 'Papel inválido.');
+    if (alvoUid === uid) throw new HttpsError('permission-denied', 'Ninguém altera o próprio vínculo.');
+
+    return db.runTransaction(async transaction => {
+      const { membro: ator } = await exigirMembro(transaction, orgId, uid, 'membros.ver');
+      const alvoRef = membroRef(orgId, alvoUid);
+      const [alvoSnap, donosSnap, prestadorSnap] = await Promise.all([
+        transaction.get(alvoRef),
+        transaction.get(col.organizacoes().doc(orgId).collection('membros').where('papel', '==', 'dono').where('status', '==', 'ativo')),
+        transaction.get(col.prestadores().doc(alvoUid)),
+      ]);
+      if (!alvoSnap.exists) throw new HttpsError('not-found', 'Membro não encontrado.');
+      const alvo = alvoSnap.data();
+      const papelNovo = acao === 'alterar_papel' ? data.papel : null;
+
+      if (!regras.podeGerirMembro(ator.papel, alvo.papel, papelNovo)) {
+        throw new HttpsError('permission-denied', 'Seu papel não permite gerir este membro.');
+      }
+      const deixaDeSerDonoAtivo = alvo.papel === 'dono' && alvo.status === 'ativo' &&
+        (acao === 'remover' || acao === 'suspender' || (acao === 'alterar_papel' && papelNovo !== 'dono'));
+      if (deixaDeSerDonoAtivo && donosSnap.size <= 1) {
+        throw new HttpsError('failed-precondition', 'A organização precisa ter ao menos um dono ativo.');
+      }
+
+      const agora = FieldValue.serverTimestamp();
+      if (acao === 'remover') {
+        transaction.delete(alvoRef);
+        transaction.set(col.usuarios().doc(alvoUid), { organizacoesIds: FieldValue.arrayRemove(orgId), atualizadoEm: agora }, { merge: true });
+        // Prestador vinculado a esta empresa volta a ser autônomo.
+        if (prestadorSnap.exists && prestadorSnap.data().vinculo?.organizacaoId === orgId) {
+          transaction.update(col.prestadores().doc(alvoUid), { vinculo: { tipo: 'autonomo' }, atualizadoEm: agora });
+        }
+      } else {
+        const mudanca = { atualizadoEm: agora };
+        if (acao === 'alterar_papel') mudanca.papel = papelNovo;
+        if (acao === 'suspender') mudanca.status = 'suspenso';
+        if (acao === 'reativar') mudanca.status = 'ativo';
+        transaction.update(alvoRef, mudanca);
+      }
+      auditar(transaction, { tipo: 'membro_alterado', organizacaoId: orgId, uid, alvoUid, acao, papelAnterior: alvo.papel, papelNovo });
+      return { success: true };
+    });
+  });
+
+  // -------------------------------------------------------
+  // prestadores/{uid}
+  // -------------------------------------------------------
+  const salvarPerfilPrestador = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const perfil = regras.validarPerfilPrestador(data.perfil);
+    const prestadorRef = col.prestadores().doc(uid);
+
+    return db.runTransaction(async transaction => {
+      const usuarioSnap = await exigirUsuarioRegistrado(transaction, uid);
+      const prestadorSnap = await transaction.get(prestadorRef);
+
+      if (perfil.vinculo.tipo === 'organizacao') {
+        const orgId = perfil.vinculo.organizacaoId;
+        const { orgSnap } = await exigirMembro(transaction, orgId, uid, null);
+        if (orgSnap.data().papeis?.prestadora !== true) {
+          throw new HttpsError('failed-precondition', 'A organização do vínculo não está marcada como empresa prestadora.');
+        }
+      }
+
+      const atual = prestadorSnap.exists ? prestadorSnap.data() : null;
+      const statusAnterior = atual?.verificacao?.status || null;
+      let status = statusAnterior || 'pendente';
+      // Trocar o CPF de um perfil já aprovado exige nova verificação.
+      if (atual && atual.cpf !== perfil.cpf && status === 'aprovada') status = 'pendente';
+
+      const agora = FieldValue.serverTimestamp();
+      const verificacao = status === statusAnterior
+        ? atual.verificacao
+        : { status, motivo: null, atualizadaEm: agora };
+      transaction.set(prestadorRef, {
+        uid,
+        ...perfil,
+        verificacao,
+        criadoEm: atual?.criadoEm || agora,
+        atualizadoEm: agora,
+      });
+      const atividades = { ...(usuarioSnap.data().atividades || {}) };
+      atividades.prestador = { habilitada: true, status: STATUS_ATIVIDADE_POR_VERIFICACAO[status] };
+      transaction.update(col.usuarios().doc(uid), { atividades, atualizadoEm: agora });
+      if (!atual) auditar(transaction, { tipo: 'prestador_habilitado', uid });
+      return { success: true, verificacao: status };
+    });
+  });
+
+  // -------------------------------------------------------
+  // verificacoes/{id}
+  // -------------------------------------------------------
+  const solicitarVerificacao = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const alvo = data.alvo || {};
+    if (alvo.tipo !== 'organizacao' && alvo.tipo !== 'prestador') throw new HttpsError('invalid-argument', 'Alvo da verificação inválido.');
+    const alvoId = exigirId(alvo.id, 'alvo.id');
+    const documentos = regras.validarDocumentosVerificacao(data.documentos, uid);
+    const alvoChave = `${alvo.tipo}_${alvoId}`;
+
+    return db.runTransaction(async transaction => {
+      let alvoSnap;
+      if (alvo.tipo === 'organizacao') {
+        ({ orgSnap: alvoSnap } = await exigirMembro(transaction, alvoId, uid, 'verificacao.solicitar'));
+      } else {
+        if (alvoId !== uid) throw new HttpsError('permission-denied', 'Só o próprio prestador pede a verificação do perfil.');
+        alvoSnap = await transaction.get(col.prestadores().doc(uid));
+        if (!alvoSnap.exists) throw new HttpsError('failed-precondition', 'Crie o perfil de prestador antes.');
+      }
+      const statusAtual = alvoSnap.data().verificacao?.status;
+      // Aprovado não volta para pendente por pedido do cliente; suspenso só a Torre reabre.
+      if (statusAtual === 'aprovada' || statusAtual === 'suspensa') {
+        throw new HttpsError('failed-precondition', statusAtual === 'aprovada'
+          ? 'Este cadastro já está aprovado.'
+          : 'Cadastro suspenso: fale com o suporte.');
+      }
+      const pendentes = await transaction.get(
+        col.verificacoes().where('alvoChave', '==', alvoChave).where('status', '==', 'pendente').limit(1),
+      );
+      if (!pendentes.empty) throw new HttpsError('already-exists', 'Já existe uma verificação em análise.');
+
+      const agora = FieldValue.serverTimestamp();
+      const verificacaoRef = col.verificacoes().doc();
+      transaction.set(verificacaoRef, {
+        alvo: { tipo: alvo.tipo, id: alvoId },
+        alvoChave,
+        solicitadoPor: uid,
+        documentos,
+        status: 'pendente',
+        decididoPor: null,
+        decididoEm: null,
+        motivo: null,
+        criadoEm: agora,
+      });
+      const alvoRef = alvo.tipo === 'organizacao' ? col.organizacoes().doc(alvoId) : col.prestadores().doc(alvoId);
+      transaction.update(alvoRef, { 'verificacao.status': 'pendente', 'verificacao.atualizadaEm': agora });
+      auditar(transaction, { tipo: 'verificacao_solicitada', verificacaoId: verificacaoRef.id, alvoChave, uid });
+      return { success: true, verificacaoId: verificacaoRef.id };
+    });
+  });
+
+  const decidirVerificacao = onCall(async (data, context) => {
+    if (!isAdminAuth(context.auth)) throw new HttpsError('permission-denied', 'Ação restrita à Torre.');
+    const verificacaoId = exigirId(data.verificacaoId, 'verificacaoId');
+    const decisao = data.decisao;
+    if (decisao !== 'aprovada' && decisao !== 'recusada') throw new HttpsError('invalid-argument', 'Decisão deve ser aprovada ou recusada.');
+    const motivo = regras.texto(data.motivo, 500, 'motivo', { obrigatorio: decisao === 'recusada' });
+
+    return db.runTransaction(async transaction => {
+      const verificacaoRef = col.verificacoes().doc(verificacaoId);
+      const verificacaoSnap = await transaction.get(verificacaoRef);
+      if (!verificacaoSnap.exists) throw new HttpsError('not-found', 'Verificação não encontrada.');
+      const verificacao = verificacaoSnap.data();
+      if (verificacao.status !== 'pendente') throw new HttpsError('failed-precondition', 'Esta verificação já foi decidida.');
+
+      const { tipo, id } = verificacao.alvo;
+      const alvoRef = tipo === 'organizacao' ? col.organizacoes().doc(id) : col.prestadores().doc(id);
+      const [alvoSnap, usuarioSnap] = await Promise.all([
+        transaction.get(alvoRef),
+        tipo === 'prestador' ? transaction.get(col.usuarios().doc(id)) : Promise.resolve(null),
+      ]);
+      if (!alvoSnap.exists) throw new HttpsError('not-found', 'O cadastro verificado não existe mais.');
+
+      const agora = FieldValue.serverTimestamp();
+      transaction.update(verificacaoRef, { status: decisao, decididoPor: context.auth.uid, decididoEm: agora, motivo });
+      transaction.update(alvoRef, { verificacao: { status: decisao, motivo, atualizadaEm: agora } });
+      if (tipo === 'prestador' && usuarioSnap?.exists) {
+        const atividades = { ...(usuarioSnap.data().atividades || {}) };
+        atividades.prestador = { habilitada: true, status: STATUS_ATIVIDADE_POR_VERIFICACAO[decisao] };
+        transaction.update(col.usuarios().doc(id), { atividades, atualizadoEm: agora });
+      }
+      auditar(transaction, { tipo: 'verificacao_decidida', verificacaoId, alvoChave: verificacao.alvoChave, decisao, uid: context.auth.uid });
+      return { success: true, status: decisao };
+    });
+  });
+
+  return {
+    registrarUsuario,
+    criarOrganizacao,
+    atualizarOrganizacao,
+    adicionarMembroOrganizacao,
+    alterarMembroOrganizacao,
+    salvarPerfilPrestador,
+    solicitarVerificacao,
+    decidirVerificacao,
+  };
+};

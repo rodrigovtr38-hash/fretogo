@@ -481,3 +481,130 @@ describe('etapa 0.4: Torre e QA por claims', () => {
     await assertFails(addDoc(collection(db(CLIENTE), 'auditoria_permissoes'), { x: 1 }));
   });
 });
+
+// =========================================================
+// Etapa 1.1: cadastro único. Só o servidor grava; leitura por vínculo.
+// =========================================================
+describe('etapa 1.1: cadastro único', () => {
+  const DONO_A = 'dono_org_a';
+  const GESTOR_A = 'gestor_org_a';
+  const OPERADOR_A = 'operador_org_a';
+  const SUSPENSO_A = 'suspenso_org_a';
+  const DONO_B = 'dono_org_b';
+  const PRESTADOR = 'prestador_a';
+  const comClaims = (uid: string, claims: Record<string, unknown>) =>
+    env.authenticatedContext(uid, claims).firestore();
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const adm = ctx.firestore();
+      await setDoc(doc(adm, 'organizacoes/org_a'), { razaoSocial: 'Empresa A', verificacao: { status: 'pendente' } });
+      await setDoc(doc(adm, 'organizacoes/org_b'), { razaoSocial: 'Empresa B', verificacao: { status: 'pendente' } });
+      const membros: Array<[string, string, string, string]> = [
+        ['org_a', DONO_A, 'dono', 'ativo'],
+        ['org_a', GESTOR_A, 'gestor', 'ativo'],
+        ['org_a', OPERADOR_A, 'operador', 'ativo'],
+        ['org_a', SUSPENSO_A, 'dono', 'suspenso'],
+        ['org_b', DONO_B, 'dono', 'ativo'],
+      ];
+      for (const [org, uid, papel, status] of membros) {
+        await setDoc(doc(adm, `organizacoes/${org}/membros/${uid}`), { uid, papel, status });
+      }
+      await setDoc(doc(adm, 'organizacoes_documentos/CNPJ_00000000000000'), { organizacaoId: 'org_a' });
+      await setDoc(doc(adm, `usuarios/${DONO_A}`), { uid: DONO_A, organizacoesIds: ['org_a'] });
+      await setDoc(doc(adm, `prestadores/${PRESTADOR}`), { uid: PRESTADOR, verificacao: { status: 'pendente' } });
+      await setDoc(doc(adm, 'verificacoes/v_org_a'), {
+        alvo: { tipo: 'organizacao', id: 'org_a' }, solicitadoPor: OPERADOR_A, status: 'pendente',
+      });
+      await setDoc(doc(adm, 'verificacoes/v_prestador'), {
+        alvo: { tipo: 'prestador', id: PRESTADOR }, solicitadoPor: PRESTADOR, status: 'pendente',
+      });
+      await setDoc(doc(adm, 'auditoria_cadastro/r1'), { tipo: 'teste' });
+    });
+  });
+
+  it('usuarios: só o próprio usuário e a Torre leem; ninguém grava pelo app', async () => {
+    await assertSucceeds(getDoc(doc(db(DONO_A), `usuarios/${DONO_A}`)));
+    await assertSucceeds(getDoc(doc(comClaims('torre', { admin: true }), `usuarios/${DONO_A}`)));
+    await assertFails(getDoc(doc(db(DONO_B), `usuarios/${DONO_A}`)));
+    await assertFails(getDoc(doc(db(), `usuarios/${DONO_A}`)));
+    await assertFails(setDoc(doc(db(DONO_A), `usuarios/${DONO_A}`), { atividades: { prestador: { status: 'aprovado' } } }));
+    await assertFails(updateDoc(doc(db(DONO_A), `usuarios/${DONO_A}`), { organizacoesIds: ['org_b'] }));
+  });
+
+  it('organizacoes: membro ativo lê a sua; outra organização fica isolada', async () => {
+    await assertSucceeds(getDoc(doc(db(DONO_A), 'organizacoes/org_a')));
+    await assertSucceeds(getDoc(doc(db(OPERADOR_A), 'organizacoes/org_a')));
+    await assertFails(getDoc(doc(db(DONO_A), 'organizacoes/org_b')));
+    await assertFails(getDoc(doc(db(DONO_B), 'organizacoes/org_a')));
+    await assertFails(getDoc(doc(db(SUSPENSO_A), 'organizacoes/org_a')));
+    await assertFails(getDoc(doc(db('sem_vinculo'), 'organizacoes/org_a')));
+  });
+
+  it('organizacoes: nem o dono aprova a própria empresa ou grava pelo app', async () => {
+    await assertFails(updateDoc(doc(db(DONO_A), 'organizacoes/org_a'), { 'verificacao.status': 'aprovada' }));
+    await assertFails(updateDoc(doc(db(DONO_A), 'organizacoes/org_a'), { razaoSocial: 'Outra' }));
+    await assertFails(setDoc(doc(db(DONO_A), 'organizacoes/org_nova'), { razaoSocial: 'Nova' }));
+    await assertFails(deleteDoc(doc(db(DONO_A), 'organizacoes/org_a')));
+  });
+
+  it('membros: dono e gestor listam; operador só vê o próprio vínculo', async () => {
+    await assertSucceeds(getDocs(collection(db(DONO_A), 'organizacoes/org_a/membros')));
+    await assertSucceeds(getDocs(collection(db(GESTOR_A), 'organizacoes/org_a/membros')));
+    await assertFails(getDocs(collection(db(OPERADOR_A), 'organizacoes/org_a/membros')));
+    await assertSucceeds(getDoc(doc(db(OPERADOR_A), `organizacoes/org_a/membros/${OPERADOR_A}`)));
+    await assertFails(getDoc(doc(db(OPERADOR_A), `organizacoes/org_a/membros/${DONO_A}`)));
+    await assertFails(getDocs(collection(db(DONO_B), 'organizacoes/org_a/membros')));
+    await assertFails(getDocs(collection(db(SUSPENSO_A), 'organizacoes/org_a/membros')));
+  });
+
+  it('membros: ninguém se promove nem se adiciona pelo app', async () => {
+    await assertFails(updateDoc(doc(db(OPERADOR_A), `organizacoes/org_a/membros/${OPERADOR_A}`), { papel: 'dono' }));
+    await assertFails(updateDoc(doc(db(SUSPENSO_A), `organizacoes/org_a/membros/${SUSPENSO_A}`), { status: 'ativo' }));
+    await assertFails(setDoc(doc(db(DONO_B), `organizacoes/org_a/membros/${DONO_B}`), { papel: 'dono', status: 'ativo' }));
+    await assertFails(deleteDoc(doc(db(DONO_A), `organizacoes/org_a/membros/${GESTOR_A}`)));
+  });
+
+  it('prestadores: só o próprio e a Torre leem; status não é gravável', async () => {
+    await assertSucceeds(getDoc(doc(db(PRESTADOR), `prestadores/${PRESTADOR}`)));
+    await assertSucceeds(getDoc(doc(comClaims('torre', { admin: true }), `prestadores/${PRESTADOR}`)));
+    await assertFails(getDoc(doc(db(DONO_A), `prestadores/${PRESTADOR}`)));
+    await assertFails(updateDoc(doc(db(PRESTADOR), `prestadores/${PRESTADOR}`), { 'verificacao.status': 'aprovada' }));
+    await assertFails(setDoc(doc(db('outro'), 'prestadores/outro'), { verificacao: { status: 'aprovada' } }));
+  });
+
+  it('verificacoes: solicitante, líderes da organização e Torre leem; ninguém decide pelo app', async () => {
+    await assertSucceeds(getDoc(doc(db(OPERADOR_A), 'verificacoes/v_org_a')));
+    await assertSucceeds(getDoc(doc(db(DONO_A), 'verificacoes/v_org_a')));
+    await assertSucceeds(getDoc(doc(db(GESTOR_A), 'verificacoes/v_org_a')));
+    await assertSucceeds(getDoc(doc(comClaims('torre', { admin: true }), 'verificacoes/v_org_a')));
+    await assertFails(getDoc(doc(db(DONO_B), 'verificacoes/v_org_a')));
+    await assertSucceeds(getDoc(doc(db(PRESTADOR), 'verificacoes/v_prestador')));
+    await assertFails(getDoc(doc(db(DONO_A), 'verificacoes/v_prestador')));
+    await assertFails(updateDoc(doc(db(DONO_A), 'verificacoes/v_org_a'), { status: 'aprovada' }));
+    await assertFails(updateDoc(doc(comClaims('torre', { admin: true }), 'verificacoes/v_org_a'), { status: 'aprovada' }));
+    await assertFails(addDoc(collection(db(PRESTADOR), 'verificacoes'), { alvo: { tipo: 'prestador', id: PRESTADOR }, status: 'aprovada' }));
+  });
+
+  it('índice de documentos e auditoria ficam fora do app, inclusive para a Torre', async () => {
+    const torre = comClaims('torre', { admin: true });
+    await assertFails(getDoc(doc(db(DONO_A), 'organizacoes_documentos/CNPJ_00000000000000')));
+    await assertFails(getDoc(doc(torre, 'organizacoes_documentos/CNPJ_00000000000000')));
+    await assertFails(getDocs(collection(torre, 'auditoria_cadastro')));
+    await assertFails(addDoc(collection(db(DONO_A), 'auditoria_cadastro'), { tipo: 'forjado' }));
+  });
+
+  it('QA não acessa dados pessoais ou empresariais do cadastro', async () => {
+    const qa = comClaims('qa_cadastro', { isQA: true });
+    await assertFails(getDoc(doc(qa, `usuarios/${DONO_A}`)));
+    await assertFails(getDoc(doc(qa, 'organizacoes/org_a')));
+    await assertFails(getDoc(doc(qa, `prestadores/${PRESTADOR}`)));
+    await assertFails(getDoc(doc(qa, 'verificacoes/v_org_a')));
+  });
+
+  it('cadastro legado de motorista continua igual com as coleções novas', async () => {
+    await assertSucceeds(setDoc(doc(db('motorista_novo_11'), 'motoristas_cadastros/motorista_novo_11'), cadastroLegitimo('motorista_novo_11')));
+    await assertSucceeds(getDoc(doc(db(MOTORISTA_APROVADO), `motoristas_cadastros/${MOTORISTA_APROVADO}`)));
+    await assertSucceeds(getDoc(doc(db(MOTORISTA_APROVADO), 'fretes/frete_disponivel')));
+  });
+});
