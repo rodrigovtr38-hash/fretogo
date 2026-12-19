@@ -14,9 +14,10 @@
     "type-check": "node scripts/check-types.mjs",
     "type-check:update": "node scripts/check-types.mjs --update",
     "type-check:raw": "tsc --noEmit",
-    "test": "npm run test:unit && npm run test:rules",
+    "test": "npm run test:unit && npm run test:rules && npm run test:functions",
     "test:unit": "vitest run tests/unit",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-fretogo \"vitest run tests/rules\""
+    "test:rules": "firebase emulators:exec --only firestore --project demo-fretogo \"vitest run tests/rules\"",
+    "test:functions": "firebase emulators:exec --only firestore --project demo-fretogo \"vitest run tests/functions\""
   },
   "dependencies": {
     "@googlemaps/js-api-loader": "^1.16.8",

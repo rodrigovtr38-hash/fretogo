@@ -4,6 +4,11 @@ const admin = require('firebase-admin');
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const axios = require('axios');
 const crypto = require('crypto');
+const {
+  gerarPin,
+  CATEGORIAS_EQUIVALENTES,
+  validarCompatibilidadeAceite,
+} = require('./lib/regras-operacionais');
 admin.initializeApp();
 
 const db = admin.firestore();
@@ -844,20 +849,8 @@ exports.iniciarDespachoAutomatico = functions.runWith(runtimeOpts).firestore
       if (!opened) return null;
 
       // RESOLUÇÃO DE CONTRATO (COMPATIBILIDADE DE CATEGORIA)
-      const categoriasEquivalentes = {
-          'moto': ['moto'],
-          'carro': ['carro', 'carro_pequeno'],
-          'carro_pequeno': ['carro', 'carro_pequeno'],
-          'utilitarios': ['utilitarios', 'utilitario'],
-          'utilitario': ['utilitarios', 'utilitario'],
-          'toco': ['toco'],
-          'truck': ['truck'],
-          'carreta': ['carreta', 'carreta_ls'],
-          'carreta_ls': ['carreta', 'carreta_ls'],
-          'bitrem': ['bitrem', 'bi_trem_cegonha'],
-          'bi_trem_cegonha': ['bitrem', 'bi_trem_cegonha']
-      };
-      const categoriasBusca = categoriasEquivalentes[categoria] || [categoria];
+      // Etapa 0.3: tabela única em lib/regras-operacionais.js (mesma usada no aceite).
+      const categoriasBusca = CATEGORIAS_EQUIVALENTES[categoria] || [categoria];
 
       const motoristasSnap = await db.collection('motoristas_cadastros')
         .where('online', '==', true)
@@ -1026,16 +1019,19 @@ exports.avancarDispatchParaProximoMotorista = functions.runWith(runtimeOpts).htt
 // ========================================================
 exports.watchdogOfertasExpiradas = functions.runWith(runtimeOpts).pubsub.schedule('every 1 minutes').onRun(async () => {
   const agora = Timestamp.now();
+  // ETAPA 0.3 (F8): faltava o operador '==' nos filtros. A consulta lançava erro
+  // a cada execução e o mural nunca expirava.
   const fretesExpirados = await db.collection('fretes')
-    .where('status', 'disponivel')
-    .where('dispatchStatus', 'mural_aberto')
+    .where('status', '==', 'disponivel')
+    .where('dispatchStatus', '==', 'mural_aberto')
     .where('ofertaExpiraEm', '<', agora)
     .limit(100)
     .get();
 
   if (fretesExpirados.empty) return null;
 
-  await Promise.all(fretesExpirados.docs.map(async docFrete => {
+  // allSettled: a falha de um frete não impede o encerramento dos demais.
+  const resultados = await Promise.allSettled(fretesExpirados.docs.map(async docFrete => {
     await db.runTransaction(async transaction => {
       const currentSnap = await transaction.get(docFrete.ref);
       if (!currentSnap.exists) return;
@@ -1058,6 +1054,11 @@ exports.watchdogOfertasExpiradas = functions.runWith(runtimeOpts).pubsub.schedul
       });
     });
   }));
+
+  const falhas = resultados.filter(r => r.status === 'rejected');
+  if (falhas.length) {
+    console.error(`[WATCHDOG_MURAL] ${falhas.length} frete(s) não puderam ser encerrados:`, falhas.map(f => f.reason?.message || f.reason));
+  }
 
   return null;
 });
@@ -1363,10 +1364,13 @@ exports.alterarStatusOperacionalMotorista = functions.runWith(runtimeOpts).https
   const motoristaRef = db.collection('motoristas_cadastros').doc(motoristaId);
   const motoristaOnlineRef = db.collection('motoristas_online').doc(motoristaId);
 
+  const secretsRef = freteRef.collection('secrets').doc('pins');
+
   return db.runTransaction(async transaction => {
-    const [freteSnap, motoristaSnap] = await Promise.all([
+    const [freteSnap, motoristaSnap, secretsSnap] = await Promise.all([
       transaction.get(freteRef),
       transaction.get(motoristaRef),
+      transaction.get(secretsRef),
     ]);
     if (!freteSnap.exists) {
       throw new functions.https.HttpsError('not-found', 'Ordem operacional não encontrada.');
@@ -1374,8 +1378,21 @@ exports.alterarStatusOperacionalMotorista = functions.runWith(runtimeOpts).https
 
     const frete = freteSnap.data();
     const motorista = motoristaSnap.exists ? motoristaSnap.data() : null;
+    const secrets = secretsSnap.exists ? secretsSnap.data() : {};
     const now = FieldValue.serverTimestamp();
     const chatRef = freteRef.collection('chat').doc();
+
+    // ETAPA 0.3 (PIN de coleta): fretes criados antes da correção não têm PIN de
+    // coleta. Gera o PIN que falta enquanto a viagem ainda não chegou à coleta, para
+    // o cliente recebê-lo em tempo real (ClientStatusCard lê secrets/pins).
+    const garantirPinColeta = () => {
+      if (!secrets.pinColeta) {
+        transaction.set(secretsRef, {
+          pinColeta: gerarPin(),
+          atualizadoEm: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      }
+    };
 
     if (novoStatus === 'aceito') {
       if (!motorista || motorista.status !== 'aprovado') {
@@ -1391,6 +1408,15 @@ exports.alterarStatusOperacionalMotorista = functions.runWith(runtimeOpts).https
 
       if (frete.status === 'aceito' && frete.motoristaId === motoristaId) {
         return { success: true, novoStatus: 'aceito', idempotent: true };
+      }
+
+      // ETAPA 0.3: categoria do veículo e peso da carga validados no servidor
+      // (antes só o feed do app filtrava, com grupos amplos).
+      const compatibilidade = validarCompatibilidadeAceite(frete, motorista, VEHICLE_WEIGHT_LIMITS);
+      if (!compatibilidade.ok) {
+        throw new functions.https.HttpsError('failed-precondition', compatibilidade.mensagem, {
+          motivo: compatibilidade.motivo,
+        });
       }
       const activeTripId = motorista.activeTripId || motorista.currentTripId || motorista.freteAtualId || null;
       if (activeTripId && activeTripId !== freteId) {
@@ -1450,6 +1476,7 @@ exports.alterarStatusOperacionalMotorista = functions.runWith(runtimeOpts).https
         nome: sanitizeText(motorista.nome, 160) || 'Motorista',
         categoria: sanitizeText(motorista.categoria, 40)?.toLowerCase() || '',
       }, { merge: true });
+      garantirPinColeta();
       transaction.set(chatRef, {
         texto: '🔔 [Torre Operacional]: Frete aceito. Motorista vinculado e deslocamento para coleta liberado.',
         nome: 'Torre de Controle (Operação)',
@@ -1549,6 +1576,10 @@ exports.alterarStatusOperacionalMotorista = functions.runWith(runtimeOpts).https
     transaction.update(freteRef, tripUpdate);
     transaction.set(motoristaRef, driverUpdate, { merge: true });
     transaction.set(motoristaOnlineRef, driverUpdate, { merge: true });
+    // Viagens aceitas antes da correção: o PIN de coleta é gerado até o início da coleta.
+    if (['indo_coleta', 'chegou_coleta', 'coletando'].includes(novoStatus)) {
+      garantirPinColeta();
+    }
     transaction.set(chatRef, {
       texto: novoStatus === 'indo_coleta'
         ? '🚚 [Torre Operacional]: Motorista iniciou o deslocamento para a coleta.'
@@ -1732,6 +1763,13 @@ exports.validarPinDaEtapa = functions.runWith(runtimeOpts).https.onCall(async (d
       throw new functions.https.HttpsError('failed-precondition', 'Acesso negado. A foto da evidência ainda não consta no servidor central.');
     }
 
+    // ETAPA 0.3: sem PIN esperado (frete antigo ou PIN já consumido), nenhuma
+    // digitação pode estar certa. Antes isso contava tentativa e bloqueava a viagem
+    // após 3 erros; agora o motorista é orientado a pedir a exceção à Torre.
+    if (pinCorreto === null || pinCorreto === undefined || String(pinCorreto).trim() === '') {
+      throw new functions.https.HttpsError('failed-precondition', 'PIN desta etapa indisponível. Solicite a exceção à Torre de Controle.');
+    }
+
     // 5. Motor de Combate a Força Bruta (Tentativas Locais)
     if (String(pin).trim() !== String(pinCorreto ?? '').trim()) {
       const errosAtuais = (frete.tentativasPin || 0) + 1;
@@ -1834,19 +1872,14 @@ exports.solicitarExcecaoSemPin = functions.runWith(runtimeOpts).https.onCall(asy
   }
 
   const freteRef = db.collection('fretes').doc(freteId);
-  const secretsRef = freteRef.collection('secrets').doc('pins');
-  const motoristaRef = db.collection('motoristas_cadastros').doc(context.auth.uid);
-  const motoristaOnlineRef = db.collection('motoristas_online').doc(context.auth.uid);
 
   return await db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(freteRef);
-    const secretsSnap = await transaction.get(secretsRef);
     if (!snapshot.exists) {
       throw new functions.https.HttpsError('not-found', 'Frete não encontrado.');
     }
 
     const frete = snapshot.data();
-    const secrets = secretsSnap.exists ? secretsSnap.data() : {};
 
     // 2. Validação de Identidade Operacional
     if (frete.motoristaId !== context.auth.uid) {
@@ -1858,13 +1891,11 @@ exports.solicitarExcecaoSemPin = functions.runWith(runtimeOpts).https.onCall(asy
 
     // 3. Identificação da Etapa
     let etapaAtualKey = '';
-    let isColeta = false;
-    let paradaAtualIndex = frete.paradaAtualIndex || 0;
+    const paradaAtualIndex = frete.paradaAtualIndex || 0;
     const paradas = frete.paradas || [];
     const totalEntregas = paradas.length + 1;
 
     if (frete.status === 'coletando') {
-      isColeta = true;
       etapaAtualKey = 'coleta';
     } else if (frete.status === 'em_transporte') {
       if (paradaAtualIndex >= totalEntregas) {
@@ -1885,88 +1916,31 @@ exports.solicitarExcecaoSemPin = functions.runWith(runtimeOpts).https.onCall(asy
         throw new functions.https.HttpsError('already-exists', 'Já existe uma solicitação de exceção em análise para esta etapa.');
     }
 
-    // AVALIAÇÃO DE CONDIÇÕES OBJETIVAS (RISCO vs SUCESSO)
-    // Regra de Risco: Se o PIN está bloqueado por tentativas excessivas, exige análise da Torre.
-    const riscoDetectado = frete.bloqueioPin === true;
+    // ETAPA 0.3: a exceção sem PIN NUNCA avança a viagem sozinha. Ela fica pendente
+    // até a Torre aprovar em aprovarExcecaoPinTorreAdmin (que consome o PIN e avança
+    // exatamente uma etapa). Antes, sem bloqueio de PIN, a exceção era aprovada
+    // automaticamente e o motorista podia pular a validação do PIN.
+    const motivoInformado = sanitizeText(data?.motivo, 500);
+    const motivo = motivoInformado
+      || (frete.bloqueioPin === true ? 'Falhas repetidas de PIN/Bloqueio.' : 'PIN indisponível no local.');
 
-    if (riscoDetectado) {
-        // REGISTRA EXCEÇÃO PENDENTE (NÃO AVANÇA)
-        const pendentePayload = {
-            excecaoPinPendente: true,
-            excecaoEtapa: etapaAtualKey,
-            excecaoMotivo: data.motivo || 'Falhas repetidas de PIN/Bloqueio.',
-            excecaoSolicitadaEm: FieldValue.serverTimestamp(),
-            atualizadoEm: FieldValue.serverTimestamp()
-        };
+    transaction.update(freteRef, {
+      excecaoPinPendente: true,
+      excecaoEtapa: etapaAtualKey,
+      excecaoMotivo: motivo,
+      excecaoSolicitadaEm: FieldValue.serverTimestamp(),
+      atualizadoEm: FieldValue.serverTimestamp()
+    });
 
-        transaction.update(freteRef, pendentePayload);
-
-        const messagesRef = freteRef.collection('chat').doc();
-        transaction.set(messagesRef, {
-            texto: `⚠️ [Alerta Torre]: Exceção sem PIN solicitada para a etapa ${etapaAtualKey.toUpperCase()}, mas a operação apresenta bloqueio/risco. Aguardando liberação manual.`,
-            nome: 'Torre de Controle (Segurança)',
-            tipoUsuario: 'admin',
-            createdAt: FieldValue.serverTimestamp()
-        });
-
-        return { success: true, pending: true, message: 'Risco detectado. Exceção registrada para análise da Torre.' };
-    }
-
-    // CONCLUI EXCEPCIONALMENTE A ENTREGA (AVANÇA EXATAMENTE UMA POSIÇÃO E CONSOME SECRET)
-    const payloadUpdate = {
-      atualizadoEm: FieldValue.serverTimestamp(),
-      tentativasPin: 0,
-      excecaoPinPendente: false,
-      excecaoEtapa: null
-    };
-    
-    let secretsUpdate = { atualizadoEm: FieldValue.serverTimestamp() };
-    let mensagemLog = '';
-
-    if (isColeta) {
-      payloadUpdate.status = 'em_transporte';
-      secretsUpdate.pinColeta = null; // PIN CONSUMIDO E DESTRUÍDO
-      mensagemLog = "⚠️ [Exceção Operacional]: Coleta finalizada automaticamente (Ausência de PIN confirmada por evidência). Motorista liberado.";
-    } else {
-      const pinEntregasAtualizados = [...(secrets.pinEntregas || [])];
-      pinEntregasAtualizados[paradaAtualIndex] = null; // PIN CONSUMIDO
-      secretsUpdate.pinEntregas = pinEntregasAtualizados;
-
-      if (paradaAtualIndex + 1 < totalEntregas) {
-        payloadUpdate.paradaAtualIndex = paradaAtualIndex + 1;
-        payloadUpdate.status = 'em_transporte';
-        mensagemLog = `⚠️ [Exceção Operacional]: Entrega ${paradaAtualIndex + 1}/${totalEntregas} validada (Ausência de PIN com evidência).`;
-      } else {
-        payloadUpdate.status = 'finalizando';
-        mensagemLog = "🏁 ⚠ [Exceção Operacional]: Última entrega validada sem PIN (evidência confirmada). Rota finalizada com sucesso.";
-      }
-    }
-
-    transaction.update(freteRef, payloadUpdate);
-    transaction.set(secretsRef, secretsUpdate, { merge: true });
-
-    // Sync Motorista Realtime
-    const driverState = payloadUpdate.status === 'finalizando' ? 'finalizando' : 'em_transporte';
-    const driverUpdate = {
-      state: driverState,
-      freteAtualId: freteId,
-      activeTripId: freteId,
-      currentTripId: freteId,
-      atualizadoEm: FieldValue.serverTimestamp(),
-    };
-    transaction.set(motoristaRef, driverUpdate, { merge: true });
-    transaction.set(motoristaOnlineRef, driverUpdate, { merge: true });
-
-    // Trilha de Auditoria (Chat Log)
     const messagesRef = freteRef.collection('chat').doc();
     transaction.set(messagesRef, {
-      texto: mensagemLog,
-      nome: 'Torre de Controle (IA)',
+      texto: `⚠️ [Alerta Torre]: Exceção sem PIN solicitada para a etapa ${etapaAtualKey.toUpperCase()}. Evidência fotográfica registrada. Aguardando liberação manual da Torre.`,
+      nome: 'Torre de Controle (Segurança)',
       tipoUsuario: 'admin',
       createdAt: FieldValue.serverTimestamp()
     });
 
-    return { success: true, novoStatus: payloadUpdate.status, message: 'Exceção aprovada automaticamente.' };
+    return { success: true, pending: true, message: 'Exceção registrada para análise da Torre.' };
   });
 });
 
@@ -2149,8 +2123,9 @@ exports.criarFreteB2B = functions.runWith(runtimeOpts).https.onCall(async (data,
   // 🛡️ FIM DA BLINDAGEM FINANCEIRA ZERO TRUST
 
   // GERAÇÃO DE PINS SECRETA - F01 (NÃO SALVA NO DOCUMENTO PRINCIPAL)
-  const generatePin = () => Math.floor(1000 + Math.random() * 9000).toString();
-  const pinColeta = null; 
+  // ETAPA 0.3: PINs gerados com gerador criptográfico; o PIN de coleta deixou de ser nulo.
+  const generatePin = gerarPin;
+  const pinColeta = gerarPin();
   
   let pinEntregas = [];
   const totalEntregas = (cleanPayload.paradas ? cleanPayload.paradas.length : 0) + 1;
@@ -2346,7 +2321,7 @@ exports.atualizarFreteB2B = functions.runWith(runtimeOpts).https.onCall(async (d
 
     const totalEntregas = (cleanPayload.paradas ? cleanPayload.paradas.length : 0) + 1;
     const pinEntregas = [];
-    const generatePin = () => Math.floor(1000 + Math.random() * 9000).toString();
+    const generatePin = gerarPin;
     for (let i = 0; i < totalEntregas; i++) {
       pinEntregas.push(generatePin());
     }
@@ -2383,7 +2358,7 @@ exports.atualizarFreteB2B = functions.runWith(runtimeOpts).https.onCall(async (d
     // F01: Segregação na atualização (Sobrescreve os PINs velhos no SECRET apenas)
     const secretsRef = freteRef.collection('secrets').doc('pins');
     transaction.set(secretsRef, {
-      pinColeta: null,
+      pinColeta: gerarPin(),
       pinEntregas: pinEntregas,
       atualizadoEm: FieldValue.serverTimestamp()
     }, { merge: true });
@@ -2973,16 +2948,52 @@ O lucro da FretoGo já é embutido na sugestão do Embarcador através do Markup
 - Se o Embarcador cancelar o frete após o motorista se deslocar para a coleta, uma taxa de "Diária/Deslocamento" deverá ser paga ao motorista usando os fundos em Escrow.
 `;
 
+const FTI_PROMPT_MAX = 2000;
+
 exports.askFTI = functions.runWith({ timeoutSeconds: 60, memory: '512MB' }).https.onCall(async (data, context) => {
   if (!context.auth) {
     throw new functions.https.HttpsError('unauthenticated', 'Acesso negado.');
   }
   
-  const prompt = data?.prompt;
-  const iaContext = data?.context || {};
-  
+  const iaContext = data?.context && typeof data.context === 'object' ? data.context : {};
+  const prompt = typeof data?.prompt === 'string' ? data.prompt.trim() : '';
+
   if (!prompt) {
      throw new functions.https.HttpsError('invalid-argument', 'Prompt operacional vazio.');
+  }
+  if (prompt.length > FTI_PROMPT_MAX) {
+     throw new functions.https.HttpsError('invalid-argument', `Prompt operacional excede ${FTI_PROMPT_MAX} caracteres.`);
+  }
+
+  const currentRoute = sanitizeText(iaContext.appState?.currentRoute, 60) || 'Desconhecida';
+  const isAdminCaller = context.auth.token?.admin === true;
+  let role = isAdminCaller ? 'admin' : (sanitizeText(iaContext.user?.role, 30) || 'Desconhecido');
+  const name = sanitizeText(iaContext.user?.name, 120) || 'Usuário';
+
+  // ETAPA 0.3: no Chat Operacional a resposta é gravada no chat do frete com o selo
+  // da Torre. Só participantes do frete (cliente, motorista vinculado) ou a Torre
+  // podem fazer isso, e o papel passa a vir do servidor, não do app.
+  // A checagem acontece antes de chamar a IA, para não gastar cota com quem não pode.
+  let chatFreteRef = null;
+  if (currentRoute === 'ChatOperacional') {
+    const freteId = typeof iaContext.userId === 'string' ? iaContext.userId.trim() : '';
+    if (!freteId || freteId.includes('/')) {
+      throw new functions.https.HttpsError('invalid-argument', 'Frete do chat operacional não informado.');
+    }
+    const freteSnap = await db.collection('fretes').doc(freteId).get();
+    if (!freteSnap.exists) {
+      throw new functions.https.HttpsError('not-found', 'Frete não encontrado.');
+    }
+    const frete = freteSnap.data() || {};
+    const uid = context.auth.uid;
+    if (frete.clienteId === uid) {
+      role = 'cliente';
+    } else if (frete.motoristaId && frete.motoristaId === uid) {
+      role = 'motorista';
+    } else if (!isAdminCaller) {
+      throw new functions.https.HttpsError('permission-denied', 'Você não participa deste frete.');
+    }
+    chatFreteRef = freteSnap.ref;
   }
 
   // O Backend acessa de forma segura a API Key sem expor ao Client
@@ -2994,9 +3005,6 @@ exports.askFTI = functions.runWith({ timeoutSeconds: 60, memory: '512MB' }).http
 
   const dataAtual = new Date();
   const horaFormatada = dataAtual.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-  const role = iaContext.user?.role || 'Desconhecido';
-  const name = iaContext.user?.name || 'Usuário';
-  const currentRoute = iaContext.appState?.currentRoute || 'Desconhecida';
 
   const systemInstruction = `
       Você é a FTI (Diretoria de Operações Autônoma da FretoGo).
@@ -3032,18 +3040,16 @@ exports.askFTI = functions.runWith({ timeoutSeconds: 60, memory: '512MB' }).http
      
      // 🚀 CTO FIX: PERSISTÊNCIA ZERO-TRUST (BACKEND-DRIVEN)
      // Apenas salva a mensagem se for uma comunicação dentro de um Frete Ativo (Chat Operacional)
-     if (rawText && currentRoute === 'ChatOperacional' && iaContext.userId) {
+     if (rawText && chatFreteRef) {
        try {
          const cleanString = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
          const parsed = JSON.parse(cleanString);
 
          if (parsed.content) {
-           await admin.firestore()
-             .collection('fretes')
-             .doc(iaContext.userId) // O hook usa freteId como userId nesse contexto
+           await chatFreteRef
              .collection('chat')
              .add({
-               texto: parsed.content,
+               texto: sanitizeText(parsed.content, 2000),
                nome: 'Torre de Controle (IA)',
                tipoUsuario: 'admin',
                createdAt: FieldValue.serverTimestamp()

@@ -69,3 +69,6 @@ jobs:
 
       - name: Testes das regras do Firestore (emulador)
         run: npm run test:rules
+
+      - name: Testes das Cloud Functions (emulador)
+        run: npm run test:functions
