@@ -1,0 +1,16 @@
+src/core/ai/components/FTIChat.tsx: TS2305: Module '"../types/ia.context"' has no exported member 'IAContext'.
+src/core/ai/components/FTIWidget.tsx: TS2305: Module '"../types/ia.context"' has no exported member 'IAContext'.
+src/core/ai/engine/ia.router.ts: TS2305: Module '"../types/ia.context"' has no exported member 'IAContext'.
+src/core/ai/events/ia.events.ts: TS1064: The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<void>'?
+src/core/ai/hooks/useFTI.ts: TS2305: Module '"../types/ia.context"' has no exported member 'IAContext'.
+src/hooks/useClientMap.ts: TS2554: Expected 2 arguments, but got 3.
+src/hooks/useClientPayment.ts: TS2353: Object literal may only specify known properties, and 'returnUrl' does not exist in type 'PaymentPayload'.
+src/hooks/useDriverRealtime.ts: TS2503: Cannot find namespace 'NodeJS'.
+src/services/dispatchQueueService.ts: TS2339: Property 'alterarStatusViagem' does not exist on type 'typeof TripLifecycleService'.
+src/services/dispatchQueueService.ts: TS2339: Property 'alterarStatusViagem' does not exist on type 'typeof TripLifecycleService'.
+src/services/dispatchQueueService.ts: TS2339: Property 'alterarStatusViagem' does not exist on type 'typeof TripLifecycleService'.
+src/services/dispatchQueueService.ts: TS2339: Property 'alterarStatusViagem' does not exist on type 'typeof TripLifecycleService'.
+src/services/dispatchQueueService.ts: TS2339: Property 'alterarStatusViagem' does not exist on type 'typeof TripLifecycleService'.
+src/services/realtimeDriverService.ts: TS2305: Module '"../types/driver"' has no exported member 'DriverData'.
+src/services/tripStateService.ts: TS2339: Property 'CHEGOU_ENTREGA' does not exist on type 'typeof AppTripState'.
+src/services/tripStateService.ts: TS2339: Property 'ENTREGANDO' does not exist on type 'typeof AppTripState'.

@@ -1,0 +1,71 @@
+# =========================================================
+# CI: verificação de qualidade (NÃO faz deploy).
+# Roda em pull requests e em pushes de branches que não sejam a main.
+# O deploy das Cloud Functions continua exclusivamente em deploy.yml.
+# Usa apenas o projeto fictício "demo-fretogo" no emulador local:
+# nenhum segredo e nenhum serviço real são acessados.
+# =========================================================
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualidade:
+    name: Type-check, build e testes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./fretemax-projeto-final
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            fretemax-projeto-final/package-lock.json
+            fretemax-projeto-final/functions/package-lock.json
+
+      - name: Java (emulador do Firestore)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Cache do emulador
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('fretemax-projeto-final/package-lock.json') }}
+
+      - name: Dependências do app
+        run: npm ci --no-audit --no-fund
+
+      - name: Dependências das Functions
+        run: npm ci --no-audit --no-fund
+        working-directory: ./fretemax-projeto-final/functions
+
+      - name: TypeScript (sem erros novos)
+        run: npm run type-check
+
+      - name: Build
+        run: npm run build
+
+      - name: Testes unitários
+        run: npm run test:unit
+
+      - name: Testes das regras do Firestore (emulador)
+        run: npm run test:rules
