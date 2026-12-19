@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 
 import { ftiAnalytics } from '../core/ai/analytics/ia.metrics';
+import { isAdminUsuario, lerClaims } from '../lib/autorizacao';
 
 const CATEGORIAS_FROTA = [
   { id: 'moto', label: 'Moto', icon: '🏍️' },
@@ -52,6 +53,7 @@ export default function Admin() {
   const [statusFilter, setStatusFilter] = useState('todos');
   const [timeFilter, setTimeFilter] = useState('hoje'); 
   const [loading, setLoading] = useState(true);
+  const [semPermissao, setSemPermissao] = useState(false);
 
   const [historicoPagamentos, setHistoricoPagamentos] = useState<any[]>([]);
   const [showHistorico, setShowHistorico] = useState(false);
@@ -67,12 +69,20 @@ export default function Admin() {
   const [secretPinsMap, setSecretPinsMap] = useState<Record<string, any>>({});
 
   // 1. CONEXÕES
+  // Etapa 0.4: a Torre só abre para administradores (claim admin ou UID legado).
+  // Usuários comuns não chegam a abrir as assinaturas do painel. As regras do
+  // Firestore e as Functions continuam sendo a proteção real dos dados.
   useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(u => {
-      setAuthUser(u);
-      setLoading(false); 
+    let ativo = true;
+    const unsubscribe = auth.onAuthStateChanged(async u => {
+      const claims = u ? await lerClaims(u, true) : {};
+      if (!ativo) return;
+      const permitido = isAdminUsuario(u, claims);
+      setSemPermissao(Boolean(u) && !permitido);
+      setAuthUser(permitido ? u : null);
+      setLoading(false);
     });
-    return () => unsubscribe();
+    return () => { ativo = false; unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -378,7 +388,11 @@ export default function Admin() {
     <div className="h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-center">
       <ShieldAlert className="text-red-500 w-16 h-16 mb-6" />
       <h2 className="text-white font-black text-4xl uppercase tracking-tighter">Acesso Negado</h2>
-      <p className="text-slate-500 mt-3 max-w-sm font-medium">Sua sessão expirou ou você não possui credenciais do Firebase Auth ativas. Faça login no sistema central.</p>
+      <p className="text-slate-500 mt-3 max-w-sm font-medium">
+        {semPermissao
+          ? 'Sua conta não tem permissão de acesso à Torre de Controle.'
+          : 'Sua sessão expirou ou você não possui credenciais do Firebase Auth ativas. Faça login no sistema central.'}
+      </p>
     </div>
   );
 

@@ -9,6 +9,7 @@ const {
   CATEGORIAS_EQUIVALENTES,
   validarCompatibilidadeAceite,
 } = require('./lib/regras-operacionais');
+const { isAdminAuth } = require('./lib/autorizacao');
 admin.initializeApp();
 
 const db = admin.firestore();
@@ -2672,7 +2673,7 @@ exports.recalcularAutoBid = functions.firestore.document('fretes/{freteId}').onU
 // 16. CONTINGÊNCIA ADMINISTRATIVA (NOVO - TORRE DE CONTROLE)
 // ========================================================
 exports.bypassPinEtapaAdmin = functions.runWith(runtimeOpts).https.onCall(async (data, context) => {
-  if (!context.auth || context.auth.token.admin !== true) throw new functions.https.HttpsError('permission-denied', 'Acesso negado. Ação restrita à Torre.');
+  if (!isAdminAuth(context.auth)) throw new functions.https.HttpsError('permission-denied', 'Acesso negado. Ação restrita à Torre.');
 
   const freteId = sanitizeText(data?.freteId, 160);
   if (!freteId) throw new functions.https.HttpsError('invalid-argument', 'Identificador de frete ausente.');
@@ -2760,7 +2761,7 @@ exports.bypassPinEtapaAdmin = functions.runWith(runtimeOpts).https.onCall(async 
 });
 
 exports.aprovarExcecaoPinTorreAdmin = functions.runWith(runtimeOpts).https.onCall(async (data, context) => {
-  if (!context.auth || context.auth.token.admin !== true) throw new functions.https.HttpsError('permission-denied', 'Acesso negado. Ação restrita à Torre.');
+  if (!isAdminAuth(context.auth)) throw new functions.https.HttpsError('permission-denied', 'Acesso negado. Ação restrita à Torre.');
 
   const freteId = sanitizeText(data?.freteId, 160);
   if (!freteId) throw new functions.https.HttpsError('invalid-argument', 'Identificador de frete ausente.');
@@ -2864,7 +2865,7 @@ exports.aprovarExcecaoPinTorreAdmin = functions.runWith(runtimeOpts).https.onCal
 });
 
 exports.resetBloqueioPinAdmin = functions.runWith(runtimeOpts).https.onCall(async (data, context) => {
-  if (!context.auth || context.auth.token.admin !== true) throw new functions.https.HttpsError('permission-denied', 'Acesso negado. Ação restrita à Torre.');
+  if (!isAdminAuth(context.auth)) throw new functions.https.HttpsError('permission-denied', 'Acesso negado. Ação restrita à Torre.');
 
   const freteId = sanitizeText(data?.freteId, 160);
   if (!freteId) throw new functions.https.HttpsError('invalid-argument', 'Identificador de frete ausente.');
@@ -2966,7 +2967,7 @@ exports.askFTI = functions.runWith({ timeoutSeconds: 60, memory: '512MB' }).http
   }
 
   const currentRoute = sanitizeText(iaContext.appState?.currentRoute, 60) || 'Desconhecida';
-  const isAdminCaller = context.auth.token?.admin === true;
+  const isAdminCaller = isAdminAuth(context.auth);
   let role = isAdminCaller ? 'admin' : (sanitizeText(iaContext.user?.role, 30) || 'Desconhecido');
   const name = sanitizeText(iaContext.user?.name, 120) || 'Usuário';
 
