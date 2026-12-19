@@ -1,7 +1,9 @@
 // =========================================================
 // Teste de regressão: o arquivo functions/index.js carrega sem erro
-// e mantém exatamente as 32 Cloud Functions exportadas hoje.
-// Remover ou renomear uma função quebraria o app e o deploy.
+// e mantém exatamente as Cloud Functions exportadas: as 32 originais
+// (fretes, despacho, Torre) e as 8 do cadastro único (etapa 1.1).
+// Remover ou renomear uma função quebraria o app e o deploy, porque o
+// deploy.yml usa --force e apagaria em produção a função que sumir do código.
 // Não chama nenhuma função e não acessa serviços externos.
 // =========================================================
 
@@ -9,7 +11,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { createRequire } from 'module';
 import path from 'path';
 
-const EXPORTS_ESPERADOS = [
+const EXPORTS_ORIGINAIS = [
   'alterarStatusOperacionalMotorista',
   'aprovarExcecaoPinTorreAdmin',
   'askFTI',
@@ -42,7 +44,21 @@ const EXPORTS_ESPERADOS = [
   'watchdogPresencaMotoristas',
   'watchdogReservasExpiradas',
   'workerNotificacoes',
-].sort();
+];
+
+// Etapa 1.1: functions/modulos/cadastro.js
+const EXPORTS_CADASTRO = [
+  'adicionarMembroOrganizacao',
+  'alterarMembroOrganizacao',
+  'atualizarOrganizacao',
+  'criarOrganizacao',
+  'decidirVerificacao',
+  'registrarUsuario',
+  'salvarPerfilPrestador',
+  'solicitarVerificacao',
+];
+
+const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO].sort();
 
 describe('Cloud Functions: contrato de exports', () => {
   let modulo: Record<string, unknown>;
@@ -58,7 +74,12 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 32 funções atuais', () => {
+  it('exporta exatamente as 40 funções (32 originais + 8 do cadastro)', () => {
+    expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
+  });
+
+  it('as 32 funções originais continuam exportadas', () => {
+    for (const nome of EXPORTS_ORIGINAIS) expect(modulo[nome], nome).toBeTruthy();
   });
 });

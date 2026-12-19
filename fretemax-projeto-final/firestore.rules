@@ -186,6 +186,64 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // =========================================================
+    // 🪪 CADASTRO ÚNICO (etapa 1.1, docs/modelo-dados-1.1.md)
+    // Só o servidor grava (Cloud Functions de functions/modulos/cadastro.js).
+    // O cliente apenas lê o que é seu ou da organização em que é membro ativo.
+    // QA não tem acesso: são dados pessoais e empresariais.
+    // =========================================================
+
+    function membroAtivo(orgId) {
+      let caminho = /databases/$(database)/documents/organizacoes/$(orgId)/membros/$(request.auth.uid);
+      return isAuthenticated() && exists(caminho) && get(caminho).data.status == 'ativo';
+    }
+
+    function papelNaOrganizacao(orgId) {
+      return get(/databases/$(database)/documents/organizacoes/$(orgId)/membros/$(request.auth.uid)).data.papel;
+    }
+
+    function lideraOrganizacao(orgId) {
+      return membroAtivo(orgId) && papelNaOrganizacao(orgId) in ['dono', 'gestor'];
+    }
+
+    match /usuarios/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if false;
+    }
+
+    match /organizacoes/{orgId} {
+      allow read: if membroAtivo(orgId) || isAdmin();
+      allow write: if false;
+
+      match /membros/{membroId} {
+        allow read: if isOwner(membroId) || lideraOrganizacao(orgId) || isAdmin();
+        allow write: if false;
+      }
+    }
+
+    // Índice de unicidade do documento (CNPJ/CPF): só o servidor usa.
+    match /organizacoes_documentos/{chave} {
+      allow read, write: if false;
+    }
+
+    match /prestadores/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if false;
+    }
+
+    match /verificacoes/{verificacaoId} {
+      allow read: if isAuthenticated() && (
+        resource.data.solicitadoPor == request.auth.uid
+        || isAdmin()
+        || (resource.data.alvo.tipo == 'organizacao' && lideraOrganizacao(resource.data.alvo.id))
+      );
+      allow write: if false;
+    }
+
+    match /auditoria_cadastro/{registroId} {
+      allow read, write: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
