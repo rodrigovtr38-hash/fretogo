@@ -21,6 +21,10 @@ import {
 
 import { ftiAnalytics } from '../core/ai/analytics/ia.metrics';
 import { isAdminUsuario, lerClaims } from '../lib/autorizacao';
+// Etapa 1.4: fila de cadastros da aba Frota (motoristas, prestadores e empresas).
+import FilaCadastros from './torre/FilaCadastros';
+import { TorreContexto } from '../context/torreContexto';
+import { servicosTorreFirebase } from '../services/torreService';
 
 const CATEGORIAS_FROTA = [
   { id: 'moto', label: 'Moto', icon: '🏍️' },
@@ -668,6 +672,13 @@ export default function Admin() {
           </div>
         )}
         
+        {/* ================== FROTA: FILA DE CADASTROS (etapa 1.4) ================== */}
+        {tab === 'motoristas' && (
+          <TorreContexto.Provider value={servicosTorreFirebase}>
+            <FilaCadastros motoristasPendentes={motoristasPendentes} contagemFrota={contagemFrota} />
+          </TorreContexto.Provider>
+        )}
+
         {/* === OUTRAS ABAS MANTIDAS (Dashboard e Motoristas) === */}
         {tab === 'dashboard' && (
            <div className="animate-in fade-in duration-500">

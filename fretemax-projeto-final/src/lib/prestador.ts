@@ -1,0 +1,212 @@
+// =========================================================
+// NOME DO ARQUIVO: src/lib/prestador.ts
+// Etapa 1.4: regras puras do perfil do prestador e dos documentos (sem Firebase).
+// As listas abaixo são cópia das do servidor (functions/lib/cadastro-regras.js);
+// tests/unit/prestador.test.tsx falha se divergirem. A validação que vale é a
+// do servidor: aqui só se evita mandar um formulário que certamente volta.
+// =========================================================
+
+export const FUNCOES_PRESTADOR = ['ajudante_geral', 'carga_descarga', 'conferente', 'separador', 'empilhadeira', 'motorista_auxiliar'] as const;
+export const TRANSPORTE_PRESTADOR = ['proprio', 'publico', 'fornecido_pela_empresa'] as const;
+export const ALIMENTACAO_PRESTADOR = ['propria', 'fornecida_pela_empresa', 'indiferente'] as const;
+export const DIAS_SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'] as const;
+export const UFS = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
+  'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+] as const;
+export const TIPOS_DOCUMENTO_VERIFICACAO = ['cartao_cnpj', 'contrato_social', 'documento_identidade', 'comprovante_endereco', 'certificado', 'outro'] as const;
+export const TIPOS_ARQUIVO_DOCUMENTO = ['image/jpeg', 'image/png', 'application/pdf'] as const;
+export const TAMANHO_MAXIMO_DOCUMENTO = 4 * 1024 * 1024;
+
+export type FuncaoPrestador = typeof FUNCOES_PRESTADOR[number];
+export type DiaSemana = typeof DIAS_SEMANA[number];
+export type TipoDocumento = typeof TIPOS_DOCUMENTO_VERIFICACAO[number];
+
+export const NOME_FUNCAO: Record<FuncaoPrestador, string> = {
+  ajudante_geral: 'Ajudante geral',
+  carga_descarga: 'Carga e descarga',
+  conferente: 'Conferente',
+  separador: 'Separador de pedidos',
+  empilhadeira: 'Operador de empilhadeira',
+  motorista_auxiliar: 'Motorista auxiliar',
+};
+
+export const NOME_TRANSPORTE: Record<typeof TRANSPORTE_PRESTADOR[number], string> = {
+  proprio: 'Vou com transporte próprio',
+  publico: 'Vou de transporte público',
+  fornecido_pela_empresa: 'Preciso que a empresa forneça',
+};
+
+export const NOME_ALIMENTACAO: Record<typeof ALIMENTACAO_PRESTADOR[number], string> = {
+  propria: 'Levo a minha',
+  fornecida_pela_empresa: 'Preciso que a empresa forneça',
+  indiferente: 'Tanto faz',
+};
+
+export const NOME_DIA: Record<DiaSemana, string> = {
+  seg: 'Segunda', ter: 'Terça', qua: 'Quarta', qui: 'Quinta', sex: 'Sexta', sab: 'Sábado', dom: 'Domingo',
+};
+
+export const NOME_DOCUMENTO: Record<TipoDocumento, string> = {
+  cartao_cnpj: 'Cartão CNPJ',
+  contrato_social: 'Contrato social ou certificado MEI',
+  documento_identidade: 'Documento com foto (RG ou CNH)',
+  comprovante_endereco: 'Comprovante de endereço',
+  certificado: 'Certificado ou curso',
+  outro: 'Outro documento',
+};
+
+/** Documentos que a tela sugere primeiro, por perfil. Nenhum é exigência legal (ver docs/documentos-por-perfil.md). */
+export const DOCUMENTOS_SUGERIDOS: Record<'prestador' | 'organizacao', TipoDocumento[]> = {
+  prestador: ['documento_identidade', 'comprovante_endereco', 'certificado', 'outro'],
+  organizacao: ['cartao_cnpj', 'contrato_social', 'comprovante_endereco', 'outro'],
+};
+
+export interface Periodo { inicio: string; fim: string }
+export type Disponibilidade = Partial<Record<DiaSemana, Periodo[]>>;
+
+export interface PerfilPrestador {
+  funcoes: FuncaoPrestador[];
+  regiao: { cidade: string; uf: string; lat: number | null; lng: number | null };
+  raioKm: number;
+  disponibilidade: Disponibilidade;
+  preferencias: { transporte: string; alimentacao: string };
+  vinculo: { tipo: 'autonomo' } | { tipo: 'organizacao'; organizacaoId: string };
+  cpf: string;
+}
+
+export interface SituacaoVerificacao {
+  status: 'sem_perfil' | 'pendente' | 'aprovada' | 'recusada' | 'suspensa';
+  motivo: string | null;
+  /** Há pedido de verificação aguardando a Torre. */
+  emAnalise: boolean;
+}
+
+export const PERFIL_VAZIO: PerfilPrestador = Object.freeze({
+  funcoes: [],
+  regiao: { cidade: '', uf: '', lat: null, lng: null },
+  raioKm: 20,
+  disponibilidade: {},
+  preferencias: { transporte: '', alimentacao: '' },
+  vinculo: { tipo: 'autonomo' },
+  cpf: '',
+}) as PerfilPrestador;
+
+const textoOu = (v: unknown, padrao = '') => (typeof v === 'string' ? v : padrao);
+const numeroOu = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** prestadores/{uid} lido do Firestore (dado não confiável) → formulário. */
+export function lerPerfilPrestador(dados: Record<string, any> | null | undefined): { perfil: PerfilPrestador; situacao: SituacaoVerificacao } {
+  if (!dados) return { perfil: { ...PERFIL_VAZIO }, situacao: { status: 'sem_perfil', motivo: null, emAnalise: false } };
+  const funcoes = Array.isArray(dados.funcoes) ? dados.funcoes.filter((f: string) => (FUNCOES_PRESTADOR as readonly string[]).includes(f)) : [];
+  const disponibilidade: Disponibilidade = {};
+  for (const dia of DIAS_SEMANA) {
+    const lista = dados.disponibilidade?.[dia];
+    if (Array.isArray(lista) && lista.length) {
+      disponibilidade[dia] = lista.map((p: any) => ({ inicio: textoOu(p?.inicio), fim: textoOu(p?.fim) }));
+    }
+  }
+  const vinculo = dados.vinculo?.tipo === 'organizacao' && typeof dados.vinculo.organizacaoId === 'string'
+    ? { tipo: 'organizacao' as const, organizacaoId: dados.vinculo.organizacaoId }
+    : { tipo: 'autonomo' as const };
+  const statusValidos = ['pendente', 'aprovada', 'recusada', 'suspensa'];
+  const status = statusValidos.includes(dados.verificacao?.status) ? dados.verificacao.status : 'pendente';
+  return {
+    perfil: {
+      funcoes,
+      regiao: {
+        cidade: textoOu(dados.regiao?.cidade),
+        uf: textoOu(dados.regiao?.uf),
+        lat: numeroOu(dados.regiao?.lat),
+        lng: numeroOu(dados.regiao?.lng),
+      },
+      raioKm: Number.isInteger(dados.raioKm) ? dados.raioKm : PERFIL_VAZIO.raioKm,
+      disponibilidade,
+      preferencias: { transporte: textoOu(dados.preferencias?.transporte), alimentacao: textoOu(dados.preferencias?.alimentacao) },
+      vinculo,
+      cpf: textoOu(dados.cpf),
+    },
+    situacao: {
+      status,
+      motivo: typeof dados.verificacao?.motivo === 'string' ? dados.verificacao.motivo : null,
+      emAnalise: Boolean(dados.verificacao?.pedidoEm),
+    },
+  };
+}
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Problemas que impedem salvar, em linguagem simples. Lista vazia = pode enviar. */
+export function problemasDoPerfil(perfil: PerfilPrestador): string[] {
+  const problemas: string[] = [];
+  if (!perfil.funcoes.length) problemas.push('Escolha ao menos uma função.');
+  if (!perfil.regiao.cidade.trim() || !(UFS as readonly string[]).includes(perfil.regiao.uf)) problemas.push('Informe a cidade e o estado.');
+  else if (perfil.regiao.lat === null || perfil.regiao.lng === null) problemas.push('Confirme a localização da sua região.');
+  if (!Number.isInteger(perfil.raioKm) || perfil.raioKm < 1 || perfil.raioKm > 200) problemas.push('A distância deve ser de 1 a 200 km.');
+  const dias = Object.values(perfil.disponibilidade).filter(l => l && l.length);
+  if (!dias.length) problemas.push('Marque ao menos um dia disponível.');
+  for (const lista of dias) {
+    for (const p of lista!) {
+      if (!HORA.test(p.inicio) || !HORA.test(p.fim) || p.inicio >= p.fim) {
+        problemas.push('Confira os horários: o início deve ser antes do fim.');
+        break;
+      }
+    }
+  }
+  if (!perfil.preferencias.transporte) problemas.push('Diga como você vai até o local.');
+  if (!perfil.preferencias.alimentacao) problemas.push('Diga sua preferência de alimentação.');
+  if (perfil.vinculo.tipo === 'organizacao' && !perfil.vinculo.organizacaoId) problemas.push('Escolha a empresa prestadora.');
+  return [...new Set(problemas)];
+}
+
+/** Formulário → dados enviados a salvarPerfilPrestador. */
+export function paraEnvio(perfil: PerfilPrestador): Record<string, unknown> {
+  const disponibilidade: Disponibilidade = {};
+  for (const dia of DIAS_SEMANA) {
+    const lista = perfil.disponibilidade[dia];
+    if (lista && lista.length) disponibilidade[dia] = lista.map(p => ({ inicio: p.inicio, fim: p.fim }));
+  }
+  const cpf = perfil.cpf.replace(/\D/g, '');
+  return {
+    funcoes: perfil.funcoes,
+    regiao: { cidade: perfil.regiao.cidade.trim(), uf: perfil.regiao.uf, lat: perfil.regiao.lat, lng: perfil.regiao.lng },
+    raioKm: perfil.raioKm,
+    disponibilidade,
+    preferencias: perfil.preferencias,
+    vinculo: perfil.vinculo,
+    ...(cpf ? { cpf } : {}),
+  };
+}
+
+/** Situação do cadastro para a pessoa, em linguagem simples. */
+export function textoSituacao(situacao: SituacaoVerificacao): { titulo: string; detalhe: string | null } {
+  switch (situacao.status) {
+    case 'sem_perfil': return { titulo: 'Perfil ainda não criado', detalhe: null };
+    case 'aprovada': return { titulo: 'Cadastro aprovado', detalhe: null };
+    case 'recusada': return { titulo: 'Cadastro não aprovado', detalhe: situacao.motivo ? `Motivo: ${situacao.motivo}` : 'Revise os dados e envie os documentos de novo.' };
+    case 'suspensa': return { titulo: 'Cadastro suspenso', detalhe: 'Fale com o suporte.' };
+    default: return situacao.emAnalise
+      ? { titulo: 'Cadastro em análise', detalhe: 'Seus documentos foram enviados. A Torre está analisando.' }
+      : { titulo: 'Falta enviar documentos', detalhe: 'Envie seus documentos para a Torre analisar. Enviar não aprova automaticamente.' };
+  }
+}
+
+/** Arquivo escolhido pela pessoa: o que impede o envio, antes de qualquer rede. */
+export function problemaDoArquivo(arquivo: { type: string; size: number }): string | null {
+  if (!(TIPOS_ARQUIVO_DOCUMENTO as readonly string[]).includes(arquivo.type)) return 'Envie uma foto (JPG ou PNG) ou um PDF.';
+  // Fotos maiores são reduzidas antes do envio; PDF precisa caber no limite.
+  if (arquivo.type === 'application/pdf' && arquivo.size > TAMANHO_MAXIMO_DOCUMENTO) return 'O PDF passa de 4 MB. Envie um arquivo menor.';
+  if (arquivo.size === 0) return 'O arquivo está vazio.';
+  return null;
+}
+
+export function mensagemDeErroCadastro(erro: any): string {
+  const codigo = String(erro?.code || '').replace(/^functions\//, '');
+  if (codigo === 'unauthenticated') return 'Entre na sua conta para continuar.';
+  if (codigo === 'permission-denied') return 'Você não tem permissão para esta ação.';
+  if (codigo === 'resource-exhausted') return 'Limite de documentos enviados atingido. Fale com o suporte.';
+  if (codigo === 'already-exists') return 'Já existe uma análise em andamento.';
+  if ((codigo === 'invalid-argument' || codigo === 'failed-precondition') && erro?.message) return String(erro.message);
+  if (codigo === 'unavailable' || codigo === 'deadline-exceeded') return 'Sem conexão com o servidor. Tente de novo.';
+  return 'Não foi possível concluir. Tente de novo.';
+}

@@ -1,6 +1,7 @@
 // =========================================================
 // Etapa 1.1: Cloud Functions do cadastro único (functions/modulos/cadastro.js)
-// contra os emuladores de Firestore e Auth. Executar: npm run test:integracao
+// contra os emuladores de Firestore, Auth e Storage (etapa 1.4, documentos).
+// Executar: npm run test:integracao (usa firebase.testes.json)
 // Projeto demo-fretogo: nenhum serviço real é acessado.
 // =========================================================
 
@@ -12,6 +13,8 @@ const PROJECT_ID = 'demo-fretogo';
 process.env.GCLOUD_PROJECT = PROJECT_ID;
 process.env.GOOGLE_CLOUD_PROJECT = PROJECT_ID;
 process.env.APP_SECRET = process.env.APP_SECRET || 'segredo-ficticio-apenas-para-teste';
+// Bucket fictício do emulador do Storage (o Admin SDK lê o bucket padrão daqui).
+process.env.FIREBASE_CONFIG = JSON.stringify({ projectId: PROJECT_ID, storageBucket: `${PROJECT_ID}.appspot.com` });
 
 const requireFn = createRequire(path.resolve(__dirname, '../../functions/index.js'));
 
@@ -36,10 +39,26 @@ async function erroDe(promessa: Promise<unknown>) {
   throw new Error('esperava erro');
 }
 
+// Arquivos sintéticos com a assinatura certa de cada formato.
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('foto-de-teste')]);
+const PDF = Buffer.from('%PDF-1.4\nconteudo-de-teste\n%%EOF');
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('png')]);
+
+const bucket = () => admin.storage().bucket();
+
 async function limpar() {
   await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`, { method: 'DELETE' });
   await fetch(`http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${PROJECT_ID}/accounts`, { method: 'DELETE' });
+  if (process.env.FIREBASE_STORAGE_EMULATOR_HOST && admin) await bucket().deleteFiles({ force: true });
 }
+
+/** Coloca um arquivo no bucket do emulador como se o servidor o tivesse recebido. */
+async function guardar(caminho: string, conteudo: Buffer = JPEG) {
+  await bucket().file(caminho).save(conteudo, { resumable: false, contentType: 'image/jpeg' });
+}
+
+const enviar = (uid: string, tipo: string, conteudo: Buffer, contentType: string) =>
+  fns.enviarDocumentoVerificacao.run({ tipo, contentType, conteudoBase64: conteudo.toString('base64') }, ctx(uid));
 
 async function registrar(uid: string) {
   await admin.auth().createUser({ uid, email: `${uid}@exemplo.test` });
@@ -73,7 +92,7 @@ async function criarOrg(uid: string, extra: Record<string, unknown> = {}) {
 const membro = async (orgId: string, uid: string) => (await db.doc(`organizacoes/${orgId}/membros/${uid}`).get()).data();
 
 beforeAll(() => {
-  if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST) {
+  if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
     throw new Error('Emuladores não encontrados. Use: npm run test:integracao');
   }
   fns = requireFn('./index.js');
@@ -319,6 +338,9 @@ describe('prestadores e verificações', () => {
     }, ctx('prest_1')));
     expect(url.code).toBe('invalid-argument');
 
+    await guardar('verificacoes/prest_1/rg.jpg');
+    await guardar('verificacoes/prest_1/x.jpg');
+    await guardar('verificacoes/prest_1/y.jpg');
     const { verificacaoId } = await fns.solicitarVerificacao.run({
       alvo: { tipo: 'prestador', id: 'prest_1' }, documentos: [{ tipo: 'documento_identidade', caminho: 'verificacoes/prest_1/rg.jpg' }],
     }, ctx('prest_1'));
@@ -352,6 +374,7 @@ describe('prestadores e verificações', () => {
     const orgA = await criarOrg('dono_a');
     await fns.adicionarMembroOrganizacao.run({ organizacaoId: orgA, email: 'fin_a@exemplo.test', papel: 'financeiro' }, ctx('dono_a'));
     const doc = (uid: string) => [{ tipo: 'cartao_cnpj', caminho: `verificacoes/${uid}/cnpj.pdf` }];
+    for (const uid of ['fin_a', 'dono_b', 'outro', 'dono_a']) await guardar(`verificacoes/${uid}/cnpj.pdf`, PDF);
     expect((await erroDe(fns.solicitarVerificacao.run({ alvo: { tipo: 'organizacao', id: orgA }, documentos: doc('fin_a') }, ctx('fin_a')))).code).toBe('permission-denied');
     expect((await erroDe(fns.solicitarVerificacao.run({ alvo: { tipo: 'organizacao', id: orgA }, documentos: doc('dono_b') }, ctx('dono_b')))).code).toBe('permission-denied');
     expect((await erroDe(fns.solicitarVerificacao.run({ alvo: { tipo: 'organizacao', id: orgA }, documentos: doc('outro') }, ctx('dono_a')))).code).toBe('invalid-argument');
@@ -369,5 +392,122 @@ describe('prestadores e verificações', () => {
     await criarOrg('dono_a');
     const tipos = (await db.collection('auditoria_cadastro').get()).docs.map((d: any) => d.data().tipo).sort();
     expect(tipos).toEqual(['organizacao_criada', 'usuario_registrado']);
+  });
+});
+
+// ---------------------------------------------------------
+// Etapa 1.4: documentos privados e decisões da Torre
+// ---------------------------------------------------------
+describe('documentos de verificação (Storage só pelo servidor)', () => {
+  it('envio grava caminho interno, sem URL, e não aprova ninguém', async () => {
+    await registrar('prest_1');
+    await fns.salvarPerfilPrestador.run({ perfil: perfil() }, ctx('prest_1'));
+
+    const r = await enviar('prest_1', 'documento_identidade', JPEG, 'image/jpeg');
+    expect(r.caminho).toMatch(/^verificacoes\/prest_1\/documento_identidade_[A-Za-z0-9]+\.jpg$/);
+    expect(JSON.stringify(r)).not.toMatch(/https?:|token/i);
+    const [metadados] = await bucket().file(r.caminho).getMetadata();
+    expect(metadados.contentType).toBe('image/jpeg');
+    // Nenhum token de download do Firebase foi criado.
+    expect(metadados.metadata?.firebaseStorageDownloadTokens).toBeUndefined();
+
+    expect((await db.doc('prestadores/prest_1').get()).data().verificacao.status).toBe('pendente');
+    expect((await db.doc('usuarios/prest_1').get()).data().atividades.prestador.status).toBe('pendente');
+    const pdf = await enviar('prest_1', 'comprovante_endereco', PDF, 'application/pdf');
+    const png = await enviar('prest_1', 'certificado', PNG, 'image/png');
+    expect(pdf.caminho.endsWith('.pdf') && png.caminho.endsWith('.png')).toBe(true);
+  });
+
+  it('recusa sem login, sem cadastro, formato falso, tipo inválido e arquivo grande', async () => {
+    expect((await erroDe(fns.enviarDocumentoVerificacao.run({ tipo: 'outro', contentType: 'image/jpeg', conteudoBase64: JPEG.toString('base64') }, {}))).code).toBe('unauthenticated');
+    expect((await erroDe(enviar('sem_cadastro', 'outro', JPEG, 'image/jpeg'))).code).toBe('failed-precondition');
+    await registrar('u1');
+    expect((await erroDe(enviar('u1', 'outro', PDF, 'image/jpeg'))).code).toBe('invalid-argument');
+    expect((await erroDe(enviar('u1', 'outro', JPEG, 'text/html'))).code).toBe('invalid-argument');
+    expect((await erroDe(enviar('u1', 'selfie_forjada', JPEG, 'image/jpeg'))).code).toBe('invalid-argument');
+    const grande = Buffer.concat([JPEG, Buffer.alloc(4 * 1024 * 1024)]);
+    expect((await erroDe(enviar('u1', 'outro', grande, 'image/jpeg'))).code).toBe('invalid-argument');
+    const [arquivos] = await bucket().getFiles({ prefix: 'verificacoes/u1/' });
+    expect(arquivos).toHaveLength(0);
+  });
+
+  it('limite de arquivos por pessoa', async () => {
+    await registrar('u1');
+    for (let i = 0; i < 30; i++) await guardar(`verificacoes/u1/antigo_${i}.jpg`);
+    expect((await erroDe(enviar('u1', 'outro', JPEG, 'image/jpeg'))).code).toBe('resource-exhausted');
+  });
+
+  it('pedido de verificação exige arquivo realmente recebido; Torre lê e a consulta é auditada', async () => {
+    await registrar('prest_1');
+    await registrar('curioso');
+    await fns.salvarPerfilPrestador.run({ perfil: perfil() }, ctx('prest_1'));
+    const inexistente = await erroDe(fns.solicitarVerificacao.run({
+      alvo: { tipo: 'prestador', id: 'prest_1' }, documentos: [{ tipo: 'documento_identidade', caminho: 'verificacoes/prest_1/nao_enviado.jpg' }],
+    }, ctx('prest_1')));
+    expect(inexistente.code).toBe('failed-precondition');
+
+    const { caminho } = await enviar('prest_1', 'documento_identidade', JPEG, 'image/jpeg');
+    const { verificacaoId } = await fns.solicitarVerificacao.run({
+      alvo: { tipo: 'prestador', id: 'prest_1' }, documentos: [{ tipo: 'documento_identidade', caminho }],
+    }, ctx('prest_1'));
+    expect((await db.doc(`verificacoes/${verificacaoId}`).get()).data().documentos).toEqual([{ tipo: 'documento_identidade', caminho }]);
+
+    // Nem o próprio prestador nem outra pessoa leem pelo servidor; só a Torre.
+    for (const quem of [ctx('prest_1'), ctx('curioso'), {}]) {
+      expect((await erroDe(fns.lerDocumentoVerificacao.run({ verificacaoId, indice: 0 }, quem))).code).toBe('permission-denied');
+    }
+    expect((await erroDe(fns.lerDocumentoVerificacao.run({ verificacaoId, indice: 5 }, TORRE))).code).toBe('invalid-argument');
+    const lido = await fns.lerDocumentoVerificacao.run({ verificacaoId, indice: 0 }, TORRE);
+    expect(lido).toMatchObject({ success: true, tipo: 'documento_identidade', contentType: 'image/jpeg' });
+    expect(Buffer.from(lido.conteudoBase64, 'base64').equals(JPEG)).toBe(true);
+
+    const consultas = (await db.collection('auditoria_cadastro').where('tipo', '==', 'documento_consultado').get()).docs.map((d: any) => d.data());
+    expect(consultas).toHaveLength(1);
+    expect(consultas[0]).toMatchObject({ uid: 'torre', verificacaoId, indice: 0, caminho });
+  });
+});
+
+describe('decidirCadastroMotorista (Torre, cadastro legado preservado)', () => {
+  const legado = {
+    nome: 'Motorista Antigo', whatsapp: '11988887777', cpf: '52998224725', placa: 'ABC1D23', veiculo: 'VW 24.280',
+    categoria: 'truck', fotoCnh: 'https://exemplo.test/cnh.jpg', fotoDocumento: 'https://exemplo.test/doc.jpg',
+    fotoSelfie: 'https://exemplo.test/selfie.jpg', status: 'pendente', uid: 'mot_1',
+  };
+
+  it('só a Torre decide; recusa exige motivo', async () => {
+    await db.doc('motoristas_cadastros/mot_1').set(legado);
+    for (const quem of [ctx('mot_1'), ctx('qualquer', { isQA: true }), {}]) {
+      expect((await erroDe(fns.decidirCadastroMotorista.run({ uid: 'mot_1', decisao: 'aprovado' }, quem))).code).toBe('permission-denied');
+    }
+    expect((await erroDe(fns.decidirCadastroMotorista.run({ uid: 'mot_1', decisao: 'rejeitado' }, TORRE))).code).toBe('invalid-argument');
+    expect((await erroDe(fns.decidirCadastroMotorista.run({ uid: 'mot_1', decisao: 'suspenso', motivo: 'x' }, TORRE))).code).toBe('invalid-argument');
+    expect((await erroDe(fns.decidirCadastroMotorista.run({ uid: 'nao_existe', decisao: 'aprovado' }, TORRE))).code).toBe('not-found');
+    expect((await db.doc('motoristas_cadastros/mot_1').get()).data().status).toBe('pendente');
+  });
+
+  it('aprovação muda só status e histórico; documentos e dados antigos ficam iguais', async () => {
+    await db.doc('motoristas_cadastros/mot_1').set(legado);
+    const r = await fns.decidirCadastroMotorista.run({ uid: 'mot_1', decisao: 'aprovado' }, TORRE);
+    expect(r).toEqual({ success: true, status: 'aprovado' });
+    const depois = (await db.doc('motoristas_cadastros/mot_1').get()).data();
+    expect(depois).toMatchObject({ ...legado, status: 'aprovado', motivoDecisao: null, decididoPor: 'torre' });
+    expect(depois.decididoEm).toBeTruthy();
+    expect(depois.historicoDecisoes).toHaveLength(1);
+    expect(depois.historicoDecisoes[0]).toMatchObject({ status: 'aprovado', motivo: null, por: 'torre' });
+    // Já decidido: não decide de novo por engano.
+    expect((await erroDe(fns.decidirCadastroMotorista.run({ uid: 'mot_1', decisao: 'rejeitado', motivo: 'x' }, TORRE))).code).toBe('failed-precondition');
+
+    const auditoria = (await db.collection('auditoria_cadastro').where('tipo', '==', 'motorista_decidido').get()).docs.map((d: any) => d.data());
+    expect(auditoria).toHaveLength(1);
+    expect(auditoria[0]).toMatchObject({ alvoUid: 'mot_1', decisao: 'aprovado', statusAnterior: 'pendente', uid: 'torre' });
+  });
+
+  it('recusa guarda o motivo; motorista já aprovado não é afetado', async () => {
+    await db.doc('motoristas_cadastros/mot_1').set(legado);
+    await db.doc('motoristas_cadastros/mot_antigo').set({ ...legado, uid: 'mot_antigo', status: 'aprovado' });
+    await fns.decidirCadastroMotorista.run({ uid: 'mot_1', decisao: 'rejeitado', motivo: 'CNH ilegível' }, TORRE);
+    expect((await db.doc('motoristas_cadastros/mot_1').get()).data()).toMatchObject({ status: 'rejeitado', motivoDecisao: 'CNH ilegível' });
+    expect((await erroDe(fns.decidirCadastroMotorista.run({ uid: 'mot_antigo', decisao: 'rejeitado', motivo: 'x' }, TORRE))).code).toBe('failed-precondition');
+    expect((await db.doc('motoristas_cadastros/mot_antigo').get()).data()).toEqual({ ...legado, uid: 'mot_antigo', status: 'aprovado' });
   });
 });

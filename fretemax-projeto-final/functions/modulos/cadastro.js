@@ -5,8 +5,16 @@
 //
 // O servidor é o ÚNICO escritor destas coleções: as regras do Firestore negam
 // gravação de clientes. Status de verificação, papéis e vínculos nunca vêm do
-// navegador. motoristas_cadastros é apenas LIDO aqui (fonte da aprovação do
-// motorista, inalterada).
+// navegador. motoristas_cadastros continua sendo a fonte da aprovação do
+// motorista: até a etapa 1.3 era só lido aqui; na etapa 1.4 a Torre passa a
+// decidir o cadastro por decidirCadastroMotorista (só status, motivo e
+// histórico; documentos e demais campos ficam intactos).
+//
+// Documentos (etapa 1.4): o arquivo é recebido por enviarDocumentoVerificacao
+// e gravado pelo Admin SDK em verificacoes/{uid}/ no bucket padrão. O app não
+// fala com o Storage para esses documentos e nenhuma URL de download é gerada
+// ou gravada: o Firestore guarda só o caminho interno, e só a Torre lê o
+// conteúdo, por lerDocumentoVerificacao (com registro de auditoria).
 // =========================================================
 
 const regras = require('../lib/cadastro-regras');
@@ -17,7 +25,7 @@ const STATUS_ATIVIDADE_POR_VERIFICACAO = Object.freeze({
   pendente: 'pendente', aprovada: 'aprovado', recusada: 'recusado', suspensa: 'suspenso',
 });
 
-module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue, isAdminAuth, runtimeOpts }) {
+module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue, isAdminAuth, runtimeOpts, enviarPush }) {
   const HttpsError = functions.https.HttpsError;
   const onCall = handler => functions.runWith(runtimeOpts).https.onCall(async (data, context) => {
     try {
@@ -40,6 +48,8 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
     motoristasLegado: () => db.collection('motoristas_cadastros'),
   };
   const membroRef = (orgId, uid) => col.organizacoes().doc(orgId).collection('membros').doc(uid);
+  // Bucket padrão do projeto (FIREBASE_CONFIG). Só o servidor grava e lê aqui.
+  const bucket = () => admin.storage().bucket();
 
   function exigirLogin(context) {
     if (!context.auth || !context.auth.uid) throw new HttpsError('unauthenticated', 'Faça login para continuar.');
@@ -374,6 +384,12 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
     const alvoId = exigirId(alvo.id, 'alvo.id');
     const documentos = regras.validarDocumentosVerificacao(data.documentos, uid);
     const alvoChave = `${alvo.tipo}_${alvoId}`;
+    // Cada caminho precisa ser um arquivo que o servidor recebeu
+    // (enviarDocumentoVerificacao). Enviar documento não aprova nada.
+    const existem = await Promise.all(documentos.map(d => bucket().file(d.caminho).exists().then(([ok]) => ok)));
+    if (existem.some(ok => !ok)) {
+      throw new HttpsError('failed-precondition', 'Algum documento não foi encontrado. Envie o arquivo novamente.');
+    }
 
     return db.runTransaction(async transaction => {
       let alvoSnap;
@@ -410,7 +426,8 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
         criadoEm: agora,
       });
       const alvoRef = alvo.tipo === 'organizacao' ? col.organizacoes().doc(alvoId) : col.prestadores().doc(alvoId);
-      transaction.update(alvoRef, { 'verificacao.status': 'pendente', 'verificacao.atualizadaEm': agora });
+      // pedidoEm marca "em análise" para o app (some quando a Torre decide).
+      transaction.update(alvoRef, { 'verificacao.status': 'pendente', 'verificacao.atualizadaEm': agora, 'verificacao.pedidoEm': agora });
       auditar(transaction, { tipo: 'verificacao_solicitada', verificacaoId: verificacaoRef.id, alvoChave, uid });
       return { success: true, verificacaoId: verificacaoRef.id };
     });
@@ -451,6 +468,95 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
     });
   });
 
+  // -------------------------------------------------------
+  // Etapa 1.4: arquivos de documentos (Storage, só pelo servidor)
+  // -------------------------------------------------------
+  const enviarDocumentoVerificacao = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const arquivo = regras.validarArquivoDocumento(data);
+    const usuarioSnap = await col.usuarios().doc(uid).get();
+    if (!usuarioSnap.exists) throw new HttpsError('failed-precondition', 'Complete seu cadastro antes de enviar documentos.');
+
+    const prefixo = `verificacoes/${uid}/`;
+    const [existentes] = await bucket().getFiles({ prefix: prefixo, maxResults: regras.LIMITE_ARQUIVOS_POR_USUARIO + 1, autoPaginate: false });
+    if (existentes.length >= regras.LIMITE_ARQUIVOS_POR_USUARIO) {
+      throw new HttpsError('resource-exhausted', 'Limite de documentos enviados atingido. Fale com o suporte.');
+    }
+
+    const caminho = `${prefixo}${arquivo.tipo}_${col.auditoria().doc().id}.${arquivo.extensao}`;
+    // Sem makePublic e sem token de download: o arquivo só é lido pelo servidor.
+    await bucket().file(caminho).save(arquivo.buffer, {
+      resumable: false,
+      contentType: arquivo.contentType,
+      metadata: { cacheControl: 'private, no-store', metadata: { enviadoPor: uid, tipoDocumento: arquivo.tipo } },
+    });
+    await col.auditoria().add({ tipo: 'documento_enviado', uid, caminho, tipoDocumento: arquivo.tipo, bytes: arquivo.buffer.length, criadoEm: FieldValue.serverTimestamp() });
+    return { success: true, caminho, tipo: arquivo.tipo };
+  });
+
+  const lerDocumentoVerificacao = onCall(async (data, context) => {
+    if (!isAdminAuth(context.auth)) throw new HttpsError('permission-denied', 'Ação restrita à Torre.');
+    const verificacaoId = exigirId(data.verificacaoId, 'verificacaoId');
+    const indice = Number(data.indice);
+    const verificacaoSnap = await col.verificacoes().doc(verificacaoId).get();
+    if (!verificacaoSnap.exists) throw new HttpsError('not-found', 'Verificação não encontrada.');
+    const documentos = verificacaoSnap.data().documentos || [];
+    if (!Number.isInteger(indice) || indice < 0 || indice >= documentos.length) throw new HttpsError('invalid-argument', 'Documento inválido.');
+    const { caminho, tipo } = documentos[indice];
+
+    const arquivo = bucket().file(caminho);
+    const [existe] = await arquivo.exists();
+    if (!existe) throw new HttpsError('not-found', 'Arquivo não encontrado no armazenamento.');
+    const [[metadados], [conteudo]] = await Promise.all([arquivo.getMetadata(), arquivo.download()]);
+    await col.auditoria().add({ tipo: 'documento_consultado', uid: context.auth.uid, verificacaoId, indice, caminho, criadoEm: FieldValue.serverTimestamp() });
+    return { success: true, tipo, contentType: metadados.contentType || 'application/octet-stream', conteudoBase64: conteudo.toString('base64') };
+  });
+
+  // -------------------------------------------------------
+  // Etapa 1.4: Torre decide o cadastro legado do motorista (decisão D5)
+  // -------------------------------------------------------
+  const decidirCadastroMotorista = onCall(async (data, context) => {
+    if (!isAdminAuth(context.auth)) throw new HttpsError('permission-denied', 'Ação restrita à Torre.');
+    const motoristaId = exigirId(data.uid, 'uid');
+    const decisao = data.decisao;
+    if (!regras.DECISOES_MOTORISTA.includes(decisao)) throw new HttpsError('invalid-argument', 'Decisão deve ser aprovado ou rejeitado.');
+    const motivo = regras.texto(data.motivo, 500, 'motivo', { obrigatorio: decisao === 'rejeitado' });
+    const ref = col.motoristasLegado().doc(motoristaId);
+
+    const resultado = await db.runTransaction(async transaction => {
+      const snap = await transaction.get(ref);
+      if (!snap.exists) throw new HttpsError('not-found', 'Cadastro de motorista não encontrado.');
+      const statusAnterior = snap.data().status || null;
+      if (statusAnterior !== 'pendente') throw new HttpsError('failed-precondition', 'Este cadastro não está aguardando análise.');
+
+      // Só status, motivo e histórico: CNH, documento, selfie, categoria e o
+      // restante do cadastro legado não são tocados.
+      transaction.update(ref, {
+        status: decisao,
+        motivoDecisao: motivo,
+        decididoPor: context.auth.uid,
+        decididoEm: FieldValue.serverTimestamp(),
+        historicoDecisoes: FieldValue.arrayUnion({
+          status: decisao, motivo, por: context.auth.uid, em: admin.firestore.Timestamp.now(),
+        }),
+      });
+      auditar(transaction, { tipo: 'motorista_decidido', alvoUid: motoristaId, decisao, motivo, statusAnterior, uid: context.auth.uid });
+      return { success: true, status: decisao };
+    });
+
+    if (typeof enviarPush === 'function') {
+      const aprovado = decisao === 'aprovado';
+      await Promise.resolve(enviarPush(
+        motoristaId,
+        'motorista',
+        aprovado ? 'Cadastro aprovado' : 'Cadastro não aprovado',
+        aprovado ? 'Você já pode encontrar fretes no FRETOGO.' : 'Abra o app para ver o motivo.',
+        { tipo: 'cadastro_motorista', status: decisao },
+      )).catch(() => false);
+    }
+    return resultado;
+  });
+
   return {
     registrarUsuario,
     criarOrganizacao,
@@ -461,5 +567,8 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
     salvarPerfilPrestador,
     solicitarVerificacao,
     decidirVerificacao,
+    enviarDocumentoVerificacao,
+    lerDocumentoVerificacao,
+    decidirCadastroMotorista,
   };
 };

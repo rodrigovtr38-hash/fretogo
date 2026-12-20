@@ -11,7 +11,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
-- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`).
+- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`).
 
 ## Rotas e conta única (etapa 1.2)
 - Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.
@@ -31,6 +31,14 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - "Publicar frete" leva ao fluxo atual `/cliente`, que ainda não grava `organizacaoId` (etapa 1.5). O que não existe aparece como "Em breve", sem link.
 - Proposta da Home pública: `docs/proposta-home-publica.md` (a Home não foi alterada).
 
+## Perfil do prestador, documentos e Torre (etapa 1.4)
+- `/perfil/prestador` (`src/pages/perfil/PerfilPrestador.tsx`, `RotaProtegida requisito="registro"`): funções, região, distância, dias, transporte, alimentação, autônomo ou por empresa prestadora, CPF opcional. Grava só por `salvarPerfilPrestador`. Regras puras e cópia das listas do servidor em `src/lib/prestador.ts` (`tests/unit/prestador.test.tsx` compara).
+- Documentos: o arquivo vai em base64 para `enviarDocumentoVerificacao`, que grava com o Admin SDK em `verificacoes/{uid}/` (sem token de download) e devolve só o caminho. `solicitarVerificacao` confere se o arquivo existe. Só a Torre lê, por `lerDocumentoVerificacao` (auditado). O app **não** usa o Storage do navegador para esses documentos, então não depende das regras do painel. Componente único: `src/components/EnvioDocumentos.tsx` (prestador e empresa).
+- Torre: a aba "Frota" do `Admin.tsx` mostra `src/pages/torre/FilaCadastros.tsx` (serviços em `src/context/torreContexto.ts` / `src/services/torreService.ts`). Motorista é decidido por `decidirCadastroMotorista` (status `aprovado` ou `rejeitado`, nunca outro valor); só `status`, `motivoDecisao`, `decididoPor`, `decididoEm` e `historicoDecisoes` mudam. Os documentos antigos do motorista continuam como URLs em `motoristas_cadastros` e não são migrados.
+- `auditoria_cadastro` continua fechada para o app, inclusive para a Torre; o histórico da tela vem de `verificacoes` e `motoristas_cadastros`.
+- Testes de integração usam `firebase.testes.json` (Firestore, Auth e Storage, com `tests/storage.testes.rules`, que nega tudo). **Não** colocar `storage` no `firebase.json`.
+- Matriz de documentos por perfil: `docs/documentos-por-perfil.md`. Nenhum documento é exigência legal enquanto o jurídico não validar.
+
 ## PWA (etapa PWA-1)
 - Um só manifesto: `src/pwa/manifesto.ts`, gerado pelo build como `/manifest.webmanifest`. **O `id` `fretogo-app-v2` não pode mudar** (identifica as instalações existentes). `start_url` é `/inicio`. Não recriar `public/manifest.webmanifest` nem link de manifesto no `index.html`.
 - Um só service worker: `src/pwa/sw.js` (injectManifest), publicado como `/sw.js`. Ele também é o do Firebase Messaging (`getToken` recebe o registro de `obterRegistroServiceWorker()`); não criar `firebase-messaging-sw.js`. Registro único em `src/pwa/registro.ts`, chamado pelo `main.tsx` só em produção.
@@ -46,12 +54,12 @@ npm run build
 npm run test:unit
 npm run test:rules      # emulador do Firestore
 npm run test:functions  # emulador do Firestore
-npm run test:integracao # emuladores do Firestore e do Auth
+npm run test:integracao # emuladores do Firestore, Auth e Storage (firebase.testes.json)
 npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 41). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 44). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não converter em `skip` para obter CI verde.
 
 ## Fluxo de trabalho
@@ -72,6 +80,8 @@ Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não con
 - **Módulos de negócio separados**: estados, contratos, cálculos, taxas e lançamentos financeiros de Fretes e de Serviços nunca se misturam; a infraestrutura (identidade, organizações, notificações, suporte, Torre) é compartilhada.
 
 ## Conflitos conhecidos (não resolvidos)
-- `clientes/{uid}` é usado pelo app e pelas Functions (token de push), mas não tem regra: não funciona pelo navegador. Tratamento previsto na etapa 1.4.
-- Dados da empresa copiados em cada frete (`empresaNome`, `empresaDocumento`, `clienteZap`): mantidos até a etapa 1.4, quando o frete passa a referenciar `organizacaoId`.
+- `clientes/{uid}` é usado pelo app e pelas Functions (token de push), mas não tem regra: não funciona pelo navegador. Tratamento previsto na etapa 1.5.
+- QA (`isQA`) lê e altera `motoristas_cadastros`, inclusive CPF e links dos documentos (comportamento anterior, mantido). Revisar quando o ambiente de QA for separado.
+- Motorista recusado não consegue reenviar o cadastro pelo app (as regras impedem mudar `status`); hoje precisa do suporte.
+- Dados da empresa copiados em cada frete (`empresaNome`, `empresaDocumento`, `clienteZap`): mantidos até a etapa 1.5, quando o frete passa a referenciar `organizacaoId`.
 - Pagamentos A1–A5 (`docs/auditoria-0.4.md`): aguardam aprovação para correção.

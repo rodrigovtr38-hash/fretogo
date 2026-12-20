@@ -35,6 +35,8 @@ interface DriverData {
   whatsapp?: string; 
   categoria?: string; 
   status?: 'pendente' | 'aprovado' | 'rejeitado';
+  /** Etapa 1.4: motivo da recusa, gravado pela Torre. */
+  motivoDecisao?: string | null;
   modoRetorno?: boolean;
   destinoRetorno?: string;
   retornosUsadosHoje?: number; 
@@ -536,11 +538,20 @@ export default function Motorista() {
   if (!user) return <div className="min-h-[100dvh] bg-[#020617]"><DriverAuth /></div>;
   if (!driverData) return <div className="min-h-[100dvh] bg-[#020617]"><DriverCadastro onFinish={() => setCheckingDriver(true)} /></div>;
   if (driverData.status !== 'aprovado') {
+    // Etapa 1.4: a Torre pode recusar com motivo (decidirCadastroMotorista).
+    const recusado = driverData.status === 'rejeitado';
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-[#020617] px-4">
         <div className="w-full max-w-lg rounded-[2rem] border border-cyan-500/20 bg-slate-900/80 p-10 text-center backdrop-blur-xl">
-          <h1 className="text-4xl font-black text-white">Cadastro em Análise</h1>
-          <p className="mt-4 text-slate-400">Nossa central de tráfego está validando seu veículo e documentos.</p>
+          <h1 className="text-4xl font-black text-white">{recusado ? 'Cadastro não aprovado' : 'Cadastro em Análise'}</h1>
+          <p className="mt-4 text-slate-400">
+            {recusado
+              ? 'A Torre de Controle não aprovou seu cadastro. Fale com o suporte para revisar.'
+              : 'Nossa central de tráfego está validando seu veículo e documentos.'}
+          </p>
+          {recusado && driverData.motivoDecisao && (
+            <p className="mt-3 text-sm text-slate-300">Motivo: {driverData.motivoDecisao}</p>
+          )}
         </div>
       </div>
     );

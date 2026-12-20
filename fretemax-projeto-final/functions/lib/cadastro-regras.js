@@ -41,6 +41,20 @@ const TIPOS_DOCUMENTO_VERIFICACAO = Object.freeze([
   'cartao_cnpj', 'contrato_social', 'documento_identidade', 'comprovante_endereco', 'certificado', 'outro',
 ]);
 
+// Etapa 1.4: arquivos de documentos enviados pelo servidor (Admin SDK).
+// Só imagem JPEG/PNG ou PDF, até 4 MB. O conteúdo é conferido pela assinatura
+// do arquivo, não só pelo tipo informado pelo navegador.
+const TIPOS_ARQUIVO_DOCUMENTO = Object.freeze({
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'application/pdf': 'pdf',
+});
+const TAMANHO_MAXIMO_DOCUMENTO = 4 * 1024 * 1024;
+// Limite de arquivos guardados por pessoa em verificacoes/{uid}/ (contra abuso).
+const LIMITE_ARQUIVOS_POR_USUARIO = 30;
+// Decisões da Torre sobre o cadastro legado do motorista (motoristas_cadastros.status).
+const DECISOES_MOTORISTA = Object.freeze(['aprovado', 'rejeitado']);
+
 class ErroValidacao extends Error {
   constructor(mensagem, campo) {
     super(mensagem);
@@ -288,6 +302,30 @@ function validarDocumentosVerificacao(lista, uid) {
   });
 }
 
+function assinaturaConfere(contentType, buffer) {
+  if (contentType === 'image/jpeg') return buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (contentType === 'image/png') return buffer.length > 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (contentType === 'application/pdf') return buffer.length > 5 && buffer.subarray(0, 5).toString('latin1') === '%PDF-';
+  return false;
+}
+
+/** Arquivo de documento enviado ao servidor: tipo, formato, tamanho e conteúdo. */
+function validarArquivoDocumento(entrada) {
+  if (!entrada || typeof entrada !== 'object') falhar('Arquivo inválido.', 'arquivo');
+  if (!TIPOS_DOCUMENTO_VERIFICACAO.includes(entrada.tipo)) falhar('Tipo de documento inválido.', 'tipo');
+  const extensao = TIPOS_ARQUIVO_DOCUMENTO[entrada.contentType];
+  if (!extensao) falhar('Envie uma foto (JPG ou PNG) ou um PDF.', 'contentType');
+  if (typeof entrada.conteudoBase64 !== 'string' || entrada.conteudoBase64.length === 0) falhar('Arquivo vazio.', 'arquivo');
+  // base64 ocupa 4/3 do tamanho: recusa cedo o que certamente passa do limite.
+  if (entrada.conteudoBase64.length > Math.ceil(TAMANHO_MAXIMO_DOCUMENTO / 3) * 4 + 4) falhar('Arquivo maior que 4 MB.', 'arquivo');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(entrada.conteudoBase64)) falhar('Arquivo corrompido.', 'arquivo');
+  const buffer = Buffer.from(entrada.conteudoBase64, 'base64');
+  if (buffer.length === 0) falhar('Arquivo vazio.', 'arquivo');
+  if (buffer.length > TAMANHO_MAXIMO_DOCUMENTO) falhar('Arquivo maior que 4 MB.', 'arquivo');
+  if (!assinaturaConfere(entrada.contentType, buffer)) falhar('O conteúdo do arquivo não corresponde ao formato informado.', 'arquivo');
+  return { tipo: entrada.tipo, contentType: entrada.contentType, extensao, buffer };
+}
+
 module.exports = {
   VERSAO_TERMOS,
   PAPEIS,
@@ -301,7 +339,12 @@ module.exports = {
   TRANSPORTE_PRESTADOR,
   ALIMENTACAO_PRESTADOR,
   DIAS_SEMANA,
+  UFS,
   TIPOS_DOCUMENTO_VERIFICACAO,
+  TIPOS_ARQUIVO_DOCUMENTO,
+  TAMANHO_MAXIMO_DOCUMENTO,
+  LIMITE_ARQUIVOS_POR_USUARIO,
+  DECISOES_MOTORISTA,
   ErroValidacao,
   texto,
   somenteDigitos,
@@ -313,6 +356,7 @@ module.exports = {
   validarDadosOrganizacao,
   validarPerfilPrestador,
   validarDocumentosVerificacao,
+  validarArquivoDocumento,
   idValido,
   temPermissao,
   podeGerirMembro,

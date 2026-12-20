@@ -134,7 +134,8 @@ const AVISO_SUSPENSO = 'Seu cadastro está suspenso. Fale com o suporte.';
 
 function situacaoDoStatus(status: string): { situacao: SituacaoOpcao; aviso: string | null } {
   if (status === 'aprovado' || status === 'aprovada') return { situacao: 'disponivel', aviso: null };
-  if (status === 'recusado' || status === 'recusada') return { situacao: 'recusado', aviso: AVISO_RECUSADO };
+  // 'rejeitado' é o status do cadastro legado do motorista (motoristas_cadastros).
+  if (status === 'recusado' || status === 'recusada' || status === 'rejeitado') return { situacao: 'recusado', aviso: AVISO_RECUSADO };
   if (status === 'suspenso' || status === 'suspensa') return { situacao: 'recusado', aviso: AVISO_SUSPENSO };
   return { situacao: 'em_analise', aviso: AVISO_ANALISE };
 }
@@ -190,7 +191,11 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
       titulo: 'Encontrar serviços',
       descricao: 'Serviços perto de você, conforme sua região, função e disponibilidade.',
       aviso,
-      acoes: [{ id: 'encontrar_servicos', rotulo: 'Encontrar serviços', destino: null, situacao: 'em_breve' }],
+      acoes: [
+        { id: 'encontrar_servicos', rotulo: 'Encontrar serviços', destino: null, situacao: 'em_breve' },
+        // Etapa 1.4: perfil e documentos do prestador.
+        { id: 'perfil_prestador', rotulo: 'Meu perfil de prestador', destino: '/perfil/prestador', situacao: 'disponivel' },
+      ],
     });
   }
 
@@ -232,7 +237,7 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
   // Atividades que a pessoa ainda pode habilitar.
   const habilitar: AcaoInicio[] = [];
   if (!conta.motorista) habilitar.push({ id: 'quero_fretes', rotulo: 'Quero trabalhar com fretes', destino: '/motorista', situacao: 'disponivel' });
-  if (!conta.usuario?.prestador) habilitar.push({ id: 'quero_servicos', rotulo: 'Quero trabalhar em serviços', destino: null, situacao: 'em_breve' });
+  if (!conta.usuario?.prestador) habilitar.push({ id: 'quero_servicos', rotulo: 'Quero trabalhar em serviços', destino: '/perfil/prestador', situacao: 'disponivel' });
   if (habilitar.length) {
     grupos.push({ id: 'habilitar', titulo: 'Trabalhar com o FRETOGO', descricao: 'Você pode ter mais de uma atividade na mesma conta.', aviso: null, acoes: habilitar });
   }

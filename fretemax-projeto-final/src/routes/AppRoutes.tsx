@@ -7,6 +7,7 @@
 // - /motorista (start_url dos apps PWA já instalados)
 // - /admin e os redirecionamentos de links antigos.
 // NOVO: /entrar e /inicio, dentro do ContaLayout (conta única).
+// Etapa 1.4: perfil do prestador em /perfil/prestador.
 // Etapa 1.3: área da empresa em /empresa (lista, cadastro, painel, equipe,
 // dados e configurações), também dentro do ContaLayout.
 //
@@ -33,6 +34,7 @@ const NovaEmpresa = lazy(() => import('../pages/empresa/NovaEmpresa'));
 const PainelEmpresa = lazy(() => import('../pages/empresa/PainelEmpresa'));
 const EquipeEmpresa = lazy(() => import('../pages/empresa/EquipeEmpresa'));
 const DadosEmpresa = lazy(() => import('../pages/empresa/DadosEmpresa'));
+const PerfilPrestador = lazy(() => import('../pages/perfil/PerfilPrestador'));
 
 /** Área da empresa: exige conta registrada (usuarios/{uid}). */
 const comRegistro = (pagina: JSX.Element) => <RotaProtegida requisito="registro">{pagina}</RotaProtegida>;
@@ -97,6 +99,8 @@ export default function AppRoutes() {
           <Route path="/empresa/:orgId/equipe" element={comRegistro(<EquipeEmpresa />)} />
           <Route path="/empresa/:orgId/dados" element={comRegistro(<DadosEmpresa modo="ver" />)} />
           <Route path="/empresa/:orgId/configuracoes" element={comRegistro(<DadosEmpresa modo="editar" />)} />
+          {/* Perfil do prestador de serviços operacionais (etapa 1.4) */}
+          <Route path="/perfil/prestador" element={comRegistro(<PerfilPrestador />)} />
         </Route>
 
         {/* Links antigos */}

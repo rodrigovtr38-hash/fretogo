@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// =========================================================
+// SÓ PARA OS EMULADORES DOS TESTES (firebase.testes.json).
+// Não é a regra de produção: as regras reais do Storage estão no painel do
+// Firebase e não fazem parte do repositório (ver CLAUDE.md). Este arquivo
+// nega todo acesso de clientes, para provar que os documentos de verificação
+// funcionam só pelo servidor (Admin SDK), que não passa por estas regras.
+// =========================================================
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

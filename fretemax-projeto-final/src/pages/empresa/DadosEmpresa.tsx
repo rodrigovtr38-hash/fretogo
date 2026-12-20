@@ -4,6 +4,8 @@
 // - /empresa/:orgId/dados          → "Minha empresa": consulta dos dados.
 // - /empresa/:orgId/configuracoes  → edição (Cloud Function atualizarOrganizacao),
 //   só para quem tem org.editar. Documento e verificação não são editáveis.
+// Etapa 1.4: quem tem verificacao.solicitar envia os documentos da empresa
+// para a análise da Torre (EnvioDocumentos).
 // =========================================================
 
 import { useState } from 'react';
@@ -20,6 +22,7 @@ import {
   situacaoVerificacao,
   type DadosOrganizacao,
 } from '../../lib/empresa';
+import EnvioDocumentos from '../../components/EnvioDocumentos';
 import FormularioEmpresa, { type EnvioEmpresa } from './FormularioEmpresa';
 import { EstadoDaLeitura, useOrganizacao } from './useOrganizacao';
 import { Aviso, Pagina, Secao, Selo, estiloBotao } from './ui';
@@ -92,8 +95,12 @@ export default function DadosEmpresa({ modo }: { modo: 'ver' | 'editar' }) {
           <Selo tom={situacao.tom}>{situacao.rotulo}</Selo>
           <p className="text-sm text-slate-300">{situacao.texto}</p>
           {org.verificacao.motivo && <p className="text-sm text-slate-300">Motivo: {org.verificacao.motivo}</p>}
-          {org.verificacao.status !== 'aprovada' && (
-            <p className="text-xs text-slate-400">O envio de documentos para verificação estará disponível em breve.</p>
+          {(org.verificacao.status === 'pendente' || org.verificacao.status === 'recusada') && (
+            org.verificacao.emAnalise
+              ? <p className="text-sm text-slate-300">Documentos enviados. A Torre está analisando.</p>
+              : temPermissaoOrganizacao(org.meuPapel, 'verificacao.solicitar')
+                ? <EnvioDocumentos alvo={{ tipo: 'organizacao', id: orgId }} aoEnviar={recarregar} />
+                : <p className="text-xs text-slate-400">Um dono ou gestor pode enviar os documentos da empresa.</p>
           )}
         </div>
       </Secao>

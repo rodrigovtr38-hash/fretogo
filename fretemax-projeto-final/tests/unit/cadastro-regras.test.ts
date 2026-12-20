@@ -153,3 +153,31 @@ describe('matriz de permissões', () => {
     expect(r.podeGerirMembro('dono', null, 'superadmin')).toBe(false);
   });
 });
+
+describe('etapa 1.4: arquivo de documento enviado ao servidor', () => {
+  const b64 = (b: Buffer) => b.toString('base64');
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+  const PDF = Buffer.from('%PDF-1.7\n1');
+
+  it('aceita JPG, PNG e PDF com a assinatura certa', () => {
+    expect(r.validarArquivoDocumento({ tipo: 'outro', contentType: 'image/jpeg', conteudoBase64: b64(JPEG) })).toMatchObject({ extensao: 'jpg' });
+    expect(r.validarArquivoDocumento({ tipo: 'certificado', contentType: 'image/png', conteudoBase64: b64(PNG) })).toMatchObject({ extensao: 'png' });
+    expect(r.validarArquivoDocumento({ tipo: 'cartao_cnpj', contentType: 'application/pdf', conteudoBase64: b64(PDF) })).toMatchObject({ extensao: 'pdf' });
+  });
+
+  it('recusa formato trocado, tipo desconhecido, vazio, corrompido e acima de 4 MB', () => {
+    const falha = (e: any) => expect(() => r.validarArquivoDocumento(e)).toThrow(r.ErroValidacao);
+    falha({ tipo: 'outro', contentType: 'image/jpeg', conteudoBase64: b64(PDF) });
+    falha({ tipo: 'outro', contentType: 'image/svg+xml', conteudoBase64: b64(JPEG) });
+    falha({ tipo: 'selfie', contentType: 'image/jpeg', conteudoBase64: b64(JPEG) });
+    falha({ tipo: 'outro', contentType: 'image/jpeg', conteudoBase64: '' });
+    falha({ tipo: 'outro', contentType: 'image/jpeg', conteudoBase64: 'não é base64!' });
+    falha({ tipo: 'outro', contentType: 'image/jpeg', conteudoBase64: b64(Buffer.concat([JPEG, Buffer.alloc(r.TAMANHO_MAXIMO_DOCUMENTO)])) });
+    falha(null);
+  });
+
+  it('decisões da Torre sobre motorista usam os status que o app já conhece', () => {
+    expect(r.DECISOES_MOTORISTA).toEqual(['aprovado', 'rejeitado']);
+  });
+});
