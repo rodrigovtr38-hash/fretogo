@@ -10,7 +10,6 @@ import { registerSW } from 'virtual:pwa-register';
 type Ouvinte = (pendente: boolean) => void;
 
 let atualizacaoPendente = false;
-let aplicar: ((recarregar?: boolean) => Promise<void>) | null = null;
 const ouvintes = new Set<Ouvinte>();
 
 const avisar = () => ouvintes.forEach(ouvinte => ouvinte(atualizacaoPendente));
@@ -22,16 +21,39 @@ export function ouvirAtualizacao(ouvinte: Ouvinte): () => void {
   return () => ouvintes.delete(ouvinte);
 }
 
-/** Aplica a versão nova e recarrega a página (só por ação da pessoa). */
+const ESPERA_TROCA_MS = 4000;
+
+/**
+ * Aplica a versão nova e recarrega a página (só por ação da pessoa).
+ * Pede diretamente à versão em espera que assuma (SKIP_WAITING) e recarrega
+ * quando ela passa a controlar a página. Se a troca já tiver acontecido, ou
+ * não acontecer em poucos segundos, recarrega mesmo assim: o botão nunca
+ * fica sem efeito.
+ */
 export async function aplicarAtualizacao(): Promise<void> {
-  if (aplicar) await aplicar(true);
+  const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+  const registro = sw ? await sw.getRegistration() : undefined;
+  const emEspera = registro?.waiting;
+  if (!sw || !emEspera) {
+    window.location.reload();
+    return;
+  }
+  let recarregou = false;
+  const recarregar = () => {
+    if (recarregou) return;
+    recarregou = true;
+    window.location.reload();
+  };
+  sw.addEventListener('controllerchange', recarregar, { once: true });
+  setTimeout(recarregar, ESPERA_TROCA_MS);
+  emEspera.postMessage({ type: 'SKIP_WAITING' });
 }
 
 const UMA_HORA = 60 * 60 * 1000;
 
 export function registrarServiceWorker(): void {
   if (!('serviceWorker' in navigator)) return;
-  aplicar = registerSW({
+  registerSW({
     immediate: true,
     onNeedRefresh() {
       atualizacaoPendente = true;
