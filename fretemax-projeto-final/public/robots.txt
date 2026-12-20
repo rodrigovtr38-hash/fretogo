@@ -1,0 +1,13 @@
+# FRETOGO: páginas públicas podem ser indexadas; áreas logadas não.
+User-agent: *
+Allow: /
+Disallow: /cliente
+Disallow: /motorista
+Disallow: /admin
+Disallow: /inicio
+Disallow: /entrar
+Disallow: /empresa
+Disallow: /perfil
+Disallow: /api/
+
+Sitemap: https://www.fretogo.com.br/sitemap.xml
