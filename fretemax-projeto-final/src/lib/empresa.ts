@@ -1,0 +1,275 @@
+// =========================================================
+// NOME DO ARQUIVO: src/lib/empresa.ts
+// Etapa 1.3: regras puras da área da empresa (sem Firebase).
+// - O que o painel mostra para cada papel e módulo.
+// - O que cada papel pode fazer, em português simples.
+// - Que ações sobre membros a pessoa pode ver.
+// Só decide o que MOSTRAR: quem protege os dados são as Cloud Functions
+// (functions/modulos/cadastro.js) e as regras do Firestore.
+// Testes: tests/unit/empresa.test.tsx.
+// =========================================================
+
+import {
+  PAPEIS_ORGANIZACAO,
+  podeGerirMembroOrganizacao,
+  temPermissaoOrganizacao,
+  type PapelOrganizacao,
+} from './permissoesOrganizacao';
+
+export interface EnderecoOrganizacao {
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+}
+
+/** organizacoes/{id} + o vínculo de quem está vendo. */
+export interface DadosOrganizacao {
+  id: string;
+  razaoSocial: string;
+  nomeFantasia: string | null;
+  tipoDocumento: 'CNPJ' | 'CPF' | string;
+  documento: string;
+  telefone: string | null;
+  email: string | null;
+  endereco: EnderecoOrganizacao | null;
+  papeis: { contratante: boolean; prestadora: boolean };
+  modulos: { fretes: boolean; servicos: boolean };
+  verificacao: { status: string; motivo: string | null };
+  meuPapel: string;
+  meuStatus: string;
+}
+
+export interface MembroOrganizacao {
+  uid: string;
+  nome: string | null;
+  email: string | null;
+  papel: string;
+  status: string;
+}
+
+/** Campos que a empresa preenche (criação inclui o documento). */
+export interface EntradaOrganizacao {
+  razaoSocial: string;
+  nomeFantasia?: string | null;
+  telefone: string;
+  email?: string | null;
+  endereco?: Partial<EnderecoOrganizacao> | null;
+  papeis: { contratante: boolean; prestadora: boolean };
+  modulos: { fretes: boolean; servicos: boolean };
+  tipoDocumento?: 'CNPJ' | 'CPF';
+  documento?: string;
+}
+
+export type AcaoMembro = 'alterar_papel' | 'suspender' | 'reativar' | 'remover';
+
+// ---------------------------------------------------------
+// Conversão do documento do Firestore (dados não confiáveis)
+// ---------------------------------------------------------
+const texto = (valor: unknown): string | null => (typeof valor === 'string' && valor.trim() ? valor.trim() : null);
+
+export function lerDadosOrganizacao(
+  id: string,
+  org: Record<string, any> | null | undefined,
+  membro: Record<string, any> | null | undefined,
+): DadosOrganizacao | null {
+  if (!org || !membro) return null;
+  const end = org.endereco && typeof org.endereco === 'object' ? org.endereco : null;
+  return {
+    id,
+    razaoSocial: texto(org.razaoSocial) || 'Empresa',
+    nomeFantasia: texto(org.nomeFantasia),
+    tipoDocumento: texto(org.tipoDocumento) || 'CNPJ',
+    documento: texto(org.documento) || '',
+    telefone: texto(org.telefone),
+    email: texto(org.email),
+    endereco: end
+      ? {
+        cep: texto(end.cep), logradouro: texto(end.logradouro), numero: texto(end.numero),
+        bairro: texto(end.bairro), cidade: texto(end.cidade), uf: texto(end.uf),
+      }
+      : null,
+    papeis: { contratante: org.papeis?.contratante === true, prestadora: org.papeis?.prestadora === true },
+    modulos: { fretes: org.modulos?.fretes === true, servicos: org.modulos?.servicos === true },
+    verificacao: { status: texto(org.verificacao?.status) || 'pendente', motivo: texto(org.verificacao?.motivo) },
+    meuPapel: texto(membro.papel) || '',
+    meuStatus: texto(membro.status) || '',
+  };
+}
+
+export const nomeDaEmpresa = (org: Pick<DadosOrganizacao, 'nomeFantasia' | 'razaoSocial'>) => org.nomeFantasia || org.razaoSocial;
+
+// ---------------------------------------------------------
+// Textos
+// ---------------------------------------------------------
+export const NOME_PAPEL: Readonly<Record<PapelOrganizacao, string>> = Object.freeze({
+  dono: 'Dono',
+  gestor: 'Gestor',
+  operador: 'Operador',
+  financeiro: 'Financeiro',
+});
+
+export const nomePapel = (papel: string) => NOME_PAPEL[papel as PapelOrganizacao] || 'Membro';
+
+/** O que cada papel pode fazer, em frases curtas (deriva da matriz de permissões). */
+export function oQuePodeFazer(papel: string): string[] {
+  const pode = (p: Parameters<typeof temPermissaoOrganizacao>[1]) => temPermissaoOrganizacao(papel, p);
+  const itens: string[] = [];
+  if (pode('org.ver')) itens.push('Ver os dados da empresa');
+  if (pode('org.editar')) itens.push('Editar os dados e os módulos da empresa');
+  if (pode('operacoes.publicar')) itens.push('Publicar fretes e solicitações');
+  if (pode('membros.gerir_lideranca')) itens.push('Gerenciar toda a equipe, inclusive donos e gestores');
+  else if (pode('membros.gerir_equipe')) itens.push('Gerenciar operadores e financeiro');
+  if (pode('financeiro.ver')) itens.push('Acompanhar o financeiro');
+  return itens;
+}
+
+export function situacaoVerificacao(status: string): { rotulo: string; texto: string; tom: 'ok' | 'atencao' | 'erro' } {
+  switch (status) {
+    case 'aprovada':
+      return { rotulo: 'Verificada', texto: 'Empresa verificada pela equipe FRETOGO.', tom: 'ok' };
+    case 'recusada':
+      return { rotulo: 'Não aprovada', texto: 'A verificação não foi aprovada. Fale com o suporte para revisar.', tom: 'erro' };
+    case 'suspensa':
+      return { rotulo: 'Suspensa', texto: 'A empresa está suspensa. Fale com o suporte.', tom: 'erro' };
+    default:
+      return {
+        rotulo: 'Em análise',
+        texto: 'Os dados da empresa ainda não foram verificados. A publicação de fretes continua funcionando normalmente.',
+        tom: 'atencao',
+      };
+  }
+}
+
+export function formatarDocumento(tipo: string, documento: string): string {
+  const d = (documento || '').replace(/\D/g, '');
+  if (tipo === 'CNPJ' && d.length === 14) return d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+  if (tipo === 'CPF' && d.length === 11) return d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+  return d;
+}
+
+export function formatarTelefone(telefone: string | null): string {
+  const d = (telefone || '').replace(/\D/g, '');
+  if (d.length === 11) return d.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3');
+  if (d.length === 10) return d.replace(/^(\d{2})(\d{4})(\d{4})$/, '($1) $2-$3');
+  return d;
+}
+
+// ---------------------------------------------------------
+// Painel
+// ---------------------------------------------------------
+export interface CartaoPainel {
+  id: 'publicar_frete' | 'solicitar_ajudantes' | 'oportunidades' | 'prestar_servicos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
+  titulo: string;
+  descricao: string;
+  /** Rota interna; null quando ainda não existe (em breve). */
+  destino: string | null;
+}
+
+/**
+ * Cartões do painel conforme módulos, papéis da empresa e papel da pessoa.
+ * Nada que a pessoa não possa usar aparece; o que ainda não existe vem com
+ * destino null e a tela mostra "Em breve".
+ */
+export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'modulos' | 'papeis' | 'meuPapel' | 'meuStatus'>): CartaoPainel[] {
+  if (org.meuStatus !== 'ativo') return [];
+  const papel = org.meuPapel;
+  const pode = (p: Parameters<typeof temPermissaoOrganizacao>[1]) => temPermissaoOrganizacao(papel, p);
+  const contrata = org.papeis.contratante && pode('operacoes.publicar');
+  const cartoes: CartaoPainel[] = [];
+
+  if (contrata && org.modulos.fretes) {
+    cartoes.push({
+      id: 'publicar_frete',
+      titulo: 'Publicar frete',
+      descricao: 'Abre a publicação de frete que você já usa, com pagamento pelo Mercado Pago.',
+      destino: '/cliente',
+    });
+  }
+  if (contrata && org.modulos.servicos) {
+    cartoes.push({
+      id: 'solicitar_ajudantes',
+      titulo: 'Solicitar ajudantes',
+      descricao: 'Peça ajudantes e equipes para carga, descarga e outras operações.',
+      destino: null,
+    });
+  }
+  if (contrata && (org.modulos.fretes || org.modulos.servicos)) {
+    cartoes.push({
+      id: 'oportunidades',
+      titulo: 'Minhas oportunidades',
+      descricao: 'Fretes e solicitações de toda a equipe em um só lugar. Por enquanto, seus fretes ficam em "Publicar frete".',
+      destino: null,
+    });
+  }
+  if (org.papeis.prestadora && org.modulos.servicos) {
+    cartoes.push({
+      id: 'prestar_servicos',
+      titulo: 'Prestar serviços',
+      descricao: 'Oportunidades para a sua equipe atender outras empresas.',
+      destino: null,
+    });
+  }
+  if (pode('membros.ver')) {
+    cartoes.push({ id: 'equipe', titulo: 'Minha equipe', descricao: 'Quem faz parte da empresa e o que cada um pode fazer.', destino: `/empresa/${org.id}/equipe` });
+  }
+  if (pode('financeiro.ver')) {
+    cartoes.push({ id: 'financeiro', titulo: 'Financeiro', descricao: 'Pagamentos e extratos da empresa, separados por módulo.', destino: null });
+  }
+  if (pode('org.ver')) {
+    cartoes.push({ id: 'minha_empresa', titulo: 'Minha empresa', descricao: 'Dados de cadastro e situação da verificação.', destino: `/empresa/${org.id}/dados` });
+  }
+  if (pode('org.editar')) {
+    cartoes.push({ id: 'configuracoes', titulo: 'Configurações', descricao: 'Editar dados, módulos e como a empresa atua.', destino: `/empresa/${org.id}/configuracoes` });
+  }
+  return cartoes;
+}
+
+// ---------------------------------------------------------
+// Equipe
+// ---------------------------------------------------------
+/** Papéis que a pessoa pode dar a alguém novo. */
+export function papeisAtribuiveis(papelAtor: string): PapelOrganizacao[] {
+  return PAPEIS_ORGANIZACAO.filter(p => podeGerirMembroOrganizacao(papelAtor, null, p));
+}
+
+export interface AcoesSobreMembro {
+  /** Papéis para os quais pode mudar este membro (sem o atual). */
+  papeis: PapelOrganizacao[];
+  suspender: boolean;
+  reativar: boolean;
+  remover: boolean;
+}
+
+export const SEM_ACOES: AcoesSobreMembro = Object.freeze({ papeis: [], suspender: false, reativar: false, remover: false }) as AcoesSobreMembro;
+
+/**
+ * O que quem tem `papelAtor` pode fazer com `alvo`. Ninguém altera o próprio
+ * vínculo. A regra de "pelo menos um dono ativo" é conferida pelo servidor.
+ */
+export function acoesSobreMembro(papelAtor: string, uidAtor: string | null, alvo: MembroOrganizacao): AcoesSobreMembro {
+  if (!uidAtor || alvo.uid === uidAtor) return SEM_ACOES;
+  if (!podeGerirMembroOrganizacao(papelAtor, alvo.papel, null)) return SEM_ACOES;
+  return {
+    papeis: PAPEIS_ORGANIZACAO.filter(p => p !== alvo.papel && podeGerirMembroOrganizacao(papelAtor, alvo.papel, p)),
+    suspender: alvo.status === 'ativo',
+    reativar: alvo.status === 'suspenso',
+    remover: true,
+  };
+}
+
+// ---------------------------------------------------------
+// Erros das Cloud Functions
+// ---------------------------------------------------------
+const CODIGOS_COM_MENSAGEM = ['invalid-argument', 'failed-precondition', 'already-exists', 'permission-denied', 'not-found', 'resource-exhausted'];
+
+/** Mensagem para a pessoa: a do servidor (já em português) ou uma genérica. */
+export function mensagemDeErro(erro: unknown, padrao = 'Não foi possível concluir agora. Tente de novo em instantes.'): string {
+  const e = erro as { code?: string; message?: string };
+  const codigo = String(e?.code || '').replace(/^functions\//, '');
+  if (CODIGOS_COM_MENSAGEM.includes(codigo) && e?.message) return e.message;
+  if (codigo === 'unavailable' || codigo === 'deadline-exceeded') return 'Sem conexão com o servidor. Tente de novo em instantes.';
+  return padrao;
+}

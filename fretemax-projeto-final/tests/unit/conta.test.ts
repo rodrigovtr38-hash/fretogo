@@ -85,13 +85,17 @@ describe('área inicial: opções por atividade', () => {
     expect(acao(c, 'quero_servicos')).toBeUndefined();
   });
 
-  it('empresa com Fretes e Serviços: dono publica frete; serviços e área da empresa em breve', () => {
+  it('empresa com Fretes e Serviços: dono publica frete e abre a área da empresa; serviços em breve', () => {
     const c = conta({ organizacoes: [org()] });
     expect(ids(c)).toContain('empresa:org_a');
     expect(ids(c)).not.toContain('contratar_frete');
     expect(acao(c, 'publicar_frete:org_a')).toMatchObject({ destino: '/cliente', situacao: 'disponivel' });
     expect(acao(c, 'solicitar_servicos:org_a')).toMatchObject({ situacao: 'em_breve' });
-    expect(acao(c, 'area_empresa:org_a')).toMatchObject({ situacao: 'em_breve' });
+    expect(acao(c, 'area_empresa:org_a')).toMatchObject({ destino: '/empresa/org_a', situacao: 'disponivel' });
+  });
+
+  it('quem não tem empresa pode cadastrar uma (etapa 1.3)', () => {
+    expect(acao(conta(), 'cadastrar_empresa')).toMatchObject({ destino: '/empresa/nova', situacao: 'disponivel' });
   });
 
   it('respeita o papel e os módulos da empresa', () => {

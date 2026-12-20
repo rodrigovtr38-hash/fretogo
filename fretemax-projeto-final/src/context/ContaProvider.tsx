@@ -53,6 +53,7 @@ const LEITURAS_INICIAIS: Leituras = {
 export function ContaProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [leituras, setLeituras] = useState<Leituras>(LEITURAS_INICIAIS);
+  const [versaoOrganizacoes, setVersaoOrganizacoes] = useState(0);
 
   useEffect(() => onAuthStateChanged(auth, novoUser => {
     setLeituras(LEITURAS_INICIAIS);
@@ -131,7 +132,9 @@ export function ContaProvider({ children }: { children: ReactNode }) {
       ativo = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, chaveOrganizacoes]);
+  }, [user, chaveOrganizacoes, versaoOrganizacoes]);
+
+  const recarregarOrganizacoes = useCallback(() => setVersaoOrganizacoes(v => v + 1), []);
 
   const conta = useMemo<ResumoConta>(() => {
     if (user === undefined) return { ...CONTA_ANONIMA, estado: 'carregando' };
@@ -164,7 +167,10 @@ export function ContaProvider({ children }: { children: ReactNode }) {
     // O onSnapshot de usuarios/{uid} atualiza a conta sozinho.
   }, []);
 
-  const valor = useMemo<ContaContextoValor>(() => ({ conta, entrar, sair, registrar }), [conta, entrar, sair, registrar]);
+  const valor = useMemo<ContaContextoValor>(
+    () => ({ conta, entrar, sair, registrar, recarregarOrganizacoes }),
+    [conta, entrar, sair, registrar, recarregarOrganizacoes],
+  );
 
   return <ContaContexto.Provider value={valor}>{children}</ContaContexto.Provider>;
 }

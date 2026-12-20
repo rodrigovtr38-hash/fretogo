@@ -53,6 +53,7 @@ const EXPORTS_CADASTRO = [
   'atualizarOrganizacao',
   'criarOrganizacao',
   'decidirVerificacao',
+  'listarMembrosOrganizacao', // etapa 1.3
   'registrarUsuario',
   'salvarPerfilPrestador',
   'solicitarVerificacao',
@@ -74,7 +75,7 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 40 funções (32 originais + 8 do cadastro)', () => {
+  it('exporta exatamente as 41 funções (32 originais + 9 do cadastro)', () => {
     expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
   });
