@@ -11,7 +11,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
-- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`).
+- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`).
 
 ## Rotas e conta única (etapa 1.2)
 - Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.
@@ -21,6 +21,15 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Se `usuarios/{uid}` não puder ser lido (regras ou funções da 1.1 não publicadas), a conta fica `indisponivel` e o `/inicio` mostra só os atalhos antigos.
 - A matriz de papéis do app (`src/lib/permissoesOrganizacao.ts`) é cópia da do servidor; `tests/unit/conta.test.ts` falha se divergirem.
 - AdSense: só na página pública (injetado pela Home). O `index.html` guarda apenas a meta de identificação da conta.
+
+## Área da empresa (etapa 1.3)
+- Rotas `/empresa`, `/empresa/nova`, `/empresa/:orgId`, `/empresa/:orgId/equipe`, `/empresa/:orgId/dados` e `/empresa/:orgId/configuracoes`, dentro do `ContaLayout`, com `RotaProtegida requisito="registro"`.
+- Telas em `src/pages/empresa/`; regras puras em `src/lib/empresa.ts` (`cartoesDoPainel`, `acoesSobreMembro`, `oQuePodeFazer`). Operações pelo contexto `src/context/empresaContexto.ts`; a implementação real é `src/services/empresaService.ts`, entregue pelo `ContaLayout`. Nos testes, injetam-se serviços simulados pelo mesmo contexto.
+- Gravações sempre pelas Cloud Functions do cadastro. A lista da equipe usa `listarMembrosOrganizacao`, porque as regras não deixam o app ler `usuarios/{uid}` de outra pessoa; ela devolve só uid, nome, e-mail, papel e status.
+- `podeGerirMembroOrganizacao` (`src/lib/permissoesOrganizacao.ts`) é cópia da regra do servidor; `tests/unit/empresa.test.tsx` compara todas as combinações.
+- Adicionar membro exige que a pessoa já tenha conta e cadastro concluído; ainda não há convite por e-mail.
+- "Publicar frete" leva ao fluxo atual `/cliente`, que ainda não grava `organizacaoId` (etapa 1.5). O que não existe aparece como "Em breve", sem link.
+- Proposta da Home pública: `docs/proposta-home-publica.md` (a Home não foi alterada).
 
 ## PWA (etapa PWA-1)
 - Um só manifesto: `src/pwa/manifesto.ts`, gerado pelo build como `/manifest.webmanifest`. **O `id` `fretogo-app-v2` não pode mudar** (identifica as instalações existentes). `start_url` é `/inicio`. Não recriar `public/manifest.webmanifest` nem link de manifesto no `index.html`.
@@ -42,7 +51,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 40). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 41). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não converter em `skip` para obter CI verde.
 
 ## Fluxo de trabalho

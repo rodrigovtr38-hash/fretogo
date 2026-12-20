@@ -88,6 +88,7 @@ Matriz padrão (proposta; validar com o produto). Definida em `functions/lib/cad
 | `atualizarOrganizacao` | dono, gestor | muda dados permitidos |
 | `adicionarMembroOrganizacao` | dono, gestor | vincula um usuário existente (por e-mail) com um papel |
 | `alterarMembroOrganizacao` | dono, gestor | muda o papel, suspende, reativa ou remove |
+| `listarMembrosOrganizacao` (1.3) | dono, gestor | lista a equipe com nome, e-mail, papel e status (só esses campos) |
 | `salvarPerfilPrestador` | usuário registrado | cria ou atualiza `prestadores/{uid}`; habilita a atividade com status `pendente` |
 | `solicitarVerificacao` | dono/gestor (empresa), o próprio (prestador) | registra os documentos (caminhos) para a Torre |
 | `decidirVerificacao` | Torre | aprova ou recusa; atualiza o status no alvo |

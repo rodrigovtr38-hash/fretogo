@@ -225,6 +225,48 @@ describe('organizações e membros', () => {
   });
 });
 
+describe('listarMembrosOrganizacao (etapa 1.3)', () => {
+  it('dono e gestor veem a equipe com nome e e-mail, em ordem de papel', async () => {
+    for (const uid of ['dono_a', 'gestor_a', 'operador_a']) await registrar(uid);
+    const orgA = await criarOrg('dono_a');
+    await fns.adicionarMembroOrganizacao.run({ organizacaoId: orgA, email: 'operador_a@exemplo.test', papel: 'operador' }, ctx('dono_a'));
+    await fns.adicionarMembroOrganizacao.run({ organizacaoId: orgA, email: 'gestor_a@exemplo.test', papel: 'gestor' }, ctx('dono_a'));
+
+    for (const quem of ['dono_a', 'gestor_a']) {
+      const r = await fns.listarMembrosOrganizacao.run({ organizacaoId: orgA }, ctx(quem));
+      expect(r.membros).toEqual([
+        { uid: 'dono_a', nome: 'Usuário dono_a', email: 'dono_a@exemplo.test', papel: 'dono', status: 'ativo' },
+        { uid: 'gestor_a', nome: 'Usuário gestor_a', email: 'gestor_a@exemplo.test', papel: 'gestor', status: 'ativo' },
+        { uid: 'operador_a', nome: 'Usuário operador_a', email: 'operador_a@exemplo.test', papel: 'operador', status: 'ativo' },
+      ]);
+    }
+  });
+
+  it('não devolve telefone, consentimentos nem outros dados pessoais', async () => {
+    await registrar('dono_a');
+    const orgA = await criarOrg('dono_a');
+    const [m] = (await fns.listarMembrosOrganizacao.run({ organizacaoId: orgA }, ctx('dono_a'))).membros;
+    expect(Object.keys(m).sort()).toEqual(['email', 'nome', 'papel', 'status', 'uid']);
+  });
+
+  it('operador, financeiro, suspenso e quem é de fora não listam', async () => {
+    for (const uid of ['dono_a', 'operador_a', 'financeiro_a', 'gestor_a', 'dono_b']) await registrar(uid);
+    const orgA = await criarOrg('dono_a');
+    await criarOrg('dono_b', { documento: CNPJ_B, razaoSocial: 'Empresa B' });
+    await fns.adicionarMembroOrganizacao.run({ organizacaoId: orgA, email: 'operador_a@exemplo.test', papel: 'operador' }, ctx('dono_a'));
+    await fns.adicionarMembroOrganizacao.run({ organizacaoId: orgA, email: 'financeiro_a@exemplo.test', papel: 'financeiro' }, ctx('dono_a'));
+    await fns.adicionarMembroOrganizacao.run({ organizacaoId: orgA, email: 'gestor_a@exemplo.test', papel: 'gestor' }, ctx('dono_a'));
+    await fns.alterarMembroOrganizacao.run({ organizacaoId: orgA, uid: 'gestor_a', acao: 'suspender' }, ctx('dono_a'));
+
+    for (const quem of ['operador_a', 'financeiro_a', 'gestor_a', 'dono_b']) {
+      expect((await erroDe(fns.listarMembrosOrganizacao.run({ organizacaoId: orgA }, ctx(quem)))).code, quem).toBe('permission-denied');
+    }
+    expect((await erroDe(fns.listarMembrosOrganizacao.run({ organizacaoId: 'nao_existe' }, ctx('dono_b')))).code).toBe('permission-denied');
+    expect((await erroDe(fns.listarMembrosOrganizacao.run({ organizacaoId: orgA }, {}))).code).toBe('unauthenticated');
+    expect((await erroDe(fns.listarMembrosOrganizacao.run({ organizacaoId: '../x' }, ctx('dono_a')))).code).toBe('invalid-argument');
+  });
+});
+
 describe('prestadores e verificações', () => {
   it('autônomo cria o perfil sem CNPJ; status começa pendente e não é forjável', async () => {
     await registrar('prest_1');

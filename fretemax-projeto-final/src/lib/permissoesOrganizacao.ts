@@ -32,3 +32,21 @@ export const temPermissaoOrganizacao = (papel: unknown, permissao: PermissaoOrga
   typeof papel === 'string'
   && (PAPEIS_ORGANIZACAO as readonly string[]).includes(papel)
   && PERMISSOES_ORGANIZACAO[papel as PapelOrganizacao].includes(permissao);
+
+/** Papéis que o nível "equipe" pode gerir (cópia de PAPEIS_DE_EQUIPE do servidor). */
+export const PAPEIS_DE_EQUIPE: readonly PapelOrganizacao[] = Object.freeze(['operador', 'financeiro'] as const);
+
+/**
+ * Cópia de podeGerirMembro (functions/lib/cadastro-regras.js): pode quem tem
+ * `papelAtor` gerir um membro com `papelAlvo`, levando-o a `papelNovo`?
+ * Dono gere todos; gestor só a equipe (operador e financeiro), nos dois lados.
+ */
+export function podeGerirMembroOrganizacao(papelAtor: unknown, papelAlvo: string | null, papelNovo: string | null): boolean {
+  const envolvidos = [papelAlvo, papelNovo].filter((p): p is string => Boolean(p));
+  if (envolvidos.some(p => !(PAPEIS_ORGANIZACAO as readonly string[]).includes(p))) return false;
+  if (temPermissaoOrganizacao(papelAtor, 'membros.gerir_lideranca')) return true;
+  if (temPermissaoOrganizacao(papelAtor, 'membros.gerir_equipe')) {
+    return envolvidos.every(p => (PAPEIS_DE_EQUIPE as readonly string[]).includes(p));
+  }
+  return false;
+}

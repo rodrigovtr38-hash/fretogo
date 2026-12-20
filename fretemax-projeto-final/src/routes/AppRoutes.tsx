@@ -7,6 +7,8 @@
 // - /motorista (start_url dos apps PWA já instalados)
 // - /admin e os redirecionamentos de links antigos.
 // NOVO: /entrar e /inicio, dentro do ContaLayout (conta única).
+// Etapa 1.3: área da empresa em /empresa (lista, cadastro, painel, equipe,
+// dados e configurações), também dentro do ContaLayout.
 //
 // Cada área é carregada só quando aberta (React.lazy). A Home continua no
 // pacote principal para a página pública abrir rápido.
@@ -26,6 +28,14 @@ const Admin = lazy(() => import('../pages/Admin'));
 const ContaLayout = lazy(() => import('../context/ContaLayout'));
 const Entrar = lazy(() => import('../pages/Entrar'));
 const Inicio = lazy(() => import('../pages/Inicio'));
+const ListaEmpresas = lazy(() => import('../pages/empresa/ListaEmpresas'));
+const NovaEmpresa = lazy(() => import('../pages/empresa/NovaEmpresa'));
+const PainelEmpresa = lazy(() => import('../pages/empresa/PainelEmpresa'));
+const EquipeEmpresa = lazy(() => import('../pages/empresa/EquipeEmpresa'));
+const DadosEmpresa = lazy(() => import('../pages/empresa/DadosEmpresa'));
+
+/** Área da empresa: exige conta registrada (usuarios/{uid}). */
+const comRegistro = (pagina: JSX.Element) => <RotaProtegida requisito="registro">{pagina}</RotaProtegida>;
 
 /** Endereços antigos que continuam funcionando. */
 export const REDIRECIONAMENTOS_LEGADOS: ReadonlyArray<readonly [string, string]> = Object.freeze([
@@ -79,6 +89,14 @@ export default function AppRoutes() {
               </RotaProtegida>
             )}
           />
+
+          {/* Área da empresa (etapa 1.3) */}
+          <Route path="/empresa" element={comRegistro(<ListaEmpresas />)} />
+          <Route path="/empresa/nova" element={comRegistro(<NovaEmpresa />)} />
+          <Route path="/empresa/:orgId" element={comRegistro(<PainelEmpresa />)} />
+          <Route path="/empresa/:orgId/equipe" element={comRegistro(<EquipeEmpresa />)} />
+          <Route path="/empresa/:orgId/dados" element={comRegistro(<DadosEmpresa modo="ver" />)} />
+          <Route path="/empresa/:orgId/configuracoes" element={comRegistro(<DadosEmpresa modo="editar" />)} />
         </Route>
 
         {/* Links antigos */}

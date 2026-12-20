@@ -21,6 +21,8 @@ export interface ContaContextoValor {
   sair: () => Promise<void>;
   /** Cria ou atualiza usuarios/{uid} pela Cloud Function registrarUsuario. */
   registrar: (dados: DadosRegistro) => Promise<void>;
+  /** Etapa 1.3: relê as empresas da conta (ex.: depois de editar o nome). */
+  recarregarOrganizacoes?: () => void;
 }
 
 const semProvedor = async () => {
