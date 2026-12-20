@@ -257,6 +257,22 @@ describe('atualizarFreteB2B e a empresa do frete', () => {
     await esperarErro(fns.atualizarFreteB2B.run(edicao(freteId), ctx(OPERADOR)), 'permission-denied');
   });
 
+  it('etapa 0.5 (A2): a edição apaga o link de pagamento antigo', async () => {
+    const { freteId } = await fns.criarFreteB2B.run(novoFrete(), ctx(AVULSO));
+    await db.collection('fretes').doc(freteId).update({
+      checkoutUrl: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=antiga',
+      checkoutPreferenceId: 'antiga',
+      checkoutExpiraEm: Date.now() + 10 * 60 * 1000,
+      checkoutValor: 5000,
+    });
+    await fns.atualizarFreteB2B.run(edicao(freteId), ctx(AVULSO));
+    const frete = await lerFrete(freteId);
+    expect(frete.checkoutUrl).toBeUndefined();
+    expect(frete.checkoutPreferenceId).toBeUndefined();
+    expect(frete.checkoutExpiraEm).toBeUndefined();
+    expect(frete.checkoutValor).toBeUndefined();
+  });
+
   it('frete antigo continua editável como antes', async () => {
     const { freteId } = await fns.criarFreteB2B.run(novoFrete(), ctx(AVULSO));
     await fns.atualizarFreteB2B.run(edicao(freteId, { empresaNome: 'Novo nome digitado' }), ctx(AVULSO));

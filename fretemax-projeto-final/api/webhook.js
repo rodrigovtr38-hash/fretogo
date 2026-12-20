@@ -6,9 +6,14 @@
 import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import crypto from 'crypto';
+import { conferirAssinatura } from './_lib/assinaturaMercadoPago.js';
 
 const REQUEST_TIMEOUT_MS = 10000;
 const REJECTED_PAYMENT_STATUSES = new Set(['rejected', 'cancelled', 'refunded', 'charged_back']);
+// ETAPA 0.5 (A1): tentativas que não pagaram, mas que não encerram o frete.
+// Enquanto o frete aguarda pagamento, o cliente pode tentar de novo no mesmo
+// checkout; quem encerra por tempo é o watchdogLimpezaFretesExpirados.
+const NEW_ATTEMPT_ALLOWED_STATUSES = new Set(['rejected', 'cancelled']);
 const OPERATIONAL_STATUSES = new Set([
   'disponivel', 'agendado', 'buscando_motorista', 'expandindo_busca',
   'ofertando', 'aguardando_aceite', 'reservado_aguardando_pagamento',
@@ -134,8 +139,34 @@ export default async function handler(req, res) {
     const dataId = getDataId(req);
     if (!dataId) return res.status(400).send('Identificador de notificação ausente');
 
-    // 🔥 CTO FIX: Rebaixamos a trava de assinatura para um aviso. 
-    // A verdadeira segurança está em consultar a API do MP (Zero-Trust) nas linhas abaixo.
+    // ETAPA 0.5 (A4): assinatura x-signature (api/_lib/assinaturaMercadoPago.js).
+    // - Sem MERCADO_PAGO_WEBHOOK_SECRET: segue como antes (aviso no log); a
+    //   segurança continua na consulta ao Mercado Pago logo abaixo.
+    // - Assinatura presente e errada: recusada (401), nada é processado.
+    // - Assinatura ausente com segredo configurado: só é recusada com
+    //   MERCADO_PAGO_WEBHOOK_EXIGIR_ASSINATURA=true, porque ainda não foi
+    //   confirmado no painel se toda notificação chega assinada.
+    const assinatura = conferirAssinatura({
+      segredo: process.env.MERCADO_PAGO_WEBHOOK_SECRET,
+      xSignature: getHeader(req, 'x-signature'),
+      xRequestId: getHeader(req, 'x-request-id'),
+      dataId: typeof req.query?.['data.id'] === 'string' ? req.query['data.id'] : null,
+    });
+    if (assinatura.situacao === 'invalida') {
+      console.error('[WEBHOOK] Assinatura x-signature inválida: notificação descartada.');
+      return res.status(401).send('Assinatura inválida');
+    }
+    if (assinatura.situacao === 'ausente') {
+      if (process.env.MERCADO_PAGO_WEBHOOK_EXIGIR_ASSINATURA === 'true') {
+        console.error('[WEBHOOK] Notificação sem x-signature recusada (assinatura exigida).');
+        return res.status(401).send('Assinatura ausente');
+      }
+      console.warn('[WEBHOOK] Notificação sem x-signature; seguindo pela consulta ao Mercado Pago.');
+    }
+    if (assinatura.situacao === 'sem_segredo') {
+      console.warn('[WEBHOOK] MERCADO_PAGO_WEBHOOK_SECRET ausente: assinatura não conferida.');
+    }
+
     const type = getNotificationType(req);
     const isPayment = type === 'payment' || type.startsWith('payment.');
     if (!isPayment) return res.status(200).send('Evento ignorado');
@@ -167,9 +198,12 @@ export default async function handler(req, res) {
     const freteRef = db.collection('fretes').doc(freteId);
     let whatsappPayload = null;
 
-    await db.runTransaction(async transaction => {
+    const resultado = await db.runTransaction(async transaction => {
       const freteSnap = await transaction.get(freteRef);
-      if (!freteSnap.exists) throw new Error('FRETE_NAO_ENCONTRADO');
+      // ETAPA 0.5 (A5): frete inexistente não é erro do servidor. Responder 500
+      // fazia o Mercado Pago reenviar sem fim; agora o evento é registrado
+      // (fora da transação) e a notificação é confirmada com 200.
+      if (!freteSnap.exists) return 'frete_inexistente';
 
       const frete = freteSnap.data();
       if (paymentData.metadata?.cliente_id && paymentData.metadata.cliente_id !== frete.clienteId) {
@@ -287,6 +321,36 @@ export default async function handler(req, res) {
       if (REJECTED_PAYMENT_STATUSES.has(paymentData.status)) {
         if (frete.pagamentoId && !isDuplicate && frete.pagamentoStatus === 'aprovado') return;
 
+        // ETAPA 0.5 (A1): recusa ou cancelamento de uma tentativa enquanto o
+        // frete aguarda pagamento não encerra o frete nem descarta o checkout:
+        // o cliente pode tentar de novo (outro cartão, outro meio). O frete só
+        // encerra por aprovação, pela expiração (watchdog) ou por cancelamento.
+        if (frete.status === 'aguardando_pagamento' && NEW_ATTEMPT_ALLOWED_STATUSES.has(paymentData.status)) {
+          const outroPagamentoEmAnalise = frete.pagamentoId && !isDuplicate && frete.pagamentoStatus === 'processando';
+          if (outroPagamentoEmAnalise) {
+            // Outra tentativa (ex.: boleto) segue em análise: só registra esta recusa.
+            transaction.update(freteRef, {
+              ultimoPagamentoRecusadoId: String(paymentData.id),
+              ultimoPagamentoRecusadoStatus: paymentData.status,
+              atualizadoEm: FieldValue.serverTimestamp(),
+            });
+            return;
+          }
+          transaction.update(freteRef, {
+            checkoutLock: false,
+            checkoutLockToken: FieldValue.delete(),
+            checkoutLockTime: FieldValue.delete(),
+            pagamentoStatus: 'recusado',
+            pagamentoId: FieldValue.delete(),
+            transactionId: FieldValue.delete(),
+            ultimoPagamentoRecusadoId: String(paymentData.id),
+            ultimoPagamentoRecusadoStatus: paymentData.status,
+            tentativasRecusadas: FieldValue.increment(1),
+            atualizadoEm: FieldValue.serverTimestamp(),
+          });
+          return;
+        }
+
         const shouldAbortOperation = OPERATIONAL_STATUSES.has(frete.status);
         const wasAwaitingPayment = frete.status === 'aguardando_pagamento';
         const normalizedPaymentStatus = paymentData.status === 'refunded'
@@ -310,7 +374,22 @@ export default async function handler(req, res) {
             : 'Pagamento não aprovado.',
         });
       }
+      return 'processado';
     });
+
+    if (resultado === 'frete_inexistente') {
+      // Registro para a Torre (coleção fechada ao app pelas regras).
+      await db.collection('auditoria_pagamentos').add({
+        tipo: 'webhook_frete_inexistente',
+        freteId,
+        pagamentoId: String(paymentData.id),
+        statusPagamento: typeof paymentData.status === 'string' ? paymentData.status : null,
+        valor: Number.isFinite(Number(paymentData.transaction_amount)) ? Number(paymentData.transaction_amount) : null,
+        criadoEm: FieldValue.serverTimestamp(),
+      }).catch(erro => console.error('[WEBHOOK] Falha ao registrar frete inexistente:', erro.message));
+      console.warn('[WEBHOOK] Notificação de frete inexistente registrada:', freteId);
+      return res.status(200).send('Frete inexistente registrado');
+    }
 
     if (whatsappPayload) {
       await dispararWhatsAppSeguro(whatsappPayload.telefone, whatsappPayload.mensagem);

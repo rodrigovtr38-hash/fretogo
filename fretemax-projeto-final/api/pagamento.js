@@ -161,8 +161,21 @@ export default async function handler(req, res) {
       }
 
       const now = Date.now();
+      const valorReal = Number(
+        freteData.valorTotal ?? freteData.valorBruto ?? freteData.valorFreteBruto
+      );
+      if (!Number.isFinite(valorReal) || valorReal <= 0) {
+        return { error: 'VALOR_INVALIDO_BASE_DADOS', statusCode: 400 };
+      }
+
+      // ETAPA 0.5 (A2): só reaproveita o link se ele foi criado para o valor
+      // atual do frete. Link sem valor registrado (anterior a esta etapa) ou com
+      // valor diferente é descartado e um novo é criado.
       const checkoutExpiraEm = Number(freteData.checkoutExpiraEm || 0);
-      if (isMercadoPagoUrl(freteData.checkoutUrl) && checkoutExpiraEm > now) {
+      const checkoutValor = Number(freteData.checkoutValor);
+      const valorDoLinkConfere = Number.isFinite(checkoutValor)
+        && Math.abs(checkoutValor - Number(valorReal.toFixed(2))) <= 0.01;
+      if (isMercadoPagoUrl(freteData.checkoutUrl) && checkoutExpiraEm > now && valorDoLinkConfere) {
         return {
           reuse: true,
           url: freteData.checkoutUrl,
@@ -173,13 +186,6 @@ export default async function handler(req, res) {
       const lockTime = Number(freteData.checkoutLockTime || 0);
       if (freteData.checkoutLock === true && now - lockTime < CHECKOUT_LOCK_MS) {
         return { error: 'CHECKOUT_EM_PROCESSAMENTO', statusCode: 429 };
-      }
-
-      const valorReal = Number(
-        freteData.valorTotal ?? freteData.valorBruto ?? freteData.valorFreteBruto
-      );
-      if (!Number.isFinite(valorReal) || valorReal <= 0) {
-        return { error: 'VALOR_INVALIDO_BASE_DADOS', statusCode: 400 };
       }
 
       const attempt = Number.isInteger(freteData.checkoutAttempt)
@@ -341,11 +347,24 @@ export default async function handler(req, res) {
     }
 
     const checkoutExpiraEm = Date.now() + CHECKOUT_TTL_MS;
-    await db.runTransaction(async transaction => {
+    const valorMudou = await db.runTransaction(async transaction => {
       const latestSnap = await transaction.get(freteRef);
-      if (!latestSnap.exists) return;
+      if (!latestSnap.exists) return false;
       const latest = latestSnap.data();
-      if (latest.checkoutLockToken !== lockToken) return;
+      if (latest.checkoutLockToken !== lockToken) return false;
+
+      // ETAPA 0.5 (A2): se o valor do frete mudou enquanto o link era criado,
+      // o link não é guardado nem entregue (cobraria o valor anterior).
+      const valorAtual = Number(latest.valorTotal ?? latest.valorBruto ?? latest.valorFreteBruto);
+      if (!Number.isFinite(valorAtual) || Math.abs(valorAtual - valorReal) > 0.01) {
+        transaction.update(freteRef, {
+          checkoutLock: false,
+          checkoutLockToken: FieldValue.delete(),
+          checkoutLockTime: FieldValue.delete(),
+          atualizadoEm: FieldValue.serverTimestamp(),
+        });
+        return true;
+      }
 
       const update = {
         checkoutLock: false,
@@ -354,6 +373,8 @@ export default async function handler(req, res) {
         checkoutUrl,
         checkoutPreferenceId: String(mpData.id || ''),
         checkoutExpiraEm,
+        // ETAPA 0.5 (A2): valor cobrado por este link (conferido no reaproveitamento).
+        checkoutValor: valorReal,
         isQA: false, // Força a regra em produções reais
         atualizadoEm: FieldValue.serverTimestamp(),
       };
@@ -362,7 +383,12 @@ export default async function handler(req, res) {
         update.pagamentoStatus = 'processando';
       }
       transaction.update(freteRef, update);
+      return false;
     });
+
+    if (valorMudou) {
+      return res.status(409).json({ error: 'VALOR_DO_FRETE_ALTERADO' });
+    }
 
     return res.status(200).json({
       success: true,

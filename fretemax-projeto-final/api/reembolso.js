@@ -69,6 +69,36 @@ async function finalizeRefund(db, freteRef, lockToken, refundStatus, requestedBy
     if (current.reembolsado === true) return;
     if (current.reembolsoLockToken !== lockToken) throw new Error('LOCK_REEMBOLSO_DIVERGENTE');
 
+    // ETAPA 0.5 (A3): o estado é conferido de novo na finalização. O aceite já
+    // é recusado enquanto statusReembolso = 'processing' (Cloud Function), mas
+    // se, por qualquer caminho, a viagem tiver motorista ou tiver avançado, ela
+    // não é cancelada nem o motorista é desligado aqui: o estorno feito no
+    // Mercado Pago é registrado e o caso vai para a Torre decidir.
+    const viagemEmAndamento = Boolean(current.motoristaId) || !REFUNDABLE_STATUSES.has(String(current.status || ''));
+    if (viagemEmAndamento) {
+      transaction.update(freteRef, {
+        reembolsado: true,
+        dataReembolso: FieldValue.serverTimestamp(),
+        reembolsoData: FieldValue.serverTimestamp(),
+        statusReembolso: 'manual_review',
+        statusReembolsoMercadoPago: refundStatus || 'approved',
+        // pagamentoStatus fica como está: mudá-lo travaria as próximas etapas
+        // do motorista, o que equivale a interromper a viagem sem regra validada.
+        revisaoTorre: {
+          motivo: 'reembolso_concluido_com_viagem_em_andamento',
+          statusDaViagem: String(current.status || ''),
+          motoristaId: current.motoristaId || null,
+          registradoEm: FieldValue.serverTimestamp(),
+        },
+        reembolsoLockToken: FieldValue.delete(),
+        reembolsoLockTime: FieldValue.delete(),
+        reembolsoSolicitadoPor: requestedBy,
+        reembolsoPor: requestedBy,
+        atualizadoEm: FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+
     transaction.update(freteRef, {
       reembolsado: true,
       dataReembolso: FieldValue.serverTimestamp(),

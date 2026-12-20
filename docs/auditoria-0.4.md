@@ -38,7 +38,7 @@ Nada foi alterado em tarifas, comissões, repasses ou fluxo de pagamento. Testes
 - **Reembolso**: só dono ou Torre; bloqueado com motorista vinculado ou operação ativa; lock de 2 min; idempotência no Mercado Pago e no banco; pagamento de QA nunca chama o Mercado Pago.
 - **QA**: aprovação simulada (`QA_BYPASS_*`) marca `isQA: true`; o servidor isola QA no aceite.
 
-### Achados (documentados com `it.fails`; correção exige aprovação específica)
+### Achados (corrigidos na etapa 0.5; os `it.fails` viraram testes obrigatórios)
 | # | Achado | Efeito | Evidência |
 |---|---|---|---|
 | A1 | Pagamento recusado numa tentativa marca o frete como `expirado`; a aprovação seguinte (o cliente tenta outro cartão no mesmo checkout) cai em "aprovação tardia" | Cliente paga, frete é cancelado e fica com reembolso pendente | `webhook.js`, ramo `REJECTED_PAYMENT_STATUSES` (`wasAwaitingPayment` → `expirado`) e ramo `frete.status !== 'aguardando_pagamento'` |
@@ -47,7 +47,20 @@ Nada foi alterado em tarifas, comissões, repasses ou fluxo de pagamento. Testes
 | A4 | Webhook sem validação da assinatura `x-signature` | Mitigado pela consulta ao Mercado Pago; resta o reprocessamento sob demanda de pagamentos reais | `webhook.js`, comentário "Rebaixamos a trava de assinatura" |
 | A5 | Notificação de frete inexistente responde 500 | O Mercado Pago reenvia indefinidamente | `webhook.js`, `throw new Error('FRETE_NAO_ENCONTRADO')` |
 
-Correções sugeridas (para aprovação): A1 — recusa não encerra o frete enquanto o checkout estiver válido; A2 — guardar o valor do checkout e descartar o link se mudou (ou limpar o checkout na edição); A3 — reconfirmar na finalização e bloquear aceite com reembolso em processamento; A4 — validar `x-signature` com o segredo do painel (**[HIPÓTESE]** configurado: MP6); A5 — responder 200 e registrar.
+Correções sugeridas na 0.4: A1 — recusa não encerra o frete enquanto o checkout estiver válido; A2 — guardar o valor do checkout e descartar o link se mudou (ou limpar o checkout na edição); A3 — reconfirmar na finalização e bloquear aceite com reembolso em processamento; A4 — validar `x-signature` com o segredo do painel (**[HIPÓTESE]** configurado: MP6); A5 — responder 200 e registrar.
+
+### Etapa 0.5: como cada achado foi corrigido
+Tarifas, comissões, valores, split, repasse e o fluxo de QA não mudaram.
+
+| # | Correção | Onde |
+|---|---|---|
+| A1 | Pagamento `rejected`/`cancelled` com o frete em `aguardando_pagamento` não encerra mais o frete: grava `pagamentoStatus: 'recusado'`, libera o lock, apaga `pagamentoId`/`transactionId` e registra `ultimoPagamentoRecusadoId`, `ultimoPagamentoRecusadoStatus` e `tentativasRecusadas`. O link continua e pode ser usado de novo. Se outra tentativa estiver em análise (`processando`), a recusa só é registrada. O frete só expira pelo prazo real (`watchdogLimpezaFretesExpirados`) ou por cancelamento. `refunded`/`charged_back` seguem a lógica anterior. | `api/webhook.js` |
+| A2 | O link guarda `checkoutValor`. Só é reaproveitado se o valor for o mesmo do banco (±0,01); link sem `checkoutValor` (anterior à 0.5) é refeito. `atualizarFreteB2B` e `reprecificarFreteB2B` apagam `checkoutUrl`, `checkoutPreferenceId`, `checkoutExpiraEm` e `checkoutValor`. Se o valor mudar enquanto o link é criado, a resposta é 409 `VALOR_DO_FRETE_ALTERADO` e o link não é guardado. O webhook continua cancelando pagamento com valor divergente. | `api/pagamento.js`, `functions/index.js` |
+| A3 | O aceite recusa frete com `statusReembolso: 'processing'` ou `reembolsado: true` (`motivo: 'reembolso_em_andamento'`). As duas gravações são transações no mesmo documento, então o Firestore as ordena. Se, mesmo assim, o estorno terminar com motorista vinculado ou status fora dos reembolsáveis, `finalizeRefund` não cancela: grava `reembolsado: true`, `statusReembolso: 'manual_review'` e `revisaoTorre` com o motivo, sem mexer em `status`, `motoristaId` ou `pagamentoStatus`. | `functions/index.js`, `api/reembolso.js` |
+| A4 | `x-signature` conferido com HMAC-SHA256 sobre `id:<data.id>;request-id:<x-request-id>;ts:<ts>;` e a variável `MERCADO_PAGO_WEBHOOK_SECRET`. Assinatura errada → 401. Sem a variável → comportamento anterior (só a consulta ao Mercado Pago). Sem o cabeçalho → segue, a menos que `MERCADO_PAGO_WEBHOOK_EXIGIR_ASSINATURA=true`. | `api/_lib/assinaturaMercadoPago.js`, `api/webhook.js` |
+| A5 | Frete inexistente → 200 e registro em `auditoria_pagamentos` (`tipo: 'webhook_frete_inexistente'`), coleção fechada ao app. | `api/webhook.js` |
+
+Dependências que só o painel confirma: a "assinatura secreta" do Webhooks do Mercado Pago (MP6) copiada para `MERCADO_PAGO_WEBHOOK_SECRET` na Vercel; e se todas as notificações chegam assinadas (só então ligar `MERCADO_PAGO_WEBHOOK_EXIGIR_ASSINATURA`). O link antigo de uma preferência continua abrindo no Mercado Pago (não há como invalidá-lo do nosso lado); um pagamento nele é barrado pela conferência de valor do webhook.
 
 ### Dependências do Mercado Pago (verificar no painel)
 `MERCADO_PAGO_ACCESS_TOKEN` (Vercel), URL de notificação `https://www.fretogo.com.br/api/webhook`, `PUBLIC_APP_URL`, `FIREBASE_ADMIN_CREDENTIAL`, `WHATSAPP_API_URL`/`WHATSAPP_TOKEN` (opcionais). Endpoints usados: `POST /checkout/preferences`, `GET /v1/payments/{id}`, `POST /v1/payments/{id}/refunds`. Não há uso de split, marketplace, assinaturas ou transferências.
