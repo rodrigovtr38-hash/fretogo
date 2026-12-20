@@ -145,6 +145,29 @@ describe('entrada e proteção', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/bloqueou/);
   });
 
+  it('domínio não autorizado no Firebase: explica a causa e mostra o código do erro', async () => {
+    const consoleErro = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    estado.entrar.mockRejectedValueOnce({ code: 'auth/unauthorized-domain' });
+    abrir('/entrar?voltar=%2Fempresa%2Fnova');
+    fireEvent.click(await screen.findByRole('button', { name: 'Entrar com Google' }));
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toMatch(/não está autorizado/);
+    expect(alerta.textContent).toContain('Código: auth/unauthorized-domain');
+    expect(consoleErro).toHaveBeenCalled();
+    consoleErro.mockRestore();
+  });
+
+  it('erro desconhecido continua com a mensagem geral, mas com o código', async () => {
+    const consoleErro = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    estado.entrar.mockRejectedValueOnce({ code: 'auth/algo-novo' });
+    abrir('/entrar');
+    fireEvent.click(await screen.findByRole('button', { name: 'Entrar com Google' }));
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toMatch(/Não foi possível entrar agora/);
+    expect(alerta.textContent).toContain('Código: auth/algo-novo');
+    consoleErro.mockRestore();
+  });
+
   it('já logado, /entrar segue para o destino interno pedido', async () => {
     estado.conta = contaPronta();
     abrir('/entrar?voltar=%2Fcliente%3Forder%3Dfrete_9');

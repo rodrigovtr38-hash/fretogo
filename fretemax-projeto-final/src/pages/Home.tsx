@@ -22,6 +22,7 @@ import { PLATFORM_LINKS, openExternalLink } from '../config/platformLinks';
 import { useScriptOpcional } from '../publico/consentimento/useScriptOpcional';
 import { useConsentimento } from '../publico/consentimento/consentimentoContexto';
 import BannerRotativo from '../publico/componentes/BannerRotativo';
+import { usePaginaPublica } from '../publico/seo';
 import {
   CATEGORIAS_VEICULO, DESTAQUES, DESTINOS, FUNCOES_SERVICOS, PERGUNTAS, formatarPeso,
 } from '../publico/conteudoHome';
@@ -77,9 +78,11 @@ export default function HomePage() {
   useRolarParaAncora();
   const { abrirPreferencias } = useConsentimento();
 
-  useEffect(() => {
-    document.title = 'FRETOGO | Fretes e serviços operacionais';
-  }, []);
+  usePaginaPublica({
+    titulo: 'FRETOGO | Fretes e serviços operacionais',
+    descricao: 'Publique fretes, encontre cargas compatíveis com o seu veículo e, em breve, contrate ajudantes e equipes. Uma conta para empresas, motoristas e prestadores.',
+    caminho: '/',
+  });
 
   return (
     <div className="min-h-[100dvh] overflow-x-hidden bg-white text-tinta">

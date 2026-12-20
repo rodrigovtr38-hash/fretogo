@@ -5,9 +5,9 @@
 // O texto jurídico completo (Aviso de privacidade) depende do jurídico (J6).
 // =========================================================
 
-import { useEffect } from 'react';
 import { Botao, BotaoLink, Cartao, Logo, Selo } from '../../ui';
 import { useConsentimento } from '../consentimento/consentimentoContexto';
+import { usePaginaPublica } from '../seo';
 
 const LINHAS: ReadonlyArray<{ categoria: string; tipo: 'essencial' | 'opcional'; itens: string[] }> = [
   {
@@ -41,11 +41,11 @@ function rotuloEscolha(analise: boolean, publicidade: boolean) {
 export default function PaginaCookies() {
   const { consentimento, abrirPreferencias } = useConsentimento();
 
-  useEffect(() => {
-    const anterior = document.title;
-    document.title = 'Cookies | FRETOGO';
-    return () => { document.title = anterior; };
-  }, []);
+  usePaginaPublica({
+    titulo: 'Cookies | FRETOGO',
+    descricao: 'O que o FRETOGO guarda no seu navegador, por categoria, e como mudar a sua escolha.',
+    caminho: '/cookies',
+  });
 
   return (
     <div className="min-h-[100dvh] bg-nevoa text-tinta">

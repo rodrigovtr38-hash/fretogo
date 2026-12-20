@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Páginas públicas do FRETOGO. Atualizar ao criar uma página pública nova
+     (tests/unit/seo.test.ts confere contra a lista de rotas públicas). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://www.fretogo.com.br/</loc></url>
+  <url><loc>https://www.fretogo.com.br/cookies</loc></url>
+</urlset>
