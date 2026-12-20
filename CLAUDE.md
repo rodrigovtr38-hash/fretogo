@@ -11,7 +11,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
-- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`).
+- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`).
 
 ## Rotas e conta única (etapa 1.2)
 - Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.
@@ -66,6 +66,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Referência única: `docs/ux-arquitetura.md` (mapa de telas, jornadas, matriz de botões, design system, plano UX-2 a UX-7). Protótipo navegável fora do repositório (link no documento), com dados de exemplo.
 - Cores da logo oficial (`public/icon-512.png`): azul-marinho `#08294F` e amarelo `#FECE02`. A troca do tema escuro com ciano depende da decisão UX-D1.
 - Páginas públicas e cadastro em passos (etapa UX-1B, só documentação): `docs/descoberta-comercial.md` (Home, `/fretes`, `/motoristas`, `/servicos`, `/prestadores`, `/empresas`, cookies, plano COM-1 a COM-5 e CAD-1 a CAD-3). Fato registrado: a Home carrega o AdSense sem consentimento e o aviso de cookies de `src/layouts/AppLayout.tsx` não é usado.
+- Fretebras × PX e modelo consolidado (etapa UX-1C, só documentação): `docs/consolidacao-mercados.md`. Fretes terá dois modos: rápido (fluxo atual, preservado) e mural (propostas, Fase 2). Serviços com coleções próprias (Fase 3). Primeira entrega: UX-2, COM-1 e COM-2.
 - Nenhum botão sem destino: o que não existe aparece como "Em breve", sem link. Telefone de suporte nunca no código (hoje ainda está em 4 arquivos; a etapa UX-6 corrige).
 
 ## Testes (rodar dentro de `fretemax-projeto-final/`)
