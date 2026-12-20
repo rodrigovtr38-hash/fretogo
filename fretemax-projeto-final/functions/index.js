@@ -10,6 +10,8 @@ const {
   validarCompatibilidadeAceite,
 } = require('./lib/regras-operacionais');
 const { isAdminAuth } = require('./lib/autorizacao');
+const fretesOrganizacao = require('./lib/fretes-organizacao');
+const cadastroRegras = require('./lib/cadastro-regras');
 admin.initializeApp();
 
 const db = admin.firestore();
@@ -327,20 +329,35 @@ function calcularDistanciaExata(lat1, lon1, lat2, lon2) {
   return R * c; 
 }
 
+// Etapa 1.5: o push vai para os aparelhos registrados por registrarDispositivo
+// (dispositivos/{hash}) e, na transição, também para o token antigo gravado em
+// clientes/{uid} ou motoristas_cadastros/{uid}. A mensagem é a mesma de antes.
+const regrasDispositivos = require('./lib/dispositivos');
+const envioDispositivos = require('./modulos/dispositivos').auxiliaresDeEnvio({ db });
+
 async function sendPushInternal(userId, tipo, titulo, corpo, dados) {
   try {
-    const colecao = tipo === 'motorista' ? 'motoristas_cadastros' : 'clientes';
-    const userDoc = await db.collection(colecao).doc(userId).get();
-    
-    if (!userDoc.exists) return false;
+    const perfil = tipo === 'motorista' ? 'motorista' : 'cliente';
+    const colecao = perfil === 'motorista' ? 'motoristas_cadastros' : 'clientes';
+    const [userDoc, aparelhos] = await Promise.all([
+      db.collection(colecao).doc(userId).get(),
+      envioDispositivos.aparelhosDaConta(userId).catch(erro => {
+        console.error('[PUSH ERRO] aparelhos:', erro.message);
+        return [];
+      }),
+    ]);
+    let tokenLegado = userDoc.exists ? userDoc.data()?.fcmToken : null;
+    // O token antigo não é usado se o aparelho já foi registrado por outra conta.
+    if (typeof tokenLegado === 'string' && tokenLegado
+      && await envioDispositivos.tokenEhDeOutraConta(tokenLegado, userId).catch(() => false)) {
+      tokenLegado = null;
+    }
+    const destinos = regrasDispositivos.tokensParaEnvio(aparelhos, perfil, tokenLegado);
 
-    const userData = userDoc.data();
-    const fcmToken = userData?.fcmToken;
+    if (destinos.length === 0) return false;
 
-    if (!fcmToken) return false;
-
-    const message = {
-      token: fcmToken,
+    const mensagemPara = token => ({
+      token,
       notification: {
         title: titulo || 'FretoGo Network',
         body: corpo || 'Você tem uma nova notificação operacional'
@@ -353,15 +370,51 @@ async function sendPushInternal(userId, tipo, titulo, corpo, dados) {
       apns: {
         payload: { aps: { sound: 'default', badge: 1 } }
       }
-    };
+    });
 
-    const response = await admin.messaging().send(message);
-    console.log(`[PUSH] Disparado -> ${userId}`);
-    return true;
+    let entregues = 0;
+    for (const destino of destinos) {
+      try {
+        await admin.messaging().send(mensagemPara(destino.token));
+        entregues += 1;
+      } catch (erro) {
+        console.error('[PUSH ERRO]', erro.code || erro.message);
+        // Só o registro novo é limpo; o token antigo fica como estava.
+        if (destino.dispositivoId && regrasDispositivos.tokenMorto(erro.code)) {
+          await envioDispositivos.esquecerAparelho(destino.dispositivoId).catch(() => {});
+        }
+      }
+    }
+    if (entregues > 0) console.log(`[PUSH] Disparado -> ${userId} (${entregues})`);
+    return entregues > 0;
   } catch (error) {
     console.error('[PUSH ERRO]', error.message);
     return false;
   }
+}
+
+// ========================================================
+// Etapa 1.5: frete publicado em nome de uma organização.
+// O navegador só informa organizacaoId; vínculo, papel e módulo são conferidos
+// aqui, dentro da transação, e os dados da empresa vêm do cadastro oficial.
+// ========================================================
+async function lerOrganizacaoParaFrete(transaction, organizacaoId, uid) {
+  if (!cadastroRegras.idValido(organizacaoId)) {
+    throw new functions.https.HttpsError('invalid-argument', 'Empresa inválida.');
+  }
+  const orgRef = db.collection('organizacoes').doc(organizacaoId);
+  const [orgSnap, membroSnap] = await Promise.all([
+    transaction.get(orgRef),
+    transaction.get(orgRef.collection('membros').doc(uid)),
+  ]);
+  const org = orgSnap.exists ? orgSnap.data() : null;
+  const membro = membroSnap.exists ? membroSnap.data() : null;
+  const motivo = fretesOrganizacao.motivoParaNaoPublicar(org, membro);
+  if (motivo) {
+    const recusa = fretesOrganizacao.RECUSAS[motivo];
+    throw new functions.https.HttpsError(recusa.codigo, recusa.mensagem, { motivo });
+  }
+  return fretesOrganizacao.dadosOficiaisDoFrete(organizacaoId, org, uid);
 }
 
 // ========================================================
@@ -2156,9 +2209,18 @@ exports.criarFreteB2B = functions.runWith(runtimeOpts).https.onCall(async (data,
       return { success: true, freteId: existingFreight.id };
     }
 
+    // Etapa 1.5: sem organizacaoId, o fluxo antigo segue igual (dados digitados).
+    const organizacaoSolicitada = payload.organizacaoId === undefined || payload.organizacaoId === null || payload.organizacaoId === ''
+      ? null
+      : payload.organizacaoId;
+    const dadosDaOrganizacao = organizacaoSolicitada
+      ? await lerOrganizacaoParaFrete(transaction, organizacaoSolicitada, uid)
+      : {};
+
     const dataExpiracao = Date.now() + 15 * 60 * 1000;
     const freteData = {
       ...cleanPayload,
+      ...dadosDaOrganizacao,
       distanciaRealKm: distanciaNum,
       distanciaTotalKm: distanciaNum,
       distanciaTarifada: distanciaNum <= 15 ? 15 : distanciaNum,
@@ -2241,6 +2303,19 @@ exports.atualizarFreteB2B = functions.runWith(runtimeOpts).https.onCall(async (d
     if (lockedStates.includes(frete.status) || frete.pagamentoStatus === 'aprovado' || frete.transactionId) {
       throw new functions.https.HttpsError('failed-precondition', 'O ciclo de vida desta carga não permite edição estrutural.');
     }
+
+    // Etapa 1.5: a empresa do frete não muda depois da criação. Frete da
+    // empresa reaplica os dados oficiais (e confere de novo o vínculo).
+    const organizacaoDoFrete = typeof frete.organizacaoId === 'string' && frete.organizacaoId ? frete.organizacaoId : null;
+    const organizacaoPedida = freightData.organizacaoId === undefined || freightData.organizacaoId === null || freightData.organizacaoId === ''
+      ? null
+      : freightData.organizacaoId;
+    if (organizacaoPedida !== null && organizacaoPedida !== organizacaoDoFrete) {
+      throw new functions.https.HttpsError('failed-precondition', 'A empresa deste frete não pode ser trocada. Publique um novo frete.');
+    }
+    const dadosDaOrganizacao = organizacaoDoFrete
+      ? await lerOrganizacaoParaFrete(transaction, organizacaoDoFrete, uid)
+      : {};
 
     const cleanPayload = sanitizeFreightPayload(freightData, uid);
 
@@ -2334,6 +2409,7 @@ exports.atualizarFreteB2B = functions.runWith(runtimeOpts).https.onCall(async (d
 
     const updatePayload = {
       ...cleanPayload,
+      ...dadosDaOrganizacao,
       distanciaRealKm: distanciaNum,
       distanciaTotalKm: distanciaNum,
       distanciaTarifada: distanciaNum <= 15 ? 15 : distanciaNum,
@@ -3077,4 +3153,9 @@ Object.assign(exports, require('./modulos/cadastro')({
   functions, admin, db, FieldValue, isAdminAuth, runtimeOpts,
   // Etapa 1.4: aviso ao motorista quando a Torre decide o cadastro.
   enviarPush: sendPushInternal,
+}));
+
+// Etapa 1.5: aparelhos que recebem notificações (registrarDispositivo, removerDispositivo).
+Object.assign(exports, require('./modulos/dispositivos')({
+  functions, admin, db, FieldValue, runtimeOpts,
 }));

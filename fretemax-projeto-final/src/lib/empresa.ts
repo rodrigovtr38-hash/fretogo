@@ -189,8 +189,8 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'modulos' | '
     cartoes.push({
       id: 'publicar_frete',
       titulo: 'Publicar frete',
-      descricao: 'Abre a publicação de frete que você já usa, com pagamento pelo Mercado Pago.',
-      destino: '/cliente',
+      descricao: 'Abre a publicação de frete que você já usa, em nome desta empresa, com pagamento pelo Mercado Pago.',
+      destino: `/cliente?org=${org.id}`,
     });
   }
   if (contrata && org.modulos.servicos) {
@@ -201,11 +201,20 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'modulos' | '
       destino: null,
     });
   }
-  if (contrata && (org.modulos.fretes || org.modulos.servicos)) {
+  // Etapa 1.5: os fretes da empresa contratante têm lista própria; qualquer
+  // membro ativo consulta (as regras liberam a leitura para membro ativo).
+  if (org.papeis.contratante && org.modulos.fretes) {
     cartoes.push({
       id: 'oportunidades',
       titulo: 'Minhas oportunidades',
-      descricao: 'Fretes e solicitações de toda a equipe em um só lugar. Por enquanto, seus fretes ficam em "Publicar frete".',
+      descricao: 'Fretes publicados em nome da empresa por toda a equipe. As solicitações de ajudantes entram aqui quando o módulo Serviços abrir.',
+      destino: `/empresa/${org.id}/fretes`,
+    });
+  } else if (contrata && org.modulos.servicos) {
+    cartoes.push({
+      id: 'oportunidades',
+      titulo: 'Minhas oportunidades',
+      descricao: 'Solicitações de ajudantes da equipe em um só lugar.',
       destino: null,
     });
   }

@@ -124,9 +124,9 @@ Regras de negócio implementadas (e cobertas por `tests/integracao/cadastro.test
 
 ## 6. Conflitos encontrados e decisão tomada
 
-1. **`clientes/{uid}`**: `Cliente.tsx` lê e `notificationService.ts`/`sendPushInternal` gravam e leem o token de push do cliente nessa coleção, mas não há regra para ela (a regra geral nega tudo). Hoje essa coleção não funciona pelo app. **Decisão:** não mexer nela nesta etapa; a identidade nova é `usuarios/{uid}`. Na etapa 1.5, mover o token de push para `usuarios/{uid}` (ou subcoleção de dispositivos), com a Function lendo dos dois durante a transição.
+1. **`clientes/{uid}`**: `Cliente.tsx` lê e `notificationService.ts`/`sendPushInternal` gravam e leem o token de push do cliente nessa coleção, mas não há regra para ela (a regra geral nega tudo). Hoje essa coleção não funciona pelo app. **Decisão:** não mexer nela nesta etapa; a identidade nova é `usuarios/{uid}`. **Resolvido na etapa 1.5:** o token vai para `dispositivos/{sha256(token)}` pelo servidor (ver seção 8); o envio lê os dois durante a transição.
 2. **Regras do Storage fora do repositório**: não há `storage.rules` nem bloco `storage` no `firebase.json`; `DriverCadastro.tsx` grava no Firestore as URLs de download (com token) da CNH, documento e selfie. **Decisão:** `verificacoes` guarda só caminhos internos; o acesso da Torre a arquivos privados será por URL assinada gerada no servidor (etapa 1.3). Não adicionar `storage.rules` ao `firebase.json` antes de conhecer as regras atuais do painel (um deploy poderia sobrescrevê-las).
-3. **Dados da empresa copiados em cada frete** (`empresaNome`, `empresaDocumento`, `clienteZap` em `criarFreteB2B`): mantidos nesta etapa para não quebrar o fluxo em produção. Na etapa 1.5, o frete passa a gravar `organizacaoId` e a usar o perfil; os campos antigos ficam só como fotografia histórica.
+3. **Dados da empresa copiados em cada frete** (`empresaNome`, `empresaDocumento`, `clienteZap` em `criarFreteB2B`): mantidos nesta etapa para não quebrar o fluxo em produção. **Resolvido na etapa 1.5:** o frete passa a gravar `organizacaoId`, e os campos antigos vêm do cadastro oficial como fotografia (ver seção 8).
 
 ## 7. Decisões pendentes
 - Lista de funções do prestador e opções de transporte e alimentação (produto).
@@ -134,3 +134,28 @@ Regras de negócio implementadas (e cobertas por `tests/integracao/cadastro.test
 - Textos e versão dos termos e da política de privacidade; consentimento para selfie e documentos (jurídico: J6).
 - Matriz de papéis da seção 3 (produto).
 - Se motoristas autônomos poderão se vincular a transportadoras (a estrutura já permite via `membros`).
+
+## 8. Etapa 1.5: empresa nos fretes e aparelhos de push
+
+### `fretes/{id}`: campos novos (só o servidor grava)
+| Campo | Tipo | Quem define | Observação |
+|---|---|---|---|
+| `organizacaoId` | string | `criarFreteB2B`, depois de conferir vínculo ativo, papel com `operacoes.publicar`, `modulos.fretes` e empresa não suspensa | Nunca muda depois da criação. Ausente nos fretes antigos e nos publicados sem empresa |
+| `publicadoPor` | string (uid) | servidor | Quem publicou em nome da empresa |
+| `organizacaoFotografia` | map | servidor | `razaoSocial`, `nomeFantasia`, `tipoDocumento`, `documento`, `telefone` no momento da publicação |
+
+`empresaNome`, `empresaDocumento`, `clienteNome`, `clienteDocumento` e `clienteZap` (este só se a empresa tiver telefone) passam a vir do cadastro da empresa quando há `organizacaoId`. `clienteId` e `empresaId` continuam sendo o uid de quem publicou: pagamento, PINs, chat e cancelamento não mudaram.
+
+Leitura: além de `clienteId`, motorista, feed, Torre e QA, qualquer **membro ativo** da empresa lê os fretes com o `organizacaoId` dela. `secrets` (PINs) continua restrito a `clienteId`, Torre e QA.
+
+### `dispositivos/{sha256(token)}`
+| Campo | Tipo | Observação |
+|---|---|---|
+| `uid` | string | Dono atual do aparelho. Se outra conta entra no mesmo aparelho, o token passa para ela |
+| `token` | string | Token do FCM. Nunca sai do servidor |
+| `perfis` | `cliente` / `motorista` | Para quais pushes o aparelho serve |
+| `plataforma` | `android` / `ios` / `desktop` / `outro` | |
+| `criadoEm`, `atualizadoEm` | timestamp | |
+
+Regras: leitura e gravação negadas ao app (inclusive para a Torre). Até 10 aparelhos por conta (os mais antigos saem). Callables: `registrarDispositivo({token, perfil, plataforma})` e `removerDispositivo({token})` (só o dono remove). Fretes antigos e `clientes/{uid}` não são migrados nem apagados.
+

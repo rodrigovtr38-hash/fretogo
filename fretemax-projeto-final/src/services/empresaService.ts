@@ -12,6 +12,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth, db } from '../firebase';
 import { lerDadosOrganizacao, type MembroOrganizacao } from '../lib/empresa';
 import type { ServicosEmpresa } from '../context/empresaContexto';
+import { listarFretesDaEmpresa } from './publicacaoFreteService';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
   const resultado = await httpsCallable(getFunctions(app), nome)(dados);
@@ -56,4 +57,6 @@ export const servicosEmpresaFirebase: ServicosEmpresa = {
   async alterarMembro(organizacaoId, uid, acao, papel) {
     await chamar('alterarMembroOrganizacao', { organizacaoId, uid, acao, ...(papel ? { papel } : {}) });
   },
+
+  listarFretes: organizacaoId => listarFretesDaEmpresa(organizacaoId),
 };

@@ -16,6 +16,10 @@ import { clientFreightService } from '../services/clientFreightService';
 import { mapsLoader } from '../services/mapsLoader';
 import { locationService } from '../services/locationService'; 
 import { NotificationService } from '../services/notificationService'; 
+// Etapa 1.5: frete publicado em nome da empresa (cadastro único).
+import EmpresaDaPublicacao from '../components/client/EmpresaDaPublicacao';
+import { lerEmpresaDoLink, useEmpresaDaPublicacao } from '../hooks/useEmpresaDaPublicacao';
+import { listarEmpresasParaPublicar } from '../services/publicacaoFreteService';
 
 interface AddressData { cep: string; bairro: string; rua: string; num: string; cidade?: string; uf?: string; lat?: number; lng?: number; formatted_address?: string; }
 interface Coords { lat: number; lng: number; }
@@ -174,6 +178,19 @@ export default function Cliente() {
   const isProcessingPayment = useRef(false);
 
   const { createFreight, cancelFreight } = useClientFreight();
+
+  // Etapa 1.5: empresa responsável pelo frete. O link /cliente?org=<id> vem do
+  // painel da empresa e do /inicio. O servidor confere vínculo, papel e módulo.
+  const [empresaDoLink] = useState(() => lerEmpresaDoLink(window.location.search));
+  const publicacao = useEmpresaDaPublicacao(user?.uid ?? null, listarEmpresasParaPublicar, empresaDoLink);
+  const empresaEscolhida = publicacao.escolhida;
+
+  useEffect(() => {
+    if (!empresaEscolhida) return;
+    setNome(empresaEscolhida.nome);
+    setDocumento(empresaEscolhida.documento);
+    if (empresaEscolhida.telefone) setWhatsapp(empresaEscolhida.telefone);
+  }, [empresaEscolhida]);
 
   const loadingMessages = [
     "Calculando melhor rota...",
@@ -711,6 +728,12 @@ export default function Cliente() {
       return;
     }
 
+    if (publicacao.estado === 'carregando') {
+      showToast("Carregando os dados da sua empresa. Tente de novo em instantes.", "warning");
+      return;
+    }
+    const organizacaoIdDaPublicacao = empresaEscolhida?.id ?? null;
+
     let isQAAccount = false;
     try {
       const tokenResult = await currentUser.getIdTokenResult();
@@ -766,6 +789,10 @@ export default function Cliente() {
           if (lockedStates.includes(data.status) || data.pagamentoStatus === 'aprovado' || data.transactionId) {
             requiresNewDocument = true;
             createdFreteId = null; 
+          } else if ((data.organizacaoId || null) !== organizacaoIdDaPublicacao) {
+            // Etapa 1.5: a empresa de um frete não muda; outra escolha gera frete novo.
+            requiresNewDocument = true;
+            createdFreteId = null;
           }
         }
       }
@@ -832,6 +859,8 @@ export default function Cliente() {
         cotacaoToken: cotacaoToken,
         isQA: isQAAccount,
         isQAFreight: isQAAccount,
+        // Etapa 1.5: só o id; nome, documento e telefone oficiais vêm do servidor.
+        ...(organizacaoIdDaPublicacao ? { organizacaoId: organizacaoIdDaPublicacao } : {}),
       };
 
       if (requiresNewDocument) {
@@ -1141,10 +1170,11 @@ export default function Cliente() {
                      </span>
                    )}
                 </div>
+                <EmpresaDaPublicacao empresas={publicacao.empresas} escolhida={empresaEscolhida} aoEscolher={publicacao.escolher} />
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-                  <input className={inputClass} placeholder="Nome / Razão Social" value={nome} onChange={(e) => setNome(e.target.value)} />
-                  <input className={inputClass} placeholder="WhatsApp Contato" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
-                  <input className={inputClass} placeholder="CNPJ / CPF" value={documento} onChange={(e) => setDocumento(e.target.value)} />
+                  <input className={inputClass} aria-label="Nome ou razão social" placeholder="Nome / Razão Social" value={nome} readOnly={Boolean(empresaEscolhida)} onChange={(e) => setNome(e.target.value)} />
+                  <input className={inputClass} aria-label="WhatsApp de contato" placeholder="WhatsApp Contato" value={whatsapp} readOnly={Boolean(empresaEscolhida?.telefone)} onChange={(e) => setWhatsapp(e.target.value)} />
+                  <input className={inputClass} aria-label="CNPJ ou CPF" placeholder="CNPJ / CPF" value={documento} readOnly={Boolean(empresaEscolhida)} onChange={(e) => setDocumento(e.target.value)} />
                 </div>
               </div>
 

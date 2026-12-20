@@ -7,6 +7,7 @@
 import { signOut } from 'firebase/auth';
 import { Truck, Star, Download, LogOut } from 'lucide-react';
 import { auth } from '../../firebase';
+import { NotificationService } from '../../services/notificationService';
 import { useState, useEffect } from 'react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -53,6 +54,8 @@ export default function DriverHeader({ user, driverData }: DriverHeaderProps) {
 
   const handleLogout = async () => {
     if (!window.confirm("Deseja desconectar sua conta?")) return;
+    // Etapa 1.5: este aparelho deixa de receber as notificações da conta.
+    await NotificationService.desvincularAparelho();
     await signOut(auth);
   };
 

@@ -619,3 +619,60 @@ describe('etapa 1.1: cadastro único', () => {
     await assertSucceeds(getDoc(doc(db(MOTORISTA_APROVADO), 'fretes/frete_disponivel')));
   });
 });
+
+describe('etapa 1.5: fretes da empresa e aparelhos', () => {
+  const DONO_A = 'dono_org_a';
+  const FINANCEIRO_A = 'financeiro_org_a';
+  const SUSPENSO_A = 'suspenso_org_a';
+  const DONO_B = 'dono_org_b';
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const adm = ctx.firestore();
+      await setDoc(doc(adm, 'organizacoes/org_a'), { razaoSocial: 'Empresa A', modulos: { fretes: true } });
+      await setDoc(doc(adm, 'organizacoes/org_b'), { razaoSocial: 'Empresa B', modulos: { fretes: true } });
+      const membros: Array<[string, string, string, string]> = [
+        ['org_a', DONO_A, 'dono', 'ativo'],
+        ['org_a', FINANCEIRO_A, 'financeiro', 'ativo'],
+        ['org_a', SUSPENSO_A, 'operador', 'suspenso'],
+        ['org_b', DONO_B, 'dono', 'ativo'],
+      ];
+      for (const [org, uid, papel, status] of membros) {
+        await setDoc(doc(adm, `organizacoes/${org}/membros/${uid}`), { uid, papel, status });
+      }
+      await setDoc(doc(adm, 'fretes/frete_org_a'), {
+        clienteId: DONO_A, organizacaoId: 'org_a', status: 'aguardando_pagamento', pagamentoStatus: 'pendente',
+      });
+      await setDoc(doc(adm, 'fretes/frete_org_a/secrets/pins'), { pinColeta: '1234' });
+      await setDoc(doc(adm, 'dispositivos/aparelho_1'), { uid: DONO_A, token: 'token-ficticio', perfis: ['cliente'] });
+    });
+  });
+
+  it('membros ativos da empresa leem os fretes dela, inclusive o financeiro', async () => {
+    await assertSucceeds(getDoc(doc(db(DONO_A), 'fretes/frete_org_a')));
+    await assertSucceeds(getDoc(doc(db(FINANCEIRO_A), 'fretes/frete_org_a')));
+    await assertSucceeds(getDocs(query(collection(db(FINANCEIRO_A), 'fretes'), where('organizacaoId', '==', 'org_a'), limit(50))));
+  });
+
+  it('empresa B, membro suspenso e quem não tem vínculo não leem os fretes da empresa A', async () => {
+    await assertFails(getDoc(doc(db(DONO_B), 'fretes/frete_org_a')));
+    await assertFails(getDoc(doc(db(SUSPENSO_A), 'fretes/frete_org_a')));
+    await assertFails(getDoc(doc(db('sem_vinculo'), 'fretes/frete_org_a')));
+    await assertFails(getDocs(query(collection(db(DONO_B), 'fretes'), where('organizacaoId', '==', 'org_a'), limit(50))));
+  });
+
+  it('o vínculo com a empresa não abre os PINs nem permite alterar o frete', async () => {
+    await assertFails(getDoc(doc(db(FINANCEIRO_A), 'fretes/frete_org_a/secrets/pins')));
+    await assertSucceeds(getDoc(doc(db(DONO_A), 'fretes/frete_org_a/secrets/pins')));
+    await assertFails(updateDoc(doc(db(DONO_A), 'fretes/frete_org_a'), { organizacaoId: 'org_b' }));
+    await assertFails(updateDoc(doc(db(FINANCEIRO_A), 'fretes/frete_org_a'), { empresaNome: 'Forjado' }));
+  });
+
+  it('dispositivos ficam fora do app, inclusive para o dono do aparelho e a Torre', async () => {
+    const torre = env.authenticatedContext('torre', { admin: true }).firestore();
+    await assertFails(getDoc(doc(db(DONO_A), 'dispositivos/aparelho_1')));
+    await assertFails(getDoc(doc(torre, 'dispositivos/aparelho_1')));
+    await assertFails(setDoc(doc(db(DONO_A), 'dispositivos/novo'), { uid: DONO_A, token: 'x', perfis: ['cliente'] }));
+    await assertFails(getDocs(query(collection(db(DONO_B), 'dispositivos'), where('uid', '==', DONO_A))));
+  });
+});

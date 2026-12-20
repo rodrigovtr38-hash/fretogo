@@ -32,6 +32,7 @@ const estado = vi.hoisted(() => ({
     listarMembros: vi.fn(),
     adicionarMembro: vi.fn(),
     alterarMembro: vi.fn(),
+    listarFretes: vi.fn(),
   },
   cadastro: {
     lerPerfilPrestador: vi.fn(),

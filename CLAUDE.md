@@ -28,7 +28,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Gravações sempre pelas Cloud Functions do cadastro. A lista da equipe usa `listarMembrosOrganizacao`, porque as regras não deixam o app ler `usuarios/{uid}` de outra pessoa; ela devolve só uid, nome, e-mail, papel e status.
 - `podeGerirMembroOrganizacao` (`src/lib/permissoesOrganizacao.ts`) é cópia da regra do servidor; `tests/unit/empresa.test.tsx` compara todas as combinações.
 - Adicionar membro exige que a pessoa já tenha conta e cadastro concluído; ainda não há convite por e-mail.
-- "Publicar frete" leva ao fluxo atual `/cliente`, que ainda não grava `organizacaoId` (etapa 1.5). O que não existe aparece como "Em breve", sem link.
+- "Publicar frete" leva ao fluxo atual `/cliente?org=<id>` (etapa 1.5). O que não existe aparece como "Em breve", sem link.
 - Proposta da Home pública: `docs/proposta-home-publica.md` (a Home não foi alterada).
 
 ## Perfil do prestador, documentos e Torre (etapa 1.4)
@@ -38,6 +38,14 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - `auditoria_cadastro` continua fechada para o app, inclusive para a Torre; o histórico da tela vem de `verificacoes` e `motoristas_cadastros`.
 - Testes de integração usam `firebase.testes.json` (Firestore, Auth e Storage, com `tests/storage.testes.rules`, que nega tudo). **Não** colocar `storage` no `firebase.json`.
 - Matriz de documentos por perfil: `docs/documentos-por-perfil.md`. Nenhum documento é exigência legal enquanto o jurídico não validar.
+
+## Empresa nos fretes e aparelhos de push (etapa 1.5)
+- Frete da empresa: o app manda só `organizacaoId` no payload de `criarFreteB2B`. O servidor confere, dentro da transação, vínculo ativo, papel com `operacoes.publicar` (dono, gestor, operador; financeiro não), `modulos.fretes` e empresa não suspensa (`functions/lib/fretes-organizacao.js`), e grava `organizacaoId`, `publicadoPor`, `organizacaoFotografia` e os campos antigos (`empresaNome`, `empresaDocumento`, `clienteNome`, `clienteDocumento`, `clienteZap`) com os dados oficiais, por cima do que o navegador mandou. Sem `organizacaoId`, o fluxo antigo segue igual.
+- `atualizarFreteB2B`: a empresa de um frete nunca muda nem é adicionada depois; frete da empresa reaplica os dados oficiais e reconfere o vínculo. Preço, comissão, cotação, pagamento e despacho não mudaram.
+- `/cliente`: "Publicar como" (`src/components/client/EmpresaDaPublicacao.tsx`, `src/hooks/useEmpresaDaPublicacao.ts`, regras em `src/lib/publicacaoFrete.ts`, cópia da regra do servidor comparada em `tests/unit/publicacao-frete.test.tsx`). Uma empresa: escolhida sozinha; várias: a pessoa escolhe; link `?org=<id>`; sem empresa ou cadastro indisponível: fluxo antigo. O retorno do Mercado Pago (`?order=`) não mudou.
+- Regras: membro ativo lê fretes com `organizacaoId` da empresa (os PINs em `secrets` continuam só do `clienteId`, Torre e QA). Lista em `/empresa/:orgId/fretes` ("Minhas oportunidades"), só leitura, sem índice composto.
+- Push: `registrarDispositivo` e `removerDispositivo` (`functions/modulos/dispositivos.js`) guardam o token em `dispositivos/{sha256(token)}` (regras: tudo negado ao app). `sendPushInternal` envia para os aparelhos do perfil e para o token antigo (`clientes/{uid}` e `motoristas_cadastros/{uid}`), sem repetir, e apaga só registros novos que o FCM recusou. O motorista continua gravando `fcmToken` no próprio cadastro; o cliente não grava mais em `clientes/{uid}`. Ao sair da conta, o app tenta desvincular o aparelho (até 3 s).
+- Fretes antigos não são migrados. `scripts/auditar-fretes-organizacao.mjs` é só leitura (não existe modo de aplicar).
 
 ## PWA (etapa PWA-1)
 - Um só manifesto: `src/pwa/manifesto.ts`, gerado pelo build como `/manifest.webmanifest`. **O `id` `fretogo-app-v2` não pode mudar** (identifica as instalações existentes). `start_url` é `/inicio`. Não recriar `public/manifest.webmanifest` nem link de manifesto no `index.html`.
@@ -59,7 +67,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 44). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 46). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não converter em `skip` para obter CI verde.
 
 ## Fluxo de trabalho
@@ -80,8 +88,9 @@ Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não con
 - **Módulos de negócio separados**: estados, contratos, cálculos, taxas e lançamentos financeiros de Fretes e de Serviços nunca se misturam; a infraestrutura (identidade, organizações, notificações, suporte, Torre) é compartilhada.
 
 ## Conflitos conhecidos (não resolvidos)
-- `clientes/{uid}` é usado pelo app e pelas Functions (token de push), mas não tem regra: não funciona pelo navegador. Tratamento previsto na etapa 1.5.
+- `clientes/{uid}` continua sem regra. Desde a etapa 1.5 o token de push do cliente vai para `dispositivos`; o `Cliente.tsx` ainda tenta ler `clientes/{uid}` na checagem de QA (falha silenciosa, comportamento anterior).
 - QA (`isQA`) lê e altera `motoristas_cadastros`, inclusive CPF e links dos documentos (comportamento anterior, mantido). Revisar quando o ambiente de QA for separado.
 - Motorista recusado não consegue reenviar o cadastro pelo app (as regras impedem mudar `status`); hoje precisa do suporte.
-- Dados da empresa copiados em cada frete (`empresaNome`, `empresaDocumento`, `clienteZap`): mantidos até a etapa 1.5, quando o frete passa a referenciar `organizacaoId`.
+- Dados da empresa em cada frete (`empresaNome`, `empresaDocumento`, `clienteZap`): desde a etapa 1.5 são fotografia do cadastro oficial quando há `organizacaoId`; nos fretes antigos e nos sem empresa continuam como digitados.
+- Acompanhar, pagar e cancelar um frete da empresa continua só na conta de quem publicou (`clienteId`); a equipe só consulta a lista.
 - Pagamentos A1–A5 (`docs/auditoria-0.4.md`): aguardam aprovação para correção.

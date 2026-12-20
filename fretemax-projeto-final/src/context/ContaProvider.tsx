@@ -158,6 +158,11 @@ export function ContaProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sair = useCallback(async () => {
+    // Etapa 1.5: este aparelho deixa de receber as notificações da conta.
+    // Import sob demanda: o Messaging só é carregado quando a pessoa sai.
+    await import('../services/notificationService')
+      .then(({ NotificationService }) => NotificationService.desvincularAparelho())
+      .catch(() => undefined);
     await signOut(auth);
   }, []);
 

@@ -39,6 +39,7 @@ const estado = vi.hoisted(() => ({
     listarMembros: vi.fn(),
     adicionarMembro: vi.fn(),
     alterarMembro: vi.fn(),
+    listarFretes: vi.fn(),
   },
 }));
 
@@ -161,9 +162,9 @@ describe('regras da área da empresa', () => {
   it('painel do dono: todos os atalhos, com o que não existe ainda sem destino', () => {
     const cartoes = cartoesDoPainel(dados({ papeis: { contratante: true, prestadora: true } }));
     expect(cartoes.map(c => [c.id, c.destino])).toEqual([
-      ['publicar_frete', '/cliente'],
+      ['publicar_frete', '/cliente?org=org_a'],
       ['solicitar_ajudantes', null],
-      ['oportunidades', null],
+      ['oportunidades', '/empresa/org_a/fretes'],
       ['prestar_servicos', null],
       ['equipe', '/empresa/org_a/equipe'],
       ['financeiro', null],
@@ -175,7 +176,8 @@ describe('regras da área da empresa', () => {
   it('painel por papel: operador publica, financeiro só acompanha', () => {
     const ids = (papel: string) => cartoesDoPainel(dados({ meuPapel: papel })).map(c => c.id);
     expect(ids('operador')).toEqual(['publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'minha_empresa']);
-    expect(ids('financeiro')).toEqual(['financeiro', 'minha_empresa']);
+    // Etapa 1.5: o financeiro também consulta os fretes da empresa (só leitura).
+    expect(ids('financeiro')).toEqual(['oportunidades', 'financeiro', 'minha_empresa']);
     expect(ids('gestor')).toEqual(['publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'equipe', 'minha_empresa', 'configuracoes']);
   });
 
@@ -183,6 +185,7 @@ describe('regras da área da empresa', () => {
     const ids = (extra: Partial<DadosOrganizacao>) => cartoesDoPainel(dados(extra)).map(c => c.id);
     expect(ids({ modulos: { fretes: true, servicos: false } })).not.toContain('solicitar_ajudantes');
     expect(ids({ modulos: { fretes: false, servicos: true } })).not.toContain('publicar_frete');
+    expect(ids({ modulos: { fretes: false, servicos: true }, meuPapel: 'financeiro' })).not.toContain('oportunidades');
     expect(ids({ papeis: { contratante: false, prestadora: true } })).toEqual(['prestar_servicos', 'equipe', 'financeiro', 'minha_empresa', 'configuracoes']);
     expect(ids({ meuStatus: 'suspenso' })).toEqual([]);
   });
@@ -266,7 +269,7 @@ describe('acesso à área da empresa', () => {
 });
 
 describe('painel', () => {
-  it('dono: Publicar frete leva ao fluxo atual; o que ainda não existe aparece como em breve e não é link', async () => {
+  it('dono: Publicar frete leva ao fluxo atual já com a empresa; o que ainda não existe aparece como em breve e não é link', async () => {
     abrir('/empresa/org_a');
     await screen.findByRole('heading', { level: 1, name: 'Transportes A' });
     expect(screen.getByText(/A publicação de fretes continua funcionando normalmente/)).toBeTruthy();
@@ -274,8 +277,9 @@ describe('painel', () => {
     expect(within(breve).getByText('Solicitar ajudantes')).toBeTruthy();
     expect(within(breve).queryAllByRole('link')).toHaveLength(0);
     expect(screen.getByRole('link', { name: /Minha equipe/ }).getAttribute('href')).toBe('/empresa/org_a/equipe');
+    expect(screen.getByRole('link', { name: /Minhas oportunidades/ }).getAttribute('href')).toBe('/empresa/org_a/fretes');
     fireEvent.click(screen.getByRole('link', { name: /Publicar frete/ }));
-    expect((await screen.findByTestId('pagina')).textContent).toBe('cliente');
+    expect((await screen.findByTestId('pagina')).textContent).toBe('cliente?org=org_a');
   });
 
   it('operador: publica, mas não vê equipe nem configurações', async () => {
