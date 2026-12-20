@@ -17,7 +17,7 @@ import { criarConsentimento, gravarConsentimento } from '../../src/lib/consentim
 const LEGADOS = ['/contratar', '/simular', '/frete', '/cargas', '/parceiros', '/motoristas', '/radar'];
 
 /** Rotas que existem no app (AppRoutes.tsx). */
-const ROTAS = ['/', '/cookies', '/cliente', '/motorista', '/admin', '/entrar', '/inicio', '/empresa', '/empresa/nova', '/perfil/prestador'];
+const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/cliente', '/motorista', '/admin', '/entrar', '/inicio', '/empresa', '/empresa/nova', '/perfil/prestador'];
 
 function rotaExiste(href: string): boolean {
   const url = new URL(href, 'http://local');
@@ -164,6 +164,6 @@ describe('banner rotativo', () => {
     fireEvent.click(within(banner).getByRole('button', { name: /Mostrar destaque 3 de 3/ }));
     const grupo = within(banner).getByRole('group', { name: '3 de 3' });
     expect(within(grupo).getByRole('link', { name: 'Encontrar fretes' }).getAttribute('href')).toBe('/motorista');
-    expect(within(grupo).getByRole('link', { name: 'Como funciona' }).getAttribute('href')).toBe('/#como-funciona');
+    expect(within(grupo).getByRole('link', { name: 'Como funciona' }).getAttribute('href')).toBe('/fretes/motoristas');
   });
 });

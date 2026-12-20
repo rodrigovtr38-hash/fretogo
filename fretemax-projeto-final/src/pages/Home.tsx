@@ -1,6 +1,8 @@
 // =========================================================
 // NOME DO ARQUIVO: src/pages/Home.tsx
 // Etapa COM-2: Home pública com a identidade da logo (src/ui).
+// Etapa COM-3: cabeçalho, rodapé e suporte passaram para
+// src/publico/componentes/EstruturaPublica.tsx (comum às páginas públicas).
 //
 // Substitui a landing antiga (tema escuro e ciano). Mantido da versão
 // anterior:
@@ -12,71 +14,23 @@
 // Textos e dados em src/publico/conteudoHome.ts: só o que o app faz hoje.
 // =========================================================
 
-import { useEffect, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
 import {
-  Building2, Camera, CreditCard, HardHat, KeyRound, MapPinned, MessageCircle,
+  Building2, Camera, CreditCard, HardHat, KeyRound, MapPinned,
   ShieldCheck, Smartphone, Truck, UserRound,
 } from 'lucide-react';
-import { PLATFORM_LINKS, openExternalLink } from '../config/platformLinks';
 import { useScriptOpcional } from '../publico/consentimento/useScriptOpcional';
-import { useConsentimento } from '../publico/consentimento/consentimentoContexto';
 import BannerRotativo from '../publico/componentes/BannerRotativo';
+import EstruturaPublica, { Passo, TituloSecao } from '../publico/componentes/EstruturaPublica';
 import { usePaginaPublica } from '../publico/seo';
 import {
   CATEGORIAS_VEICULO, DESTAQUES, DESTINOS, FUNCOES_SERVICOS, PERGUNTAS, formatarPeso,
 } from '../publico/conteudoHome';
 import {
-  BotaoLink, Cabecalho, Cartao, CartaoLink, Logo, Perguntas, Selo,
+  BotaoLink, Cartao, CartaoLink, Perguntas, Selo,
 } from '../ui';
-
-const DRIVER_GROUP_URL = 'https://chat.whatsapp.com/IGylgsZPYhsDfMZDKzVjHT';
-
-const MENU = [
-  { rotulo: 'Fretes', para: '/#fretes' },
-  { rotulo: 'Serviços', para: '/#servicos' },
-  { rotulo: 'Como funciona', para: '/#como-funciona' },
-  { rotulo: 'Perguntas', para: '/#perguntas' },
-] as const;
-
-/** Leva à seção pedida no endereço (/#fretes...), também ao navegar pelo menu. */
-function useRolarParaAncora() {
-  const { hash } = useLocation();
-  useEffect(() => {
-    if (!hash) return;
-    const alvo = document.getElementById(decodeURIComponent(hash.slice(1)));
-    if (!alvo) return;
-    const reduzido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    alvo.scrollIntoView({ behavior: reduzido ? 'auto' : 'smooth', block: 'start' });
-  }, [hash]);
-}
-
-function TituloSecao({ id, sobretitulo, titulo, texto, claro = false }: { id: string; sobretitulo: string; titulo: string; texto?: string; claro?: boolean }) {
-  return (
-    <div className="max-w-2xl">
-      <p className={`text-sm font-bold uppercase tracking-wider ${claro ? 'text-amarelo' : 'text-marinho-800'}`}>{sobretitulo}</p>
-      <h2 id={id} className={`mt-2 font-titulo text-3xl font-bold tracking-tight sm:text-4xl ${claro ? 'text-white' : 'text-marinho'}`}>{titulo}</h2>
-      {texto && <p className={`mt-4 text-lg ${claro ? 'text-marinho-100' : 'text-slate-600'}`}>{texto}</p>}
-    </div>
-  );
-}
-
-function Passo({ numero, titulo, texto }: { numero: number; titulo: string; texto: string }) {
-  return (
-    <li className="flex gap-4">
-      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amarelo font-bold text-marinho">{numero}</span>
-      <div>
-        <h3 className="font-bold text-marinho">{titulo}</h3>
-        <p className="mt-1 text-sm text-slate-600">{texto}</p>
-      </div>
-    </li>
-  );
-}
 
 export default function HomePage() {
   useScriptOpcional('adsense');
-  useRolarParaAncora();
-  const { abrirPreferencias } = useConsentimento();
 
   usePaginaPublica({
     titulo: 'FRETOGO | Fretes e serviços operacionais',
@@ -85,17 +39,7 @@ export default function HomePage() {
   });
 
   return (
-    <div className="min-h-[100dvh] overflow-x-hidden bg-white text-tinta">
-      <Cabecalho
-        itens={MENU}
-        acoes={(
-          <>
-            <BotaoLink to={DESTINOS.entrar} variante="contorno" tom="escuro" tamanho="pequeno">Entrar</BotaoLink>
-            <BotaoLink to={DESTINOS.publicarFrete} variante="principal" tamanho="pequeno">Publicar frete</BotaoLink>
-          </>
-        )}
-      />
-
+    <EstruturaPublica>
       <main id="conteudo">
         <BannerRotativo destaques={DESTAQUES} />
 
@@ -125,7 +69,10 @@ export default function HomePage() {
                   <Passo numero={3} titulo="Pague pelo Mercado Pago" texto="Com o pagamento aprovado, o frete vai para os motoristas compatíveis." />
                   <Passo numero={4} titulo="Acompanhe até a entrega" texto="Mapa, PIN de coleta e de entrega e foto do comprovante." />
                 </ol>
-                <div className="mt-8"><BotaoLink to={DESTINOS.publicarFrete} variante="secundario" larguraTotal>Publicar frete</BotaoLink></div>
+                <div className="mt-8 flex flex-col gap-3">
+                  <BotaoLink to={DESTINOS.publicarFrete} variante="secundario" larguraTotal>Publicar frete</BotaoLink>
+                  <BotaoLink to={DESTINOS.paginaFretes} variante="fantasma" larguraTotal>Como funciona para empresas</BotaoLink>
+                </div>
               </Cartao>
               <Cartao como="article">
                 <h3 className="flex items-center gap-2 text-xl font-bold text-marinho"><UserRound size={22} aria-hidden="true" /> Para motoristas</h3>
@@ -135,7 +82,10 @@ export default function HomePage() {
                   <Passo numero={3} titulo="Fique on-line e receba fretes" texto="Só aparecem fretes da sua categoria e dentro da capacidade do veículo." />
                   <Passo numero={4} titulo="Faça a viagem pelo app" texto="Navegação, confirmação por PIN e foto na entrega." />
                 </ol>
-                <div className="mt-8"><BotaoLink to={DESTINOS.areaMotorista} variante="secundario" larguraTotal>Encontrar fretes</BotaoLink></div>
+                <div className="mt-8 flex flex-col gap-3">
+                  <BotaoLink to={DESTINOS.areaMotorista} variante="secundario" larguraTotal>Encontrar fretes</BotaoLink>
+                  <BotaoLink to={DESTINOS.paginaMotoristas} variante="fantasma" larguraTotal>Como funciona para motoristas</BotaoLink>
+                </div>
               </Cartao>
             </div>
 
@@ -240,93 +190,6 @@ export default function HomePage() {
         </section>
       </main>
 
-      <Rodape aoAbrirCookies={abrirPreferencias} />
-
-      <button
-        type="button"
-        onClick={() => openExternalLink(PLATFORM_LINKS.SUPPORT_WHATSAPP)}
-        aria-label="Falar com o suporte pelo WhatsApp"
-        className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#1f9d55] text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho focus-visible:ring-offset-2 fg-sem-movimento-reduzido [margin-bottom:env(safe-area-inset-bottom)]"
-      >
-        <MessageCircle size={26} aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
-function LinkRodape({ para, children }: { para: string; children: ReactNode }) {
-  return <Link to={para} className="text-sm text-marinho-100 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amarelo">{children}</Link>;
-}
-
-/** Item ainda não disponível: texto e selo, sem link. */
-function EmBreveRodape({ children }: { children: ReactNode }) {
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2 text-sm text-marinho-100">
-      {children}
-      <span className="rounded-full border border-dashed border-marinho-100/60 px-2 py-0.5 text-xs font-bold">Em breve</span>
-    </span>
-  );
-}
-
-function Rodape({ aoAbrirCookies }: { aoAbrirCookies: () => void }) {
-  return (
-    <footer className="bg-marinho-950 pb-24 pt-14 text-white">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="sm:col-span-2 lg:col-span-1">
-            <Logo tom="escuro" />
-            <p className="mt-4 max-w-xs text-sm text-marinho-100">Fretes e serviços operacionais em uma só plataforma.</p>
-          </div>
-          <nav aria-label="Empresas">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Empresas</h2>
-            <ul className="mt-4 flex flex-col gap-3">
-              <li><LinkRodape para={DESTINOS.publicarFrete}>Publicar frete</LinkRodape></li>
-              <li><LinkRodape para={DESTINOS.cadastrarEmpresa}>Cadastrar empresa</LinkRodape></li>
-              <li><EmBreveRodape>Solicitar ajudantes</EmBreveRodape></li>
-            </ul>
-          </nav>
-          <nav aria-label="Motoristas">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Motoristas</h2>
-            <ul className="mt-4 flex flex-col gap-3">
-              <li><LinkRodape para={DESTINOS.areaMotorista}>Encontrar fretes</LinkRodape></li>
-              <li>
-                <a href={DRIVER_GROUP_URL} target="_blank" rel="noopener noreferrer" className="text-sm text-marinho-100 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amarelo">
-                  Grupo de motoristas parceiros
-                </a>
-              </li>
-            </ul>
-          </nav>
-          <nav aria-label="Prestadores">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Prestadores</h2>
-            <ul className="mt-4 flex flex-col gap-3">
-              <li><LinkRodape para={DESTINOS.perfilPrestador}>Criar meu perfil</LinkRodape></li>
-              <li><EmBreveRodape>Encontrar serviços</EmBreveRodape></li>
-            </ul>
-          </nav>
-          <nav aria-label="Ajuda e privacidade">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Ajuda</h2>
-            <ul className="mt-4 flex flex-col gap-3">
-              <li>
-                <a href={PLATFORM_LINKS.SUPPORT_WHATSAPP} target="_blank" rel="noopener noreferrer" className="text-sm text-marinho-100 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amarelo">
-                  Suporte pelo WhatsApp
-                </a>
-              </li>
-              <li><LinkRodape para={DESTINOS.cookies}>Cookies</LinkRodape></li>
-              <li>
-                <button type="button" onClick={aoAbrirCookies} className="text-left text-sm text-marinho-100 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amarelo">
-                  Preferências de cookies
-                </button>
-              </li>
-              <li><EmBreveRodape>Aviso de privacidade</EmBreveRodape></li>
-              <li><EmBreveRodape>Termos de uso</EmBreveRodape></li>
-            </ul>
-          </nav>
-        </div>
-        <div className="mt-12 flex flex-col gap-2 border-t border-white/10 pt-6 text-xs text-marinho-100 sm:flex-row sm:justify-between">
-          <p>FretoGo Tecnologia · CNPJ 64.172.243/0001-90</p>
-          <p>© {new Date().getFullYear()} FRETOGO. Todos os direitos reservados.</p>
-        </div>
-      </div>
-    </footer>
+    </EstruturaPublica>
   );
 }

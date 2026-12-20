@@ -115,6 +115,17 @@ describe('rotas antigas preservadas', () => {
     }
   });
 
+  it('páginas comerciais de Fretes (COM-3) abrem; /motoristas continua levando a /motorista', async () => {
+    abrir('/fretes');
+    expect(await screen.findByRole('heading', { level: 1, name: /Envie a sua carga/ })).toBeTruthy();
+    cleanup();
+    abrir('/fretes/motoristas');
+    expect(await screen.findByRole('heading', { level: 1, name: /Fretes da sua categoria/ })).toBeTruthy();
+    cleanup();
+    abrir('/motoristas');
+    expect((await screen.findByTestId('pagina')).textContent).toBe('motorista');
+  });
+
   it('endereço desconhecido volta para a Home', async () => {
     abrir('/nao-existe');
     expect((await screen.findByTestId('pagina')).textContent).toBe('home');
