@@ -675,4 +675,14 @@ describe('etapa 1.5: fretes da empresa e aparelhos', () => {
     await assertFails(setDoc(doc(db(DONO_A), 'dispositivos/novo'), { uid: DONO_A, token: 'x', perfis: ['cliente'] }));
     await assertFails(getDocs(query(collection(db(DONO_B), 'dispositivos'), where('uid', '==', DONO_A))));
   });
+
+  it('etapa 0.5: auditoria_pagamentos (eventos do webhook) fica fechada ao app, inclusive para a Torre', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'auditoria_pagamentos/evento_1'), { tipo: 'webhook_frete_inexistente', freteId: 'x' });
+    });
+    const torre = env.authenticatedContext('torre', { admin: true }).firestore();
+    await assertFails(getDoc(doc(db(DONO_A), 'auditoria_pagamentos/evento_1')));
+    await assertFails(getDoc(doc(torre, 'auditoria_pagamentos/evento_1')));
+    await assertFails(setDoc(doc(db(DONO_A), 'auditoria_pagamentos/novo'), { tipo: 'forjado' }));
+  });
 });

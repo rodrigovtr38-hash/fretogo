@@ -55,6 +55,13 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Sons locais em `public/sons/` (`src/lib/sons.ts`); não usar áudio de sites externos.
 - Zoom liberado no `index.html`. Itens que dependem de aparelho: `docs/homologacao-pwa.md`.
 
+## Pagamentos (etapa 0.5)
+- Correções A1–A5 descritas em `docs/auditoria-0.4.md`. Tarifas, comissões, split, repasse e QA não mudaram.
+- Recusa de cartão não encerra o frete (`pagamentoStatus: 'recusado'`, frete continua em `aguardando_pagamento`, o link continua válido).
+- O link de pagamento guarda `checkoutValor` e só é reaproveitado com o mesmo valor; editar ou reprecificar o frete apaga o link.
+- O aceite recusa frete em reembolso; estorno concluído com viagem aceita vai para `statusReembolso: 'manual_review'` + `revisaoTorre`, sem cancelar.
+- Webhook: `x-signature` conferido com `MERCADO_PAGO_WEBHOOK_SECRET` (Vercel); sem a variável, comportamento anterior. `MERCADO_PAGO_WEBHOOK_EXIGIR_ASSINATURA=true` recusa notificação sem assinatura (ligar só depois de confirmar no painel). Frete inexistente responde 200 e grava em `auditoria_pagamentos` (fechada ao app).
+
 ## Testes (rodar dentro de `fretemax-projeto-final/`)
 ```
 npm run type-check      # falha só com erro NOVO; 16 erros antigos estão em tsc-baseline.txt
@@ -68,7 +75,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
 `tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 46). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
-Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não converter em `skip` para obter CI verde.
+Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
 - Uma branch e um PR por etapa, empilhados: cada PR tem como base a branch da etapa anterior.
@@ -93,4 +100,5 @@ Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não con
 - Motorista recusado não consegue reenviar o cadastro pelo app (as regras impedem mudar `status`); hoje precisa do suporte.
 - Dados da empresa em cada frete (`empresaNome`, `empresaDocumento`, `clienteZap`): desde a etapa 1.5 são fotografia do cadastro oficial quando há `organizacaoId`; nos fretes antigos e nos sem empresa continuam como digitados.
 - Acompanhar, pagar e cancelar um frete da empresa continua só na conta de quem publicou (`clienteId`); a equipe só consulta a lista.
-- Pagamentos A1–A5 (`docs/auditoria-0.4.md`): aguardam aprovação para correção.
+- `liquidarViagemMotorista` não confere `reembolsado`/`statusReembolso`: um frete que caiu em `manual_review` (etapa 0.5) depende da Torre antes da liquidação.
+- Pagamento com `metadata.cliente_id` divergente continua respondendo 500 no webhook (comportamento anterior, coberto por teste).

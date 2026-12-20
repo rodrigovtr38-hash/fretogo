@@ -1485,6 +1485,15 @@ exports.alterarStatusOperacionalMotorista = functions.runWith(runtimeOpts).https
       if (frete.pagamentoStatus !== 'aprovado') {
         throw new functions.https.HttpsError('failed-precondition', 'Pagamento do frete não está aprovado.');
       }
+      // ETAPA 0.5 (A3): frete com reembolso em andamento ou concluído não pode
+      // ser aceito. O /api/reembolso marca statusReembolso 'processing' numa
+      // transação; este aceite também é transação no mesmo documento, então um
+      // dos dois sempre vê o outro.
+      if (frete.statusReembolso === 'processing' || frete.reembolsado === true) {
+        throw new functions.https.HttpsError('failed-precondition', 'Este frete está em reembolso e não pode ser aceito.', {
+          motivo: 'reembolso_em_andamento',
+        });
+      }
       if (frete.motoristaId && frete.motoristaId !== motoristaId) {
         throw new functions.https.HttpsError('already-exists', 'Este frete já foi aceito por outro motorista.');
       }
@@ -2410,6 +2419,12 @@ exports.atualizarFreteB2B = functions.runWith(runtimeOpts).https.onCall(async (d
     const updatePayload = {
       ...cleanPayload,
       ...dadosDaOrganizacao,
+      // ETAPA 0.5 (A2): a edição pode mudar o valor; o link de pagamento anterior
+      // deixa de valer e o /api/pagamento gera outro com o valor atual do banco.
+      checkoutUrl: FieldValue.delete(),
+      checkoutPreferenceId: FieldValue.delete(),
+      checkoutExpiraEm: FieldValue.delete(),
+      checkoutValor: FieldValue.delete(),
       distanciaRealKm: distanciaNum,
       distanciaTotalKm: distanciaNum,
       distanciaTarifada: distanciaNum <= 15 ? 15 : distanciaNum,
@@ -2643,6 +2658,11 @@ exports.reprecificarFreteB2B = functions.runWith(runtimeOpts).https.onCall(async
       lucroPlataforma: valorComissao,
       valorLiquidoMotorista: valorLiquidoMotorista,
       valorMotorista: valorLiquidoMotorista,
+      // ETAPA 0.5 (A2): novo valor, novo link de pagamento.
+      checkoutUrl: FieldValue.delete(),
+      checkoutPreferenceId: FieldValue.delete(),
+      checkoutExpiraEm: FieldValue.delete(),
+      checkoutValor: FieldValue.delete(),
       atualizadoEm: FieldValue.serverTimestamp()
     };
 

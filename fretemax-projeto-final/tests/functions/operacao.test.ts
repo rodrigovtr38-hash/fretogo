@@ -413,3 +413,70 @@ describe('etapa 0.4: funções da Torre', () => {
     expect((await ref.get()).data().status).toBe('coletando');
   });
 });
+
+// ---------------------------------------------------------
+// Etapa 0.5: proteção das operações ligadas ao pagamento
+// ---------------------------------------------------------
+describe('etapa 0.5 (A3): aceite durante o reembolso', () => {
+  it('frete com estorno em processamento não pode ser aceito', async () => {
+    const ref = await criarCenario(freteDisponivel({ statusReembolso: 'processing' }), motoristaAprovado());
+    const erro = await esperarErro(
+      fns.alterarStatusOperacionalMotorista.run({ freteId: ref.id, novoStatus: 'aceito' }, ctx(MOTORISTA)),
+      'failed-precondition',
+    );
+    expect(erro.details).toMatchObject({ motivo: 'reembolso_em_andamento' });
+    const frete = (await ref.get()).data();
+    expect(frete.status).toBe('disponivel');
+    expect(frete.motoristaId).toBeUndefined();
+  });
+
+  it('frete já reembolsado não pode ser aceito', async () => {
+    const ref = await criarCenario(freteDisponivel({ reembolsado: true }), motoristaAprovado());
+    await esperarErro(
+      fns.alterarStatusOperacionalMotorista.run({ freteId: ref.id, novoStatus: 'aceito' }, ctx(MOTORISTA)),
+      'failed-precondition',
+    );
+  });
+
+  it('estorno que falhou e foi liberado não impede o aceite', async () => {
+    const ref = await criarCenario(freteDisponivel({ statusReembolso: 'failed' }), motoristaAprovado());
+    const res = await fns.alterarStatusOperacionalMotorista.run({ freteId: ref.id, novoStatus: 'aceito' }, ctx(MOTORISTA));
+    expect(res).toMatchObject({ success: true, novoStatus: 'aceito' });
+  });
+});
+
+describe('etapa 0.5 (A2): mudança de valor invalida o link de pagamento', () => {
+  const linkAntigo = {
+    checkoutUrl: 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=antiga',
+    checkoutPreferenceId: 'antiga',
+    checkoutExpiraEm: Date.now() + 10 * 60 * 1000,
+    checkoutValor: 5000,
+  };
+
+  it('reprecificarFreteB2B apaga o link antigo e muda o valor', async () => {
+    const ref = await criarCenario({
+      clienteId: CLIENTE,
+      status: 'aguardando_pagamento',
+      pagamentoStatus: 'pendente',
+      categoria: 'carro',
+      veiculo: 'carro',
+      distanciaRealKm: 20,
+      valorTotal: 5000,
+      paradas: [],
+      ...linkAntigo,
+    }, null);
+    await fns.reprecificarFreteB2B.run({ freteId: ref.id, novoValorTotal: 6000 }, ctx(CLIENTE));
+    const frete = (await ref.get()).data();
+    expect(frete.valorTotal).toBe(6000);
+    expect(frete.checkoutUrl).toBeUndefined();
+    expect(frete.checkoutPreferenceId).toBeUndefined();
+    expect(frete.checkoutExpiraEm).toBeUndefined();
+    expect(frete.checkoutValor).toBeUndefined();
+  });
+
+  it('frete com pagamento aprovado continua sem reprecificação (sem mudança)', async () => {
+    const ref = await criarCenario(freteDisponivel({ valorTotal: 5000, ...linkAntigo }), null);
+    await esperarErro(fns.reprecificarFreteB2B.run({ freteId: ref.id, novoValorTotal: 6000 }, ctx(CLIENTE)), 'failed-precondition');
+    expect((await ref.get()).data().checkoutUrl).toBe(linkAntigo.checkoutUrl);
+  });
+});
