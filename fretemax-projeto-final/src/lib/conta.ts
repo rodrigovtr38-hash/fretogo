@@ -205,7 +205,8 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
     const podePublicar = temPermissaoOrganizacao(org.papel, 'operacoes.publicar');
     const acoes: AcaoInicio[] = [];
     if (org.modulos.fretes && podePublicar) {
-      acoes.push({ id: `publicar_frete:${org.id}`, rotulo: 'Publicar frete', destino: '/cliente', situacao: 'disponivel' });
+      // Etapa 1.5: o link já leva a empresa escolhida no formulário.
+      acoes.push({ id: `publicar_frete:${org.id}`, rotulo: 'Publicar frete', destino: `/cliente?org=${org.id}`, situacao: 'disponivel' });
     }
     if (org.modulos.servicos && podePublicar) {
       acoes.push({ id: `solicitar_servicos:${org.id}`, rotulo: 'Solicitar ajudantes', destino: null, situacao: 'em_breve' });

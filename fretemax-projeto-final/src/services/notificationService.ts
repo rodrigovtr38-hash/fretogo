@@ -7,6 +7,7 @@
 
 import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 import { doc, updateDoc } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db, app } from '../firebase';
 import { SONS } from '../lib/sons';
 import { obterRegistroServiceWorker } from '../pwa/registro';
@@ -19,6 +20,27 @@ try {
 }
 
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY || '';
+
+// Etapa 1.5: o token do aparelho é guardado pelo servidor (registrarDispositivo,
+// coleção dispositivos, fechada para o app). Antes o cliente gravava em
+// clientes/{uid}, que não tem regra no Firestore, e a gravação falhava.
+function plataformaDoAparelho(): 'android' | 'ios' | 'desktop' | 'outro' {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+  if (/android/i.test(ua)) return 'android';
+  if (/iphone|ipad|ipod/i.test(ua)) return 'ios';
+  if (/windows|macintosh|linux/i.test(ua)) return 'desktop';
+  return 'outro';
+}
+
+const chamar = (nome: string, dados: Record<string, unknown>) => httpsCallable(getFunctions(app), nome)(dados);
+
+async function tokenAtualSemPedirPermissao(): Promise<string | null> {
+  if (!messaging || !VAPID_KEY) return null;
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return null;
+  const serviceWorkerRegistration = await obterRegistroServiceWorker();
+  if (!serviceWorkerRegistration) return null;
+  return (await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration })) || null;
+}
 
 export class NotificationService {
   
@@ -56,19 +78,40 @@ export class NotificationService {
       const serviceWorkerRegistration = await obterRegistroServiceWorker();
       if (!serviceWorkerRegistration) return null;
       const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration });
-      if (token) {
-        const colecao = tipo === 'motorista' ? 'motoristas_cadastros' : 'clientes';
-        await updateDoc(doc(db, colecao, userId), {
+      if (!token) return null;
+
+      // Etapa 1.5: registro do aparelho pelo servidor (cliente e motorista).
+      const registro = chamar('registrarDispositivo', { token, perfil: tipo, plataforma: plataformaDoAparelho() })
+        .catch(erro => console.warn('[Notificações] Não foi possível registrar o aparelho:', erro?.code || erro));
+
+      // Motorista: o token também continua em motoristas_cadastros/{uid}
+      // (gravação permitida pelas regras), como antes. O cliente não grava
+      // mais em clientes/{uid}: essa gravação era negada pelas regras.
+      if (tipo === 'motorista') {
+        await updateDoc(doc(db, 'motoristas_cadastros', userId), {
           fcmToken: token,
           notificacoesAtivas: true,
           atualizadoEm: new Date()
-        });
-        return token;
+        }).catch(() => undefined);
       }
-      return null;
+      await registro;
+      return token;
     } catch (error) {
       return null;
     }
+  }
+
+  /**
+   * Etapa 1.5: ao sair da conta, este aparelho deixa de receber as
+   * notificações dela. Nunca pede permissão e nunca impede a saída: desiste
+   * depois de alguns segundos ou se algo falhar.
+   */
+  static async desvincularAparelho(): Promise<void> {
+    const tentativa = (async () => {
+      const token = await tokenAtualSemPedirPermissao();
+      if (token) await chamar('removerDispositivo', { token });
+    })().catch(() => undefined);
+    await Promise.race([tentativa, new Promise(resolve => setTimeout(resolve, 3000))]);
   }
 
   static escutarNotificacoes(callback: (payload: any) => void) {

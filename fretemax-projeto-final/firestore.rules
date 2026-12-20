@@ -112,6 +112,9 @@ service cloud.firestore {
         ((resource.data.status == 'disponivel' || resource.data.status == 'buscando_motorista') &&
           resource.data.pagamentoStatus == 'aprovado' &&
           isApprovedDriver()) ||
+        // ETAPA 1.5: membro ativo da empresa responsável lê os fretes dela.
+        // O servidor (criarFreteB2B) grava organizacaoId só depois de conferir o vínculo.
+        (resource.data.get('organizacaoId', null) is string && membroAtivo(resource.data.organizacaoId)) ||
         isAdmin() || isQATester()
       );
 
@@ -247,6 +250,12 @@ service cloud.firestore {
     }
 
     match /auditoria_cadastro/{registroId} {
+      allow read, write: if false;
+    }
+
+    // ETAPA 1.5: aparelhos para notificações (token do FCM). Só as Functions
+    // (registrarDispositivo, removerDispositivo e o envio de push) usam.
+    match /dispositivos/{dispositivoId} {
       allow read, write: if false;
     }
 

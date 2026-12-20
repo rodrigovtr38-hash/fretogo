@@ -8,6 +8,7 @@
 
 import { createContext, useContext } from 'react';
 import type { AcaoMembro, DadosOrganizacao, EntradaOrganizacao, MembroOrganizacao } from '../lib/empresa';
+import type { FreteDaEmpresa } from '../lib/publicacaoFrete';
 
 export interface ServicosEmpresa {
   /** organizacoes/{id} e o vínculo da pessoa; null sem vínculo ativo. */
@@ -17,6 +18,8 @@ export interface ServicosEmpresa {
   listarMembros: (organizacaoId: string) => Promise<MembroOrganizacao[]>;
   adicionarMembro: (organizacaoId: string, email: string, papel: string) => Promise<void>;
   alterarMembro: (organizacaoId: string, uid: string, acao: AcaoMembro, papel?: string) => Promise<void>;
+  /** Etapa 1.5: fretes com organizacaoId da empresa (leitura liberada a membro ativo). */
+  listarFretes: (organizacaoId: string) => Promise<FreteDaEmpresa[]>;
 }
 
 const semProvedor = async (): Promise<never> => {
@@ -30,6 +33,7 @@ export const EmpresaContexto = createContext<ServicosEmpresa>({
   listarMembros: semProvedor,
   adicionarMembro: semProvedor,
   alterarMembro: semProvedor,
+  listarFretes: semProvedor,
 });
 
 export const useServicosEmpresa = () => useContext(EmpresaContexto);

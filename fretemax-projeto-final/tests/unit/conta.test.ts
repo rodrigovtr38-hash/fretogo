@@ -95,7 +95,8 @@ describe('área inicial: opções por atividade', () => {
     const c = conta({ organizacoes: [org()] });
     expect(ids(c)).toContain('empresa:org_a');
     expect(ids(c)).not.toContain('contratar_frete');
-    expect(acao(c, 'publicar_frete:org_a')).toMatchObject({ destino: '/cliente', situacao: 'disponivel' });
+    // Etapa 1.5: o link já leva a empresa escolhida no formulário do /cliente.
+    expect(acao(c, 'publicar_frete:org_a')).toMatchObject({ destino: '/cliente?org=org_a', situacao: 'disponivel' });
     expect(acao(c, 'solicitar_servicos:org_a')).toMatchObject({ situacao: 'em_breve' });
     expect(acao(c, 'area_empresa:org_a')).toMatchObject({ destino: '/empresa/org_a', situacao: 'disponivel' });
   });
