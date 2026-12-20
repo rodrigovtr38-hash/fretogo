@@ -116,9 +116,14 @@ button {
    LINKS
 ========================================================= */
 
-a {
-  color: inherit;
-  text-decoration: none;
+/* Dentro de @layer base para que classes como text-marinho (Tailwind 4,
+   camada utilities) valham em links. Fora de camada, esta regra vencia
+   qualquer cor aplicada por classe a um <a>. */
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 /* =========================================================
