@@ -37,7 +37,8 @@ export interface DadosOrganizacao {
   endereco: EnderecoOrganizacao | null;
   papeis: { contratante: boolean; prestadora: boolean };
   modulos: { fretes: boolean; servicos: boolean };
-  verificacao: { status: string; motivo: string | null };
+  /** emAnalise: há pedido de verificação aguardando a Torre (etapa 1.4). */
+  verificacao: { status: string; motivo: string | null; emAnalise?: boolean };
   meuPapel: string;
   meuStatus: string;
 }
@@ -93,7 +94,11 @@ export function lerDadosOrganizacao(
       : null,
     papeis: { contratante: org.papeis?.contratante === true, prestadora: org.papeis?.prestadora === true },
     modulos: { fretes: org.modulos?.fretes === true, servicos: org.modulos?.servicos === true },
-    verificacao: { status: texto(org.verificacao?.status) || 'pendente', motivo: texto(org.verificacao?.motivo) },
+    verificacao: {
+      status: texto(org.verificacao?.status) || 'pendente',
+      motivo: texto(org.verificacao?.motivo),
+      emAnalise: Boolean(org.verificacao?.pedidoEm),
+    },
     meuPapel: texto(membro.papel) || '',
     meuStatus: texto(membro.status) || '',
   };

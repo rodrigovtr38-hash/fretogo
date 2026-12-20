@@ -49,11 +49,17 @@ service cloud.firestore {
 
     // Campos de privilégio do cadastro do motorista: só Admin/Functions definem.
     // isQA / isQADriver separam o ambiente QA da produção no aceite (functions/index.js).
+    // Etapa 1.4: motivoDecisao, decididoPor, decididoEm e historicoDecisoes são
+    // gravados só pela Torre (decidirCadastroMotorista).
+    function camposDecisaoMotorista() {
+      return ['motivoDecisao', 'decididoPor', 'decididoEm', 'historicoDecisoes'];
+    }
+
     function camposProtegidosMotorista() {
       return [
         'score', 'taxaAceite', 'totalCorridas', 'aprovado', 'status',
         'riscoFraude', 'validacaoManual', 'isQA', 'isQADriver'
-      ];
+      ].concat(camposDecisaoMotorista());
     }
 
     // =========================================================
@@ -70,7 +76,7 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny([
           'score', 'taxaAceite', 'totalCorridas', 'aprovado',
           'riscoFraude', 'validacaoManual', 'isQA', 'isQADriver'
-        ])
+        ].concat(camposDecisaoMotorista()))
         && request.resource.data.get('uid', userId) == userId;
 
       allow update: if

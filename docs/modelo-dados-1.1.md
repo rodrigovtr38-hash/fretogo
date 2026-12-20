@@ -52,12 +52,14 @@ Estrutura de dados, autorização, regras e testes do cadastro único. **Sem tel
 | `preferencias.alimentacao` | `propria`, `fornecida_pela_empresa`, `indiferente` (pendente de validação) |
 | `vinculo` | `{ tipo: 'autonomo' }` ou `{ tipo: 'organizacao', organizacaoId }` (empresa prestadora da qual a pessoa é membro ativo) |
 | `cpf` | opcional nesta etapa; conferido se informado. Obrigatoriedade depende de decisão jurídica (repasse e nota) |
-| `verificacao` | `{ status }`, só servidor/Torre |
+| `verificacao` | `{ status, motivo, atualizadaEm, pedidoEm? }`, só servidor/Torre. `pedidoEm` (1.4) existe enquanto há pedido aguardando a Torre |
 
 ### `verificacoes/{id}` — documentos e decisão da Torre
 `{ alvo: {tipo: 'organizacao'|'prestador', id}, solicitadoPor, documentos: [{tipo, caminho}], status, decididoPor, decididoEm, motivo, criadoEm }`.
 - `caminho` é o **caminho interno** no Storage (`verificacoes/{uid}/...`), nunca uma URL de download.
-- A aprovação do **motorista** continua em `motoristas_cadastros` (Torre, `Admin.tsx`).
+- Etapa 1.4: o arquivo chega pelo servidor (`enviarDocumentoVerificacao`, Admin SDK, sem token de download) e o pedido só é aceito se cada caminho existir no bucket. Só a Torre lê o conteúdo (`lerDocumentoVerificacao`), e cada leitura gera `documento_consultado` na auditoria.
+- A aprovação do **motorista** continua em `motoristas_cadastros`. Etapa 1.4: a Torre decide por `decidirCadastroMotorista`, que grava só `status` (`aprovado` ou `rejeitado`), `motivoDecisao`, `decididoPor`, `decididoEm` e `historicoDecisoes`; CNH, documento, selfie e demais campos ficam como estão. Esses campos novos são protegidos nas regras (o motorista não os grava).
+- Organização: `verificacao.pedidoEm` marca o pedido em análise, como no prestador.
 
 ### `auditoria_cadastro/{id}`
 Registro de cada criação, mudança de papel e decisão de verificação. Ninguém lê pelo app.
@@ -92,8 +94,11 @@ Matriz padrão (proposta; validar com o produto). Definida em `functions/lib/cad
 | `salvarPerfilPrestador` | usuário registrado | cria ou atualiza `prestadores/{uid}`; habilita a atividade com status `pendente` |
 | `solicitarVerificacao` | dono/gestor (empresa), o próprio (prestador) | registra os documentos (caminhos) para a Torre |
 | `decidirVerificacao` | Torre | aprova ou recusa; atualiza o status no alvo |
+| `enviarDocumentoVerificacao` (1.4) | usuário registrado | recebe o arquivo (JPG, PNG ou PDF, até 4 MB, conferido pela assinatura do arquivo), grava em `verificacoes/{uid}/` e devolve o caminho; até 30 arquivos por pessoa |
+| `lerDocumentoVerificacao` (1.4) | Torre | devolve o conteúdo de um documento de um pedido; registra a consulta |
+| `decidirCadastroMotorista` (1.4) | Torre | aprova ou recusa (motivo obrigatório) um cadastro de motorista `pendente`; histórico e auditoria; avisa o motorista por push quando há token |
 
-Total de exports das Functions: 32 → 40.
+Total de exports das Functions: 32 → 40 (1.1) → 41 (1.3) → 44 (1.4).
 
 Regras de negócio implementadas (e cobertas por `tests/integracao/cadastro.test.ts`):
 - Todas as funções validam a entrada por lista de campos permitidos (`functions/lib/cadastro-regras.js`); campo administrativo enviado pelo cliente (`verificacao`, `status`, `criadoPor`, `atividades`...) é recusado ou ignorado.
@@ -119,9 +124,9 @@ Regras de negócio implementadas (e cobertas por `tests/integracao/cadastro.test
 
 ## 6. Conflitos encontrados e decisão tomada
 
-1. **`clientes/{uid}`**: `Cliente.tsx` lê e `notificationService.ts`/`sendPushInternal` gravam e leem o token de push do cliente nessa coleção, mas não há regra para ela (a regra geral nega tudo). Hoje essa coleção não funciona pelo app. **Decisão:** não mexer nela nesta etapa; a identidade nova é `usuarios/{uid}`. Na etapa 1.4, mover o token de push para `usuarios/{uid}` (ou subcoleção de dispositivos), com a Function lendo dos dois durante a transição.
+1. **`clientes/{uid}`**: `Cliente.tsx` lê e `notificationService.ts`/`sendPushInternal` gravam e leem o token de push do cliente nessa coleção, mas não há regra para ela (a regra geral nega tudo). Hoje essa coleção não funciona pelo app. **Decisão:** não mexer nela nesta etapa; a identidade nova é `usuarios/{uid}`. Na etapa 1.5, mover o token de push para `usuarios/{uid}` (ou subcoleção de dispositivos), com a Function lendo dos dois durante a transição.
 2. **Regras do Storage fora do repositório**: não há `storage.rules` nem bloco `storage` no `firebase.json`; `DriverCadastro.tsx` grava no Firestore as URLs de download (com token) da CNH, documento e selfie. **Decisão:** `verificacoes` guarda só caminhos internos; o acesso da Torre a arquivos privados será por URL assinada gerada no servidor (etapa 1.3). Não adicionar `storage.rules` ao `firebase.json` antes de conhecer as regras atuais do painel (um deploy poderia sobrescrevê-las).
-3. **Dados da empresa copiados em cada frete** (`empresaNome`, `empresaDocumento`, `clienteZap` em `criarFreteB2B`): mantidos nesta etapa para não quebrar o fluxo em produção. Na etapa 1.4, o frete passa a gravar `organizacaoId` e a usar o perfil; os campos antigos ficam só como fotografia histórica.
+3. **Dados da empresa copiados em cada frete** (`empresaNome`, `empresaDocumento`, `clienteZap` em `criarFreteB2B`): mantidos nesta etapa para não quebrar o fluxo em produção. Na etapa 1.5, o frete passa a gravar `organizacaoId` e a usar o perfil; os campos antigos ficam só como fotografia histórica.
 
 ## 7. Decisões pendentes
 - Lista de funções do prestador e opções de transporte e alimentação (produto).

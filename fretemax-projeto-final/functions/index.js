@@ -3075,4 +3075,6 @@ exports.askFTI = functions.runWith({ timeoutSeconds: 60, memory: '512MB' }).http
 // =========================================================
 Object.assign(exports, require('./modulos/cadastro')({
   functions, admin, db, FieldValue, isAdminAuth, runtimeOpts,
+  // Etapa 1.4: aviso ao motorista quando a Torre decide o cadastro.
+  enviarPush: sendPushInternal,
 }));

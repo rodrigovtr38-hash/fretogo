@@ -218,6 +218,17 @@ describe('motoristas_cadastros: proteções atuais', () => {
   it('ninguém apaga cadastro', async () => {
     await assertFails(deleteDoc(doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA)));
   });
+
+  it('etapa 1.4: motorista não forja a decisão da Torre (motivo, autor, data, histórico)', async () => {
+    const ref = doc(db(MOTORISTA), 'motoristas_cadastros', MOTORISTA);
+    await assertFails(updateDoc(ref, { motivoDecisao: 'aprovado pela Torre' }));
+    await assertFails(updateDoc(ref, { decididoPor: 'torre' }));
+    await assertFails(updateDoc(ref, { decididoEm: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { historicoDecisoes: [{ status: 'aprovado' }] }));
+    await assertFails(setDoc(doc(db(OUTRO_MOTORISTA), 'motoristas_cadastros', OUTRO_MOTORISTA), {
+      ...cadastroLegitimo(OUTRO_MOTORISTA), historicoDecisoes: [{ status: 'aprovado' }],
+    }));
+  });
 });
 
 describe('catch-all', () => {

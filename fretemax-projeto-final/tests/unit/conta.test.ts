@@ -59,7 +59,8 @@ describe('área inicial: opções por atividade', () => {
     expect(ids(conta())).toEqual(['contratar_frete', 'habilitar']);
     expect(acao(conta(), 'publicar_frete')).toMatchObject({ destino: '/cliente', situacao: 'disponivel' });
     expect(acao(conta(), 'quero_fretes')).toMatchObject({ destino: '/motorista' });
-    expect(acao(conta(), 'quero_servicos')).toMatchObject({ destino: null, situacao: 'em_breve' });
+    // Etapa 1.4: habilitar serviços leva ao perfil do prestador.
+    expect(acao(conta(), 'quero_servicos')).toMatchObject({ destino: '/perfil/prestador', situacao: 'disponivel' });
   });
 
   it('motorista antigo aprovado: Encontrar fretes leva ao /motorista atual', () => {
@@ -76,12 +77,17 @@ describe('área inicial: opções por atividade', () => {
     expect(acao(pendente, 'encontrar_fretes')).toMatchObject({ destino: '/motorista', situacao: 'em_analise', rotulo: 'Ver meu cadastro de motorista' });
     const recusado = conta({ motorista: { status: 'recusado' } });
     expect(acao(recusado, 'encontrar_fretes')).toMatchObject({ destino: '/motorista', situacao: 'recusado' });
+    // 'rejeitado' é o status que o cadastro legado e a Torre gravam (etapa 1.4).
+    const rejeitado = conta({ motorista: { status: 'rejeitado' } });
+    expect(acao(rejeitado, 'encontrar_fretes')).toMatchObject({ destino: '/motorista', situacao: 'recusado' });
+    expect(opcoesDoInicio(rejeitado).find(g => g.id === 'fretes_motorista')?.aviso).toMatch(/não foi aprovado/);
   });
 
   it('prestador habilitado: Encontrar serviços aparece, ainda sem feed', () => {
     const c = conta({ usuario: { nome: 'Ana', telefone: '11988887777', prestador: { habilitada: true, status: 'pendente' } } });
     expect(ids(c)).toContain('servicos_prestador');
     expect(acao(c, 'encontrar_servicos')).toMatchObject({ destino: null, situacao: 'em_breve' });
+    expect(acao(c, 'perfil_prestador')).toMatchObject({ destino: '/perfil/prestador', situacao: 'disponivel' });
     expect(acao(c, 'quero_servicos')).toBeUndefined();
   });
 
