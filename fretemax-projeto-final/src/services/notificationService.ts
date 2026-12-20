@@ -8,6 +8,8 @@
 import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db, app } from '../firebase';
+import { SONS } from '../lib/sons';
+import { obterRegistroServiceWorker } from '../pwa/registro';
 
 let messaging: any = null;
 try {
@@ -22,10 +24,8 @@ export class NotificationService {
   
   static tocarAlertaSonoro(tipo: 'nova_carga' | 'sucesso' | 'alerta' = 'nova_carga') {
     try {
-      let audioUrl = 'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'; 
-      if (tipo === 'sucesso') audioUrl = 'https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3';
-      if (tipo === 'alerta') audioUrl = 'https://assets.mixkit.co/active_storage/sfx/940/940-preview.mp3';
-
+      // PWA-1: sons servidos pelo próprio app (src/lib/sons.ts).
+      const audioUrl = tipo === 'sucesso' ? SONS.sucesso : tipo === 'alerta' ? SONS.alerta : SONS.nova_carga;
       const beep = new Audio(audioUrl);
       beep.play().catch(() => console.warn('[CTO-Log] Bloqueio de autoplay do navegador ativo.'));
     } catch (error) {
@@ -52,7 +52,10 @@ export class NotificationService {
 
       if (!VAPID_KEY) return null;
 
-      const token = await getToken(messaging, { vapidKey: VAPID_KEY });
+      // PWA-1: usa o service worker único do app (não existe firebase-messaging-sw.js).
+      const serviceWorkerRegistration = await obterRegistroServiceWorker();
+      if (!serviceWorkerRegistration) return null;
+      const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration });
       if (token) {
         const colecao = tipo === 'motorista' ? 'motoristas_cadastros' : 'clientes';
         await updateDoc(doc(db, colecao, userId), {

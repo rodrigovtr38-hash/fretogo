@@ -11,6 +11,8 @@ import ErrorBoundary from './components/ErrorBoundary';
 import AppShell from './layouts/AppShell';
 
 import AppRoutes from './routes/AppRoutes';
+import AvisosPWA from './components/AvisosPWA';
+import { aplicarAtualizacao, ouvirAtualizacao } from './pwa/registro';
 
 // =========================================================
 // INJEÇÃO DA INTELIGÊNCIA ARTIFICIAL (FTI)
@@ -96,6 +98,9 @@ export default function App() {
         <AppShell>
           {/* Rotas: src/routes/AppRoutes.tsx (etapa 1.2) */}
           <AppRoutes />
+
+          {/* PWA-1: aviso de falta de internet e de versão nova */}
+          <AvisosPWA ouvirAtualizacao={ouvirAtualizacao} aplicarAtualizacao={aplicarAtualizacao} />
 
           {/* ======================================================
               MOTOR NEURAL (FTI) - ASSISTENTE FLUTUANTE GLOBAL
