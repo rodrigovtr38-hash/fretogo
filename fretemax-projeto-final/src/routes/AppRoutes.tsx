@@ -9,6 +9,7 @@
 // NOVO: /entrar e /inicio, dentro do ContaLayout (conta única).
 // Etapa 1.4: perfil do prestador em /perfil/prestador.
 // Etapa 1.5: fretes da empresa em /empresa/:orgId/fretes.
+// Etapa COM-1: páginas públicas dentro do LayoutPublico (aviso de cookies) e /cookies.
 // Etapa 1.3: área da empresa em /empresa (lista, cadastro, painel, equipe,
 // dados e configurações), também dentro do ContaLayout.
 //
@@ -23,6 +24,7 @@ import Home from '../pages/Home';
 import { ClientProvider } from '../context/ClientContext';
 import { DriverProvider } from '../context/DriverContext';
 import RotaProtegida, { TelaCarregando } from '../components/RotaProtegida';
+import LayoutPublico from '../publico/LayoutPublico';
 
 const Cliente = lazy(() => import('../pages/Cliente'));
 const Motorista = lazy(() => import('../pages/Motorista'));
@@ -37,6 +39,7 @@ const EquipeEmpresa = lazy(() => import('../pages/empresa/EquipeEmpresa'));
 const DadosEmpresa = lazy(() => import('../pages/empresa/DadosEmpresa'));
 const FretesEmpresa = lazy(() => import('../pages/empresa/FretesEmpresa'));
 const PerfilPrestador = lazy(() => import('../pages/perfil/PerfilPrestador'));
+const PaginaCookies = lazy(() => import('../publico/paginas/Cookies'));
 
 /** Área da empresa: exige conta registrada (usuarios/{uid}). */
 const comRegistro = (pagina: JSX.Element) => <RotaProtegida requisito="registro">{pagina}</RotaProtegida>;
@@ -56,8 +59,11 @@ export default function AppRoutes() {
   return (
     <Suspense fallback={<TelaCarregando texto="Carregando..." />}>
       <Routes>
-        {/* Portal público */}
-        <Route path="/" element={<Home />} />
+        {/* Portal público, com o aviso de cookies (etapa COM-1) */}
+        <Route element={<LayoutPublico />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/cookies" element={<PaginaCookies />} />
+        </Route>
 
         {/* Empresa publica e paga o frete (fluxo atual, retorno do Mercado Pago) */}
         <Route

@@ -6,8 +6,10 @@
 // Remoção de promessas absolutas. CTAs finais alinhados por necessidade.
 // =========================================================
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PLATFORM_LINKS, openExternalLink } from '../config/platformLinks';
+import { useScriptOpcional } from '../publico/consentimento/useScriptOpcional';
+import { useConsentimento } from '../publico/consentimento/consentimentoContexto';
 import {
   ArrowRight,
   Camera,
@@ -979,9 +981,10 @@ interface FooterProps {
   onDriver: () => void;
   onSupport: () => void;
   onDriverGroup: () => void;
+  onCookies: () => void;
 }
 
-function HomeFooter({ onClient, onDriver, onSupport, onDriverGroup }: FooterProps) {
+function HomeFooter({ onClient, onDriver, onSupport, onDriverGroup, onCookies }: FooterProps) {
   return (
     <footer className="border-t border-slate-900 bg-slate-950 py-14 text-slate-400 sm:py-16">
       <div className="mx-auto max-w-7xl 2xl:max-w-screen-2xl px-4 sm:px-6 lg:px-8">
@@ -1065,6 +1068,23 @@ function HomeFooter({ onClient, onDriver, onSupport, onDriverGroup }: FooterProp
                   Blog Corporativo
                 </span>
               </li>
+              <li>
+                <Link
+                  to="/cookies"
+                  className="text-sm font-bold transition hover:text-blue-300 focus-visible:outline-none focus-visible:text-blue-300"
+                >
+                  Cookies
+                </Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={onCookies}
+                  className="text-sm font-bold transition hover:text-blue-300 focus-visible:outline-none focus-visible:text-blue-300"
+                >
+                  Preferências de cookies
+                </button>
+              </li>
             </ul>
           </div>
         </div>
@@ -1105,25 +1125,14 @@ function FloatingWhatsApp({ onSupport }: { onSupport: () => void }) {
 // =========================================================
 // PÁGINA PRINCIPAL
 // =========================================================
-// Etapa 1.2 (D6): AdSense só na página pública. Carregado aqui, e não no
-// index.html, para não rodar em /cliente, /motorista, /inicio e /admin quando
-// essas telas são abertas diretamente (app instalado, retorno do pagamento).
-const ADSENSE_SRC = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9546009402252095';
-
-function useAdSensePaginaPublica() {
-  useEffect(() => {
-    if (document.querySelector(`script[src="${ADSENSE_SRC}"]`)) return;
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = ADSENSE_SRC;
-    script.crossOrigin = 'anonymous';
-    document.head.appendChild(script);
-  }, []);
-}
+// Etapa 1.2 (D6): AdSense só na página pública, nunca no index.html.
+// Etapa COM-1: e só depois que a pessoa permitir a categoria "publicidade"
+// no aviso de cookies (useScriptOpcional, src/publico/consentimento).
 
 export default function HomePage() {
   const navigate = useNavigate();
-  useAdSensePaginaPublica();
+  useScriptOpcional('adsense');
+  const { abrirPreferencias } = useConsentimento();
   const goToEntrar = () => navigate('/inicio');
 
   // CONVERSÃO / CADASTRO — somente estes vão para as rotas e finalizam o funil
@@ -1173,6 +1182,7 @@ export default function HomePage() {
         onDriver={goToDriver}
         onSupport={handleWhatsAppSupport}
         onDriverGroup={handleDriverGroup}
+        onCookies={abrirPreferencias}
       />
       <FloatingWhatsApp onSupport={handleWhatsAppSupport} />
     </div>
