@@ -17,6 +17,8 @@ export const DESTINOS = Object.freeze({
   cadastrarEmpresa: '/entrar?voltar=/empresa/nova',
   perfilPrestador: '/entrar?voltar=/perfil/prestador',
   cookies: '/cookies',
+  paginaFretes: '/fretes',
+  paginaMotoristas: '/fretes/motoristas',
 });
 
 /**
@@ -73,7 +75,7 @@ export const DESTAQUES: ReadonlyArray<Destaque> = Object.freeze([
     titulo: 'Fretes compatíveis com o seu veículo, direto no celular.',
     texto: 'Cadastre o veículo, passe pela análise da Torre de Controle e receba fretes da sua categoria.',
     principal: { rotulo: 'Encontrar fretes', para: DESTINOS.areaMotorista },
-    secundario: { rotulo: 'Como funciona', para: '/#como-funciona' },
+    secundario: { rotulo: 'Como funciona', para: '/fretes/motoristas' },
   },
 ]);
 

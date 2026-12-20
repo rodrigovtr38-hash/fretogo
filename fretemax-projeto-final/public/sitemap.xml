@@ -3,5 +3,7 @@
      (tests/unit/seo.test.ts confere contra a lista de rotas públicas). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://www.fretogo.com.br/</loc></url>
+  <url><loc>https://www.fretogo.com.br/fretes</loc></url>
+  <url><loc>https://www.fretogo.com.br/fretes/motoristas</loc></url>
   <url><loc>https://www.fretogo.com.br/cookies</loc></url>
 </urlset>
