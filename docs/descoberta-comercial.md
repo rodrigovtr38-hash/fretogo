@@ -65,14 +65,14 @@ Navegação feita em 20/12/2026 com Chromium sem tela (Playwright), em 1366×900
 |---|---|---|---|
 | `/` | Home principal: apresenta a plataforma e leva ao mercado certo | Todos | EXISTE (`Home.tsx`, 1.180 linhas, tema escuro). Será reconstruída por partes |
 | `/fretes` | FRETOGO Fretes, para quem publica carga | Empresas e transportadoras | NOVA |
-| `/motoristas` | FRETOGO Fretes, para quem transporta | Motoristas | NOVA |
+| `/fretes/motoristas` | FRETOGO Fretes, para quem transporta | Motoristas | NOVA |
 | `/servicos` | FRETOGO Serviços, para quem contrata ajudantes | Empresas | NOVA |
-| `/prestadores` | FRETOGO Serviços, para quem presta serviço | Ajudantes e empresas prestadoras | NOVA |
+| `/servicos/prestadores` | FRETOGO Serviços, para quem presta serviço | Ajudantes e empresas prestadoras | NOVA |
 | `/empresas` | Uma conta para os dois mercados | Empresas | NOVA |
 | `/ajuda` | Central de ajuda pública (perguntas por público) e contato | Todos | NOVA (UX-6 define o canal humano) |
 | `/privacidade`, `/termos`, `/cookies` | Textos legais | Todos | NOVAS, mas o conteúdo depende do jurídico (J6) |
 
-**Por que cinco páginas comerciais e não três:** a Home, Fretes e Serviços são as três experiências pedidas, e cada mercado tem dois públicos com mensagens opostas (quem contrata e quem trabalha). Juntar os dois públicos na mesma página foi o que mais confundiu na Home atual. O cabeçalho de `/fretes` e `/motoristas` tem uma troca "Para empresas | Para motoristas"; o de `/servicos` e `/prestadores`, "Para empresas | Para prestadores". `/empresas` é a página "conta única", para quem quer os dois mercados.
+**Por que cinco páginas comerciais e não três:** a Home, Fretes e Serviços são as três experiências pedidas, e cada mercado tem dois públicos com mensagens opostas (quem contrata e quem trabalha). Juntar os dois públicos na mesma página foi o que mais confundiu na Home atual. O cabeçalho de `/fretes` e `/fretes/motoristas` tem uma troca "Para empresas | Para motoristas"; o de `/servicos` e `/servicos/prestadores`, "Para empresas | Para prestadores". `/empresas` é a página "conta única", para quem quer os dois mercados.
 
 ### 2.2 Entrada e conta
 
@@ -93,9 +93,9 @@ Navegação feita em 20/12/2026 com Chromium sem tela (Playwright), em 1366×900
 
 - **Empresa que publica carga:** `/` → "Publicar carga" → `/fretes` → "Criar conta da empresa" → `/entrar?destino=/empresa/nova` → cadastro em passos → painel → "Publicar frete" → `/cliente?org=<id>` (fluxo atual, sem mudança).
 - **Empresa que contrata ajudantes:** `/` → "Contratar ajudantes" → `/servicos` → "Criar conta da empresa" → mesmo cadastro, com o módulo Serviços marcado. Enquanto o mercado de Serviços não existir, o painel mostra "Solicitar ajudantes: em breve", sem link.
-- **Motorista:** `/` → "Encontrar fretes" → `/motoristas` → "Cadastrar como motorista" → `/motorista` (cadastro atual, que a Torre aprova).
-- **Prestador:** `/` → "Trabalhar como ajudante" → `/prestadores` → "Criar meu perfil" → `/entrar?destino=/perfil/prestador` → perfil → documentos → aguardar a Torre.
-- **Empresa prestadora (ex.: RR Operações):** `/prestadores` → "Sou empresa prestadora" → `/entrar?destino=/empresa/nova?papel=prestadora` → cadastro com "prestadora" marcado.
+- **Motorista:** `/` → "Encontrar fretes" → `/fretes/motoristas` → "Cadastrar como motorista" → `/motorista` (cadastro atual, que a Torre aprova).
+- **Prestador:** `/` → "Trabalhar como ajudante" → `/servicos/prestadores` → "Criar meu perfil" → `/entrar?destino=/perfil/prestador` → perfil → documentos → aguardar a Torre.
+- **Empresa prestadora (ex.: RR Operações):** `/servicos/prestadores` → "Sou empresa prestadora" → `/entrar?destino=/empresa/nova?papel=prestadora` → cadastro com "prestadora" marcado.
 
 O parâmetro `destino` já passa pela validação de `destinoSeguro` (`src/lib/conta.ts`). O `papel=prestadora` é novo e só preenche uma opção do formulário; quem grava continua sendo o servidor.
 
@@ -117,7 +117,7 @@ Princípios: celular primeiro; uma ação principal por página; nada de número
 8. **Faixa final:** "Criar conta".
 9. **Rodapé:** ver §3.4.
 
-### 3.2 FRETOGO Fretes (`/fretes` e `/motoristas`)
+### 3.2 FRETOGO Fretes (`/fretes` e `/fretes/motoristas`)
 
 **`/fretes` (empresas):**
 1. Banner: "Publique a sua carga e acompanhe a entrega" (texto final na etapa de copy), com o botão "Publicar carga". Sem conta: leva à criação; com conta: leva ao painel.
@@ -128,14 +128,14 @@ Princípios: celular primeiro; uma ação principal por página; nada de número
 6. Perguntas frequentes para empresas.
 7. Faixa final.
 
-**`/motoristas`:**
+**`/fretes/motoristas`:**
 1. Banner: "Fretes compatíveis com o seu veículo", com o botão "Cadastrar como motorista" → `/motorista`.
 2. Como funciona: cadastro → aprovação da Torre → ficar online → aceitar → viagem com PIN → repasse.
 3. Categorias: "veja os fretes da sua categoria".
 4. Documentos pedidos hoje (nome, CPF, telefone, categoria, veículo, placa, CNH, selfie), com o motivo de cada um.
 5. Perguntas frequentes para motoristas e faixa final.
 
-### 3.3 FRETOGO Serviços (`/servicos` e `/prestadores`)
+### 3.3 FRETOGO Serviços (`/servicos` e `/servicos/prestadores`)
 
 **`/servicos` (empresas):**
 1. Banner: ajudantes e equipes por diária, com o botão "Criar conta da empresa" e um selo "Lançamento em breve" enquanto o mercado não existir.
@@ -144,7 +144,7 @@ Princípios: celular primeiro; uma ação principal por página; nada de número
 4. Uma conta para Fretes e Serviços.
 5. Perguntas frequentes e faixa final.
 
-**`/prestadores`:**
+**`/servicos/prestadores`:**
 1. Banner: "Encontre serviços perto de você", com o botão "Criar meu perfil" → `/perfil/prestador`.
 2. O que você define: funções, região e distância, dias, transporte e alimentação (campos que já existem).
 3. Autônomo ou por empresa prestadora, com o link "Sou empresa prestadora".
@@ -237,14 +237,14 @@ Situação: **EXISTE** (tela pronta) · **NOVA** (a criar nesta frente) · **EM 
 | Fretes / Serviços / Para empresas / Ajuda | Cabeçalho | Navegar | `/fretes`, `/servicos`, `/empresas`, `/ajuda` | — | NOVA |
 | Preciso transportar uma carga | Home | Navegar | `/fretes` | — | NOVA |
 | Preciso de ajudantes | Home | Navegar | `/servicos` | — | NOVA |
-| Sou motorista | Home | Navegar | `/motoristas` | — | NOVA |
-| Quero trabalhar como ajudante | Home | Navegar | `/prestadores` | — | NOVA |
+| Sou motorista | Home | Navegar | `/fretes/motoristas` | — | NOVA |
+| Quero trabalhar como ajudante | Home | Navegar | `/servicos/prestadores` | — | NOVA |
 | Publicar carga | `/fretes` | Com conta e empresa: painel. Com conta sem empresa: `/empresa/nova`. Sem conta: `/entrar?destino=/empresa/nova` | Conforme a conta | `useConta` | NOVA (destinos EXISTEM) |
-| Cadastrar como motorista | `/motoristas` | Navegar | `/motorista` | Cadastro legado | NOVA (destino EXISTE) |
+| Cadastrar como motorista | `/fretes/motoristas` | Navegar | `/motorista` | Cadastro legado | NOVA (destino EXISTE) |
 | Criar conta da empresa | `/servicos`, `/empresas` | Navegar | `/entrar?destino=/empresa/nova` | — | NOVA (destino EXISTE) |
 | Solicitar ajudantes | Painel da empresa | — | — | Mercado de Serviços | EM BREVE |
-| Criar meu perfil | `/prestadores` | Navegar | `/entrar?destino=/perfil/prestador` | — | NOVA (destino EXISTE) |
-| Sou empresa prestadora | `/prestadores` | Navegar | `/entrar?destino=/empresa/nova?papel=prestadora` | — | NOVA |
+| Criar meu perfil | `/servicos/prestadores` | Navegar | `/entrar?destino=/perfil/prestador` | — | NOVA (destino EXISTE) |
+| Sou empresa prestadora | `/servicos/prestadores` | Navegar | `/entrar?destino=/empresa/nova?papel=prestadora` | — | NOVA |
 | Pergunta frequente | Todas | Abrir ou fechar a resposta | Mesma página | — | NOVA |
 | Pausar / continuar o banner | Home | Parar ou retomar a troca de imagens | Mesma página | — | NOVA |
 | Falar com o suporte | `/ajuda` | Abrir o canal configurado pela Torre | Canal externo | `config` da Torre (UX-6) | NOVA. Até a UX-6, usa o link atual de `platformLinks.ts` |
@@ -352,7 +352,7 @@ As páginas públicas entram no cache do service worker como arquivos do build (
 | Cadastro e aprovação do motorista | EXISTE |
 | Publicar e pagar frete | EXISTE |
 | Home pública | EXISTE (será substituída) |
-| Páginas `/fretes`, `/motoristas`, `/servicos`, `/prestadores`, `/empresas`, `/ajuda` | NOVA |
+| Páginas `/fretes`, `/fretes/motoristas`, `/servicos`, `/servicos/prestadores`, `/empresas`, `/ajuda` | NOVA |
 | Aviso de cookies com categorias | NOVA |
 | Privacidade, termos e cookies | NOVA, bloqueada pelo texto jurídico (J6) |
 | E-mail e senha, confirmação e recuperação | PENDENTE de decisão (D-C1) |
@@ -373,8 +373,8 @@ A ordem segue o pedido: Home e as três experiências comerciais primeiro. Cada 
 | **UX-2** | Tema e componentes `src/ui` (botão, campo, cartão, seletor, acordeão, selo, cabeçalho, rodapé, `Logo`) | Aprovação do tema (UX-D1) | Testes de componente; contraste das cores | Build sem aumento relevante do pacote principal |
 | **COM-1** | Consentimento de cookies e AdSense condicionado à escolha | UX-2; D-C4 | Unitários de `consentimento.ts`; teste de tela: o AdSense **não** é injetado antes de aceitar a publicidade; Playwright confere que não há requisição ao AdSense antes da escolha | Nenhum script opcional antes do consentimento; a escolha persiste e pode ser alterada |
 | **COM-2** | `PublicoLayout` e nova Home | COM-1 | Teste de tela de cada botão (destino da §5); teste de 320 px; banner parado com `prefers-reduced-motion`; o teste de navegação antigo continua verde | Nenhum link quebrado; Home no pacote principal sem crescer mais de ~10% |
-| **COM-3** | `/fretes` e `/motoristas` | COM-2 | Destinos conforme a conta (sem conta, com conta, com empresa); categorias e capacidades conferidas com o servidor | Rotas `/cliente` e `/motorista` sem mudança |
-| **COM-4** | `/servicos` e `/prestadores` | COM-2 | "Em breve" sem link; destinos do perfil e da empresa prestadora; funções conferidas com `prestador.ts` | Nenhuma promessa de recurso que não existe |
+| **COM-3** | `/fretes` e `/fretes/motoristas` | COM-2 | Destinos conforme a conta (sem conta, com conta, com empresa); categorias e capacidades conferidas com o servidor | Rotas `/cliente` e `/motorista` sem mudança |
+| **COM-4** | `/servicos` e `/servicos/prestadores` | COM-2 | "Em breve" sem link; destinos do perfil e da empresa prestadora; funções conferidas com `prestador.ts` | Nenhuma promessa de recurso que não existe |
 | **COM-5** | `/empresas`, `/ajuda` e páginas legais | COM-2; textos do jurídico (J6) | Perguntas por público; rodapé completo | Sem o texto jurídico, as páginas legais não são publicadas |
 | **CAD-1** | Cadastro da empresa em passos e `papel=prestadora` | UX-2 | Unitários dos passos; o rascunho não guarda CNPJ; uma única chamada a `criarOrganizacao`; testes da etapa 1.3 verdes | Mesmos dados gravados que hoje |
 | **CAD-2** | Cadastro do motorista e do prestador em passos | CAD-1 | Testes do legado do motorista; cadastro antigo intacto | Motorista antigo entra sem refazer nada |
