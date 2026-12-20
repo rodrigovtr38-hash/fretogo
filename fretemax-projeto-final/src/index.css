@@ -1,6 +1,38 @@
 @import "tailwindcss";
 
 /* =========================================================
+   TEMA FRETOGO (etapa UX-2)
+   Cores da logo oficial (public/icon-512.png). Viram classes do Tailwind:
+   bg-marinho, text-amarelo, border-nevoa etc. Fonte da verdade em
+   src/ui/tema.ts (os testes conferem o contraste dos pares usados).
+========================================================= */
+
+@theme {
+  --color-marinho: #08294f;
+  --color-marinho-950: #041629;
+  --color-marinho-800: #0d3a6b;
+  --color-marinho-100: #e3eaf3;
+  --color-amarelo: #fece02;
+  --color-amarelo-escuro: #e0b500;
+  --color-amarelo-claro: #fff3b8;
+  --color-nevoa: #f4f7fb;
+  --color-tinta: #0b1b2e;
+  --font-titulo: "Space Grotesk", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Movimento leve que respeita quem pediu menos animação no aparelho. */
+@keyframes fg-surgir {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.fg-surgir { animation: fg-surgir 0.45s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fg-surgir { animation: none; }
+  .fg-sem-movimento-reduzido { transition: none !important; animation: none !important; }
+}
+
+/* =========================================================
    RESET GLOBAL
 ========================================================= */
 
@@ -84,9 +116,14 @@ button {
    LINKS
 ========================================================= */
 
-a {
-  color: inherit;
-  text-decoration: none;
+/* Dentro de @layer base para que classes como text-marinho (Tailwind 4,
+   camada utilities) valham em links. Fora de camada, esta regra vencia
+   qualquer cor aplicada por classe a um <a>. */
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
 }
 
 /* =========================================================

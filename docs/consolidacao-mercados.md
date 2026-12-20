@@ -253,7 +253,7 @@ Complementa a matriz pública (`descoberta-comercial.md` §5) e a de `ux-arquite
 
 | Área | Telas | Navegação inferior |
 |---|---|---|
-| Público | Home, `/fretes`, `/motoristas`, `/servicos`, `/prestadores`, `/empresas`, `/ajuda`, páginas legais | Cabeçalho com menu (sem barra inferior) |
+| Público | Home, `/fretes`, `/fretes/motoristas`, `/servicos`, `/servicos/prestadores`, `/empresas`, `/ajuda`, páginas legais | Cabeçalho com menu (sem barra inferior) |
 | Entrada | `/entrar`, cadastro curto, `/inicio` (atividades e ativação) | — |
 | Empresa | Painel, publicar frete, publicar serviço, minhas oportunidades, candidatos e propostas, equipe, frota, dados, financeiro | Início · Oportunidades · Equipe · Mais |
 | Motorista | Feed de fretes com filtros, detalhe, viagem ativa, histórico, perfil | Fretes · Viagem · Ganhos · Perfil |
@@ -289,8 +289,8 @@ Visual: cores, tipografia, componentes e animações conforme `ux-arquitetura.md
 | 1 | **UX-2** | Tema e componentes `src/ui`, logo | Aprovação do tema |
 | 2 | **COM-1** | Consentimento de cookies e AdSense condicionado | UX-2 |
 | 3 | **COM-2** | Layout público e nova Home | COM-1 |
-| 4 | COM-3 | `/fretes` e `/motoristas` | COM-2 |
-| 5 | COM-4 | `/servicos` e `/prestadores` | COM-2 |
+| 4 | COM-3 | `/fretes` e `/fretes/motoristas` | COM-2 |
+| 5 | COM-4 | `/servicos` e `/servicos/prestadores` | COM-2 |
 | 6 | COM-5 | `/empresas`, `/ajuda`, páginas legais | Textos do jurídico |
 | 7 | CAD-1 e CAD-2 | Cadastros em passos | UX-2 |
 | 8 | F2.1 | Projeção pública do frete sem dados pessoais e filtros no feed | — |
