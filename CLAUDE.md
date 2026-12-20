@@ -11,7 +11,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
-- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`).
+- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`).
 
 ## Rotas e conta única (etapa 1.2)
 - Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.
@@ -61,6 +61,11 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - O link de pagamento guarda `checkoutValor` e só é reaproveitado com o mesmo valor; editar ou reprecificar o frete apaga o link.
 - O aceite recusa frete em reembolso; estorno concluído com viagem aceita vai para `statusReembolso: 'manual_review'` + `revisaoTorre`, sem cancelar.
 - Webhook: `x-signature` conferido com `MERCADO_PAGO_WEBHOOK_SECRET` (Vercel); sem a variável, comportamento anterior. `MERCADO_PAGO_WEBHOOK_EXIGIR_ASSINATURA=true` recusa notificação sem assinatura (ligar só depois de confirmar no painel). Frete inexistente responde 200 e grava em `auditoria_pagamentos` (fechada ao app).
+
+## Experiência e visual (etapa UX-1, só documentação)
+- Referência única: `docs/ux-arquitetura.md` (mapa de telas, jornadas, matriz de botões, design system, plano UX-2 a UX-7). Protótipo navegável fora do repositório (link no documento), com dados de exemplo.
+- Cores da logo oficial (`public/icon-512.png`): azul-marinho `#08294F` e amarelo `#FECE02`. A troca do tema escuro com ciano depende da decisão UX-D1.
+- Nenhum botão sem destino: o que não existe aparece como "Em breve", sem link. Telefone de suporte nunca no código (hoje ainda está em 4 arquivos; a etapa UX-6 corrige).
 
 ## Testes (rodar dentro de `fretemax-projeto-final/`)
 ```
