@@ -168,7 +168,7 @@ describe('no navegador', () => {
     for (const largura of [320, 360]) {
       const contexto = await novoContexto({ viewport: { width: largura, height: 640 }, isMobile: true, hasTouch: true });
       const pagina = await contexto.newPage();
-      for (const rota of ['/', '/entrar']) {
+      for (const rota of ['/', '/entrar', '/cookies']) {
         await pagina.goto(base + rota);
         await pagina.waitForLoadState('networkidle');
         const sobra = await pagina.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -176,6 +176,40 @@ describe('no navegador', () => {
       }
       await contexto.close();
     }
+  }, 90000);
+
+  it('cookies (COM-1): nenhuma requisição ao AdSense antes da escolha; só depois de permitir publicidade', async () => {
+    pastaServida = dirV1;
+    const contexto = await novoContexto({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
+    const adsense: string[] = [];
+    contexto.on('request', req => { if (req.url().includes('googlesyndication.com')) adsense.push(req.url()); });
+    const pagina = await contexto.newPage();
+    await pagina.goto(base + '/');
+    await pagina.getByRole('region', { name: 'Cookies neste site' }).waitFor({ timeout: 20000 });
+    await pagina.waitForLoadState('networkidle');
+    expect(adsense).toEqual([]);
+
+    // Recusar: continua sem AdSense, inclusive depois de recarregar.
+    await pagina.getByRole('button', { name: 'Recusar opcionais' }).click();
+    await pagina.reload();
+    await pagina.waitForLoadState('networkidle');
+    expect(await pagina.getByRole('region', { name: 'Cookies neste site' }).count()).toBe(0);
+    expect(adsense).toEqual([]);
+
+    // Mudar para permitir publicidade pelo rodapé: agora o AdSense é pedido.
+    await pagina.getByRole('button', { name: 'Preferências de cookies' }).click();
+    await pagina.getByRole('checkbox', { name: /Publicidade/ }).check();
+    await pagina.getByRole('button', { name: 'Salvar preferências' }).click();
+    await expect.poll(() => adsense.length, { timeout: 10000 }).toBeGreaterThan(0);
+
+    // Áreas logadas nunca mostram o aviso nem carregam o AdSense.
+    const outra = await contexto.newPage();
+    const antes = adsense.length;
+    await outra.goto(base + '/entrar');
+    await outra.waitForLoadState('networkidle');
+    expect(await outra.getByRole('region', { name: 'Cookies neste site' }).count()).toBe(0);
+    expect(adsense.length).toBe(antes);
+    await contexto.close();
   }, 90000);
 
   it('sem internet: abre o app pelo cache e avisa que os dados podem estar desatualizados', async () => {
