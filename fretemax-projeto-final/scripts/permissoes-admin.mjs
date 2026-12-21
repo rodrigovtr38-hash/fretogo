@@ -19,6 +19,8 @@
 //
 // Papéis aceitos: admin (Torre) e isQA (homologação).
 // Os demais claims do usuário são preservados.
+// Saída sem dado pessoal: UID e e-mail aparecem mascarados, e só os claims
+// admin e isQA são mostrados (os outros, apenas contados).
 // Cada alteração aplicada grava um registro em auditoria_permissoes (o app não lê
 // essa coleção: as regras negam acesso de clientes por padrão).
 // Credencial: variável GOOGLE_APPLICATION_CREDENTIALS apontando para o JSON da
@@ -33,6 +35,8 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { pathToFileURL } from 'url';
 
 export const PAPEIS_PERMITIDOS = Object.freeze(['admin', 'isQA']);
+// Projeto oficial; ids "demo-*" são só emulador/testes. Qualquer outro é recusado.
+export const PROJETO_OFICIAL = 'fretemax-4b257';
 export const ACOES = Object.freeze(['consultar', 'conceder', 'revogar']);
 
 export function lerArgumentos(argv) {
@@ -55,6 +59,9 @@ export function validarOpcoes(opcoes) {
     throw new Error(`Ação inválida. Use: ${ACOES.join(', ')}.`);
   }
   if (!opcoes.projeto) throw new Error('Informe --projeto <id do projeto Firebase>.');
+  if (opcoes.projeto !== PROJETO_OFICIAL && !String(opcoes.projeto).startsWith('demo-')) {
+    throw new Error(`Projeto desconhecido: ${opcoes.projeto}. Use ${PROJETO_OFICIAL} (ou demo-* no emulador).`);
+  }
   if (!opcoes.uid && !opcoes.email) throw new Error('Informe --uid ou --email do usuário.');
   if (opcoes.uid && opcoes.email) throw new Error('Informe apenas --uid ou --email, não os dois.');
   if (opcoes.acao !== 'consultar') {
@@ -76,6 +83,26 @@ export function planejarClaims(claimsAtuais, acao, papel) {
   if (acao === 'revogar') delete depois[papel];
   const mudou = JSON.stringify(antes[papel]) !== JSON.stringify(depois[papel]);
   return { antes, depois, mudou };
+}
+
+/** Saída sem dado pessoal: o operador já sabe quem consultou. */
+export function mascararUid(uid) {
+  const texto = String(uid || '');
+  return texto.length <= 4 ? '****' : `${texto.slice(0, 4)}…(${texto.length} caracteres)`;
+}
+
+export function mascararEmail(email) {
+  if (!email) return '(sem e-mail)';
+  const [nome, dominio] = String(email).split('@');
+  if (!dominio) return '***';
+  return `${nome.slice(0, 1)}***@${dominio}`;
+}
+
+/** Só as permissões da plataforma; outros claims aparecem apenas como contagem. */
+export function resumirClaims(claims) {
+  const c = claims || {};
+  const outros = Object.keys(c).filter(k => !PAPEIS_PERMITIDOS.includes(k)).length;
+  return `admin (Torre): ${c.admin === true ? 'SIM' : 'não'} | isQA: ${c.isQA === true ? 'SIM' : 'não'} | outros claims: ${outros}`;
 }
 
 async function buscarUsuario(auth, { uid, email }) {
@@ -127,11 +154,14 @@ async function principal() {
   const resumo = await executar(servicos, opcoes);
 
   console.log(`Projeto: ${opcoes.projeto}${process.env.FIREBASE_AUTH_EMULATOR_HOST ? ' (emulador)' : ''}`);
-  console.log(`Usuário: ${resumo.uid}${resumo.email ? ` <${resumo.email}>` : ''}`);
-  console.log(`Claims atuais: ${JSON.stringify(resumo.claimsAtuais)}`);
-  if (opcoes.acao === 'consultar') return;
+  console.log(`Usuário: ${mascararUid(resumo.uid)} ${mascararEmail(resumo.email)}`);
+  console.log(`Permissões atuais: ${resumirClaims(resumo.claimsAtuais)}`);
+  if (opcoes.acao === 'consultar') {
+    console.log('CONSULTA: só leitura, nada foi gravado.');
+    return;
+  }
 
-  console.log(`Claims após ${opcoes.acao} ${opcoes.papel}: ${JSON.stringify(resumo.claimsPropostos)}`);
+  console.log(`Permissões após ${opcoes.acao} ${opcoes.papel}: ${resumirClaims(resumo.claimsPropostos)}`);
   if (!resumo.mudou) {
     console.log('Nada a alterar.');
   } else if (resumo.aplicado) {

@@ -27,6 +27,16 @@ const require = createRequire(import.meta.url);
 const { CATEGORIAS_EQUIVALENTES, normalizarCategoria } = require('../functions/lib/regras-operacionais.js');
 
 const PAGINA = 500;
+export const PROJETO_OFICIAL = 'fretemax-4b257';
+
+// A categoria é texto livre digitado no cadastro. Só os nomes da tabela do
+// servidor são impressos; qualquer outro valor vira "(fora da tabela)", para
+// nunca imprimir nome, telefone ou documento por engano. Para ver o valor,
+// use --listar e abra o cadastro no painel.
+export function rotuloSeguro(categoria) {
+  if (!categoria) return '(vazia)';
+  return Object.prototype.hasOwnProperty.call(CATEGORIAS_EQUIVALENTES, categoria) ? categoria : '(fora da tabela)';
+}
 
 export function lerArgumentos(argv) {
   const opcoes = { listar: false };
@@ -41,6 +51,9 @@ export function lerArgumentos(argv) {
     i++;
   }
   if (!opcoes.projeto) throw new Error('Informe --projeto <id do projeto Firebase>.');
+  if (opcoes.projeto !== PROJETO_OFICIAL && !String(opcoes.projeto).startsWith('demo-')) {
+    throw new Error(`Projeto desconhecido: ${opcoes.projeto}. Use ${PROJETO_OFICIAL} (ou demo-* no emulador).`);
+  }
   return opcoes;
 }
 
@@ -52,7 +65,7 @@ export function classificar(cadastros) {
     r.porStatus[status] = (r.porStatus[status] || 0) + 1;
     if (status !== 'aprovado') continue;
     const categoria = normalizarCategoria(c.categoria);
-    const rotulo = categoria || '(vazia)';
+    const rotulo = rotuloSeguro(categoria);
     r.aprovadosPorCategoria[rotulo] = (r.aprovadosPorCategoria[rotulo] || 0) + 1;
     if (!Object.prototype.hasOwnProperty.call(CATEGORIAS_EQUIVALENTES, categoria)) {
       r.bloqueados.push({ id: c.id, categoria: rotulo });
