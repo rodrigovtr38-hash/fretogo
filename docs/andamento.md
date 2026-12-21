@@ -1,6 +1,6 @@
 # FRETOGO: andamento geral
 
-Registro único do estado do projeto. Atualizado a cada etapa. Última atualização: COM-4 (21/12/2026).
+Registro único do estado do projeto. Atualizado a cada etapa. Última atualização: COM-5 (21/12/2026).
 
 O objetivo final são **os dois marketplaces funcionando** (Fretes e Serviços). Páginas públicas são a entrada, não o produto pronto.
 
@@ -34,6 +34,7 @@ O objetivo final são **os dois marketplaces funcionando** (Fretes e Serviços).
 | 18 | — | Mensagens de erro do login, robots, sitemap | Pronto para revisão |
 | 19 | COM-3 | `/fretes` e `/fretes/motoristas` | Pronto para revisão |
 | 21 | COM-4 | `/servicos` e `/servicos/prestadores` | Pronto para revisão |
+| 22 | COM-5 | `/empresas` e `/ajuda` | Pronto para revisão |
 | 20 | — | Pasta `fretemax-projeto-final` → `fretogo-app` (rascunho) | **Por último**, junto com a troca do Root Directory na Vercel |
 
 Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do PR seguinte para `main`. Cada merge na `main` publica as Cloud Functions (`deploy.yml`, com `--force`; nenhuma função é removida, passam de 32 para 46).
@@ -55,7 +56,8 @@ Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do 
 | Ordem | Etapa | Situação |
 |---|---|---|
 | 1 | COM-4: Serviços e Prestadores | **Entregue (PR #21)** |
-| 2 | COM-5: `/empresas` e `/ajuda` | Próxima |
+| 2 | COM-5: `/empresas` e `/ajuda` | **Entregue (PR #22)** |
+| 2b | COM-6: evolução visual das páginas públicas (ilustrações próprias, demonstrações, animações leves) | Próxima |
 | 3 | CAD-1 a CAD-3: cadastros em passos | Pendente |
 | 4 | Marketplace de Fretes (feed sem dados pessoais, filtros, interesse, propostas) | Pendente |
 | 5 | Marketplace de Serviços (vagas, candidaturas, seleção, contrato, presença, nota, pagamento) | Pendente; depende de decisões financeiras e jurídicas |
@@ -66,3 +68,50 @@ Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do 
 - Comerciais: cobrança do mural (D-M1), feed público de fretes (D-M2), garantia de pagamento em Serviços (D-M4), valores de Serviços.
 - Jurídicas e contábeis: documentos por perfil, termos e privacidade, contrato de Serviços, notas fiscais.
 - Conteúdo: razão social, CNPJ e endereço no rodapé; fotos com autorização de imagem.
+
+## 6. Matriz de funcionalidades
+
+Legenda:
+- **Testado**: implementado e coberto por testes automáticos (emulador, jsdom ou Chromium), mas **nada foi validado em produção** enquanto os PRs não forem mesclados.
+- **Em produção**: já está na `main` e no site (código anterior às etapas).
+- **Parcial**: existe uma parte; o ciclo não fecha.
+- **Ausente**: não existe no código.
+- **Bloqueado**: depende de painel, de decisão ou de aparelho real.
+
+| Área | Situação | Evidência / o que falta |
+|---|---|---|
+| Login com Google | Em produção; mensagens por código **testadas** (PR #18) | Preview depende dos domínios autorizados no Firebase (**bloqueado**: painel) |
+| Login por e-mail/senha, SMS | Ausente | Decisão D-C1: só Google no lançamento |
+| Conta única (`/entrar`, `/inicio`) | Testado (PR #6) | Depende das regras e funções da 1.1 publicadas |
+| Cadastro da empresa e equipe | Testado (PRs #5, #8) | Sem convite por e-mail; CNPJ conferido pela Torre, sem consulta automática |
+| Perfil do prestador | Testado (PR #9) | Sem cadastro em passos (CAD-1 a CAD-3) |
+| Cadastro do motorista | Em produção (`motoristas_cadastros`) | Motorista recusado não reenvia pelo app |
+| Documentos privados e fila da Torre | Testado (PR #9) | Exigências legais por perfil **bloqueadas** (jurídico) |
+| Publicar frete (modo rápido) | Em produção; empresa ligada ao frete **testada** (PR #10) | — |
+| Feed de fretes do motorista | Em produção, por categoria (PR #3 restringe à categoria exata) | Motorista aprovado ainda vê dados pessoais do cliente: **F2.1 é a próxima correção funcional** |
+| Filtros do feed (origem, destino, raio) | Ausente | Fase 2 |
+| Mural, interesse e propostas | Ausente | Fase 2; cobrança do mural depende de D-M1 |
+| Viagem: aceite, PIN, GPS, chat, comprovante | Em produção; correções de PIN e aceite **testadas** (PR #3) | Teste em aparelho real pendente |
+| Mapas (Google Maps) | Em produção | Restrição da chave por domínio: **bloqueado** (painel do Google Cloud) |
+| Pagamento do frete (Mercado Pago) | Em produção; correções A1 a A5 **testadas** (PR #11) | Assinatura do webhook depende de `MERCADO_PAGO_WEBHOOK_SECRET` (**bloqueado**: Vercel) |
+| Repasse ao motorista | Em produção (liquidação manual pela Torre) | Não confere reembolso; regra financeira, sem mudança aprovada |
+| Mercado de Serviços: vagas, candidaturas, seleção | Ausente | Fase 3 |
+| Contratos e aceite eletrônico | Ausente | Fase 3; validade jurídica **bloqueada** (J7) |
+| Check-in, check-out, evidências | Ausente para Serviços (o GPS e o comprovante de Fretes podem ser reaproveitados) | Fase 3 |
+| Nota fiscal | Ausente | **Bloqueado**: quem emite (C1) |
+| Pagamento e repasse de Serviços | Ausente | **Bloqueado**: garantia (D-M4) e taxa (15% proposta, 10% promocional) sem implementação aprovada |
+| Notificações push | Testado no Chromium (PWA-1, PR #10) | `VITE_FIREBASE_VAPID_KEY` na Vercel e aparelho real: **bloqueado** |
+| PWA instalável | Testado no Chromium (PR #7) | Android e iPhone reais: **bloqueado** (aparelho) |
+| Torre de Controle | Em produção; permissão por custom claim **testada** (PR #4) | Conta da Torre precisa do claim antes do merge do #3 |
+| Suporte | Parcial: central de ajuda com busca (PR #22) e WhatsApp | Suporte guiado e telefone configurável pela Torre (UX-6) |
+| Avaliações e reputação | Ausente | Fase 2 (Fretes) e Fase 3 (Serviços) |
+| Páginas públicas, cookies, SEO | Testado (PRs #15 a #22) | Termos e privacidade **bloqueados** (jurídico) |
+
+## 7. Sequência dos módulos funcionais
+
+1. **Publicação segura**: merge dos PRs #1 a #22 na ordem, regras publicadas, painéis conferidos (seção 3).
+2. **CAD-1 a CAD-3**: cadastro em passos de empresa, motorista e prestador, sobre as funções que já existem.
+3. **F2.1**: feed do motorista sem dados pessoais do cliente (projeção pública feita pelo servidor).
+4. **F2.2 a F2.4**: filtros por origem, destino, categoria e raio; "Tenho interesse"; propostas e contrapropostas.
+5. **Fase 3 (Serviços)**: vagas → feed do prestador → candidatura → seleção → contrato → check-in/out → evidências → nota → validação → pagamento, com coleções e financeiro próprios.
+6. **Validação**: testes ponta a ponta dos dois mercados, aparelhos reais e homologação em projeto Firebase de testes.

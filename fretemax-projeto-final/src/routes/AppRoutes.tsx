@@ -11,6 +11,7 @@
 // Etapa 1.5: fretes da empresa em /empresa/:orgId/fretes.
 // Etapa COM-3: /fretes e /fretes/motoristas (páginas comerciais).
 // Etapa COM-4: /servicos e /servicos/prestadores (páginas comerciais).
+// Etapa COM-5: /empresas (conta única) e /ajuda (central de ajuda).
 // Etapa COM-1: páginas públicas dentro do LayoutPublico (aviso de cookies) e /cookies.
 // Etapa 1.3: área da empresa em /empresa (lista, cadastro, painel, equipe,
 // dados e configurações), também dentro do ContaLayout.
@@ -46,6 +47,8 @@ const FretesEmpresas = lazy(() => import('../publico/paginas/FretesEmpresas'));
 const FretesMotoristas = lazy(() => import('../publico/paginas/FretesMotoristas'));
 const ServicosEmpresas = lazy(() => import('../publico/paginas/ServicosEmpresas'));
 const ServicosPrestadores = lazy(() => import('../publico/paginas/ServicosPrestadores'));
+const Empresas = lazy(() => import('../publico/paginas/Empresas'));
+const Ajuda = lazy(() => import('../publico/paginas/Ajuda'));
 
 /** Área da empresa: exige conta registrada (usuarios/{uid}). */
 const comRegistro = (pagina: JSX.Element) => <RotaProtegida requisito="registro">{pagina}</RotaProtegida>;
@@ -75,6 +78,9 @@ export default function AppRoutes() {
           {/* Páginas comerciais de Serviços (etapa COM-4) */}
           <Route path="/servicos" element={<ServicosEmpresas />} />
           <Route path="/servicos/prestadores" element={<ServicosPrestadores />} />
+          {/* Conta da empresa e central de ajuda (etapa COM-5) */}
+          <Route path="/empresas" element={<Empresas />} />
+          <Route path="/ajuda" element={<Ajuda />} />
         </Route>
 
         {/* Empresa publica e paga o frete (fluxo atual, retorno do Mercado Pago) */}

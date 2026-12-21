@@ -12,7 +12,7 @@ import { CATEGORIAS_VEICULO, formatarPeso } from '../../src/publico/conteudoHome
 import { criarConsentimento, gravarConsentimento } from '../../src/lib/consentimento';
 import { PAGINAS_PUBLICAS } from '../../src/publico/seo';
 
-const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/cliente', '/motorista', '/entrar', '/inicio', '/empresa/nova', '/perfil/prestador'];
+const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/empresas', '/ajuda', '/cliente', '/motorista', '/entrar', '/inicio', '/empresa/nova', '/perfil/prestador'];
 const LEGADOS = ['/contratar', '/simular', '/frete', '/cargas', '/parceiros', '/motoristas', '/radar'];
 
 function montar(caminho: string) {

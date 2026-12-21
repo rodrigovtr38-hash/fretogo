@@ -168,7 +168,7 @@ describe('no navegador', () => {
     for (const largura of [320, 360]) {
       const contexto = await novoContexto({ viewport: { width: largura, height: 640 }, isMobile: true, hasTouch: true });
       const pagina = await contexto.newPage();
-      for (const rota of ['/', '/entrar', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores']) {
+      for (const rota of ['/', '/entrar', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/empresas', '/ajuda']) {
         await pagina.goto(base + rota);
         await pagina.waitForLoadState('networkidle');
         const sobra = await pagina.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
