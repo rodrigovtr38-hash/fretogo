@@ -2,7 +2,7 @@
 node_modules/
 
 # Builds
-fretemax-projeto-final/dist/
+fretogo-app/dist/
 dist/
 
 # Variáveis de ambiente e segredos (nunca versionar)
