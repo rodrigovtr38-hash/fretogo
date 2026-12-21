@@ -11,7 +11,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
-- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`).
+- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`, `andamento.md`).
 
 ## Rotas e conta única (etapa 1.2)
 - Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.
@@ -74,6 +74,8 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - **Publicação e busca**: `public/robots.txt` (bloqueia as áreas logadas) e `public/sitemap.xml` listam só as páginas de `PAGINAS_PUBLICAS` (`src/publico/seo.ts`); `tests/unit/seo.test.ts` compara. Cada página pública chama `usePaginaPublica` (título, descrição e canônico em `https://www.fretogo.com.br`). Página pública nova: incluir nos dois.
 - **Login com Google**: `src/pages/Entrar.tsx` mostra uma mensagem por código do Firebase e o próprio código (`Código: auth/...`), além de registrar no console. Endereço de preview da Vercel só faz login se estiver nos domínios autorizados do Firebase Authentication (`auth/unauthorized-domain`).
 - **Páginas de Fretes (etapa COM-3)**: `/fretes` (`src/publico/paginas/FretesEmpresas.tsx`) e `/fretes/motoristas` (`FretesMotoristas.tsx`), textos em `src/publico/conteudoFretes.ts`. Cabeçalho, menu, rodapé e botão de WhatsApp de todas as páginas públicas ficam em `src/publico/componentes/EstruturaPublica.tsx` (a Home também usa). O mural de cargas aparece "Em breve", sem link; nenhum número ou cliente inventado. `tests/unit/paginas-fretes.test.tsx` exige links para rotas existentes e nenhum para redirecionamento antigo.
+- **Páginas de Serviços (etapa COM-4)**: `/servicos` (`src/publico/paginas/ServicosEmpresas.tsx`) e `/servicos/prestadores` (`ServicosPrestadores.tsx`), textos em `src/publico/conteudoServicos.ts`. O mercado de Serviços não existe ainda: só o cadastro aparece "Disponível"; publicação, candidatura, seleção, presença, nota e pagamento aparecem "Em breve", sem link, e sem nenhum valor ou taxa. Empresa prestadora usa o cadastro único (`/entrar?voltar=/empresa/nova`). `tests/unit/paginas-servicos.test.tsx` cobre isso.
+- **Andamento geral**: `docs/andamento.md` (PRs, ordem de merge, o que depende de painel). Atualizar a cada etapa.
 - **`/motoristas` é redirecionamento antigo** (`REDIRECIONAMENTOS_LEGADOS`) e não pode virar página: as páginas comerciais são `/fretes/motoristas` e `/servicos/prestadores`.
 - Nenhum botão sem destino: o que não existe aparece como "Em breve", sem link. Telefone de suporte nunca no código (hoje ainda está em 4 arquivos; a etapa UX-6 corrige).
 

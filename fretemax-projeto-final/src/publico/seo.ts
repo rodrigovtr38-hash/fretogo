@@ -10,7 +10,7 @@ import { useEffect } from 'react';
 export const DOMINIO_OFICIAL = 'https://www.fretogo.com.br';
 
 /** Páginas públicas indexáveis. Devem estar no public/sitemap.xml (tests/unit/seo.test.ts). */
-export const PAGINAS_PUBLICAS: ReadonlyArray<string> = Object.freeze(['/', '/fretes', '/fretes/motoristas', '/cookies']);
+export const PAGINAS_PUBLICAS: ReadonlyArray<string> = Object.freeze(['/', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/cookies']);
 
 function garantirMeta(seletor: string, criar: () => HTMLElement): HTMLElement {
   return document.head.querySelector<HTMLElement>(seletor) ?? document.head.appendChild(criar());

@@ -126,6 +126,14 @@ describe('rotas antigas preservadas', () => {
     expect((await screen.findByTestId('pagina')).textContent).toBe('motorista');
   });
 
+  it('páginas comerciais de Serviços (COM-4) abrem', async () => {
+    abrir('/servicos');
+    expect(await screen.findByRole('heading', { level: 1, name: /Ajudantes e equipes/ })).toBeTruthy();
+    cleanup();
+    abrir('/servicos/prestadores');
+    expect(await screen.findByRole('heading', { level: 1, name: /Serviços perto de você/ })).toBeTruthy();
+  });
+
   it('endereço desconhecido volta para a Home', async () => {
     abrir('/nao-existe');
     expect((await screen.findByTestId('pagina')).textContent).toBe('home');
