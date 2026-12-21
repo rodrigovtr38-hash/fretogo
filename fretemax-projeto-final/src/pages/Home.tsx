@@ -118,13 +118,19 @@ export default function HomePage() {
                     <li key={f} className="rounded-full border border-white/25 px-3 py-1 text-sm">{f}</li>
                   ))}
                 </ul>
-                <div className="mt-6"><BotaoLink to={DESTINOS.perfilPrestador} variante="principal">Criar meu perfil</BotaoLink></div>
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                  <BotaoLink to={DESTINOS.perfilPrestador} variante="principal">Criar meu perfil</BotaoLink>
+                  <BotaoLink to={DESTINOS.paginaPrestadores} variante="contorno" tom="escuro">Como funciona para prestadores</BotaoLink>
+                </div>
               </div>
               <div className="rounded-2xl border border-white/15 bg-white/5 p-6">
                 <h3 className="flex items-center gap-2 text-xl font-bold"><Building2 size={22} aria-hidden="true" /> Empresas: solicitar ajudantes</h3>
                 <p className="mt-3 text-marinho-100">A publicação de vagas, a escolha dos candidatos e o acompanhamento do serviço estão em construção. A sua empresa já pode criar o cadastro e organizar a equipe.</p>
                 <p className="mt-5"><Selo tom="embreve">Em breve: solicitar ajudantes</Selo></p>
-                <div className="mt-6"><BotaoLink to={DESTINOS.cadastrarEmpresa} variante="contorno" tom="escuro">Cadastrar minha empresa</BotaoLink></div>
+                <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                  <BotaoLink to={DESTINOS.cadastrarEmpresa} variante="contorno" tom="escuro">Cadastrar minha empresa</BotaoLink>
+                  <BotaoLink to={DESTINOS.paginaServicos} variante="contorno" tom="escuro">Como vai funcionar</BotaoLink>
+                </div>
               </div>
             </div>
           </div>

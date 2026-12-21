@@ -15,11 +15,12 @@ import { BotaoLink, Cabecalho, Logo } from '../../ui';
 
 const DRIVER_GROUP_URL = 'https://chat.whatsapp.com/IGylgsZPYhsDfMZDKzVjHT';
 
-/** Menu das páginas públicas (todas existem; Serviços leva à seção da Home até a COM-4). */
+/** Menu das páginas públicas (todas existem). */
 export const MENU_PUBLICO = [
   { rotulo: 'Fretes', para: '/fretes' },
   { rotulo: 'Motoristas', para: '/fretes/motoristas' },
-  { rotulo: 'Serviços', para: '/#servicos' },
+  { rotulo: 'Serviços', para: '/servicos' },
+  { rotulo: 'Prestadores', para: '/servicos/prestadores' },
   { rotulo: 'Perguntas', para: '/#perguntas' },
 ] as const;
 
@@ -113,6 +114,7 @@ function Rodape({ aoAbrirCookies }: { aoAbrirCookies: () => void }) {
             <ul className="mt-4 flex flex-col gap-3">
               <li><LinkRodape para={DESTINOS.paginaFretes}>Fretes para empresas</LinkRodape></li>
               <li><LinkRodape para={DESTINOS.publicarFrete}>Publicar frete</LinkRodape></li>
+              <li><LinkRodape para={DESTINOS.paginaServicos}>Serviços para empresas</LinkRodape></li>
               <li><LinkRodape para={DESTINOS.cadastrarEmpresa}>Cadastrar empresa</LinkRodape></li>
               <li><EmBreveRodape>Solicitar ajudantes</EmBreveRodape></li>
             </ul>
@@ -132,6 +134,7 @@ function Rodape({ aoAbrirCookies }: { aoAbrirCookies: () => void }) {
           <nav aria-label="Prestadores">
             <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Prestadores</h2>
             <ul className="mt-4 flex flex-col gap-3">
+              <li><LinkRodape para={DESTINOS.paginaPrestadores}>Como funciona para prestadores</LinkRodape></li>
               <li><LinkRodape para={DESTINOS.perfilPrestador}>Criar meu perfil</LinkRodape></li>
               <li><EmBreveRodape>Encontrar serviços</EmBreveRodape></li>
             </ul>
