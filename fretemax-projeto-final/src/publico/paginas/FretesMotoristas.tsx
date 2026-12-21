@@ -7,6 +7,7 @@
 
 import { BadgeCheck, MapPin, Wallet } from 'lucide-react';
 import EstruturaPublica, { Passo, TituloSecao } from '../componentes/EstruturaPublica';
+import { IconeVeiculo, IlustracaoHero } from '../componentes/Ilustracoes';
 import { CATEGORIAS_VEICULO, DESTINOS, formatarPeso } from '../conteudoHome';
 import { PASSOS_MOTORISTA, PERGUNTAS_MOTORISTA } from '../conteudoFretes';
 import { usePaginaPublica } from '../seo';
@@ -29,7 +30,7 @@ export default function FretesMotoristas() {
     <EstruturaPublica>
       <main id="conteudo">
         <section aria-labelledby="titulo-motoristas" className="bg-marinho text-white">
-          <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 lg:pb-20 lg:pt-16">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:pb-20 lg:pt-16">
             <div className="fg-surgir max-w-3xl">
               <Selo tom="destaque">FRETOGO Fretes · para motoristas</Selo>
               <h1 id="titulo-motoristas" className="mt-5 font-titulo text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
@@ -43,6 +44,7 @@ export default function FretesMotoristas() {
                 <BotaoLink to="/fretes/motoristas#como-comecar" variante="contorno" tom="escuro" tamanho="grande">Como começar</BotaoLink>
               </div>
             </div>
+            <IlustracaoHero cena="motoristas" />
           </div>
         </section>
 
@@ -80,7 +82,8 @@ export default function FretesMotoristas() {
             <TituloSecao id="categorias-motorista" sobretitulo="Veículos aceitos" titulo="Escolha a sua categoria no cadastro" texto="Você recebe fretes da sua categoria com peso até o limite dela." />
             <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
               {CATEGORIAS_VEICULO.map(c => (
-                <li key={c.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
+                <li key={c.id} className="fg-elevar flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
+                  <IconeVeiculo categoria={c.id} className="mb-3 h-10 w-full max-w-[5.5rem]" />
                   <span className="font-bold text-marinho">{c.nome}</span>
                   <span className="mt-1 text-sm font-semibold text-slate-700">{formatarPeso(c.pesoMaxKg)}</span>
                 </li>

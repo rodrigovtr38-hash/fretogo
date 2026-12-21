@@ -8,6 +8,7 @@
 
 import { Building2, CheckCircle2, Clock3, Truck } from 'lucide-react';
 import EstruturaPublica, { Passo, TituloSecao } from '../componentes/EstruturaPublica';
+import { IlustracaoHero } from '../componentes/Ilustracoes';
 import { DESTINOS, FUNCOES_SERVICOS } from '../conteudoHome';
 import { CICLO_SERVICOS, HOJE_EMPRESA, PERGUNTAS_EMPRESA_SERVICOS } from '../conteudoServicos';
 import { usePaginaPublica } from '../seo';
@@ -24,7 +25,7 @@ export default function ServicosEmpresas() {
     <EstruturaPublica>
       <main id="conteudo">
         <section aria-labelledby="titulo-servicos" className="bg-marinho text-white">
-          <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 lg:pb-20 lg:pt-16">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:pb-20 lg:pt-16">
             <div className="fg-surgir max-w-3xl">
               <div className="flex flex-wrap gap-2">
                 <Selo tom="destaque">FRETOGO Serviços · para empresas</Selo>
@@ -41,6 +42,7 @@ export default function ServicosEmpresas() {
                 <BotaoLink to="/servicos#como-vai-funcionar" variante="contorno" tom="escuro" tamanho="grande">Como vai funcionar</BotaoLink>
               </div>
             </div>
+            <IlustracaoHero cena="servicos" />
           </div>
         </section>
 
