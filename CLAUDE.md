@@ -7,10 +7,11 @@ Plataforma única com dois mercados na mesma conta:
 Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma prestadora como as outras, sem exclusividade. Evoluir o código existente; não reconstruir.
 
 ## Estrutura
-- App: `fretemax-projeto-final/` (React 18 + Vite 5 + Tailwind 4 + TypeScript, PWA única para todos os perfis).
-- Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
+- App: `fretogo-app/` (React 18 + Vite 5 + Tailwind 4 + TypeScript, PWA única para todos os perfis).
+- Cloud Functions v1: `fretogo-app/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
-- API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
+- API na Vercel (Mercado Pago): `fretogo-app/api/`.
+- Nome antigo: a pasta se chamava `fretemax-projeto-final` (o projeto nasceu como FRETE MAX). O Root Directory do projeto `fretogo` na Vercel precisa ser `fretogo-app`. O id do Firebase `fretemax-4b257` não pode mudar (é fixo no Google) e continua no `deploy.yml`.
 - Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`).
 
 ## Rotas e conta única (etapa 1.2)
@@ -77,7 +78,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - **`/motoristas` é redirecionamento antigo** (`REDIRECIONAMENTOS_LEGADOS`) e não pode virar página: as páginas comerciais são `/fretes/motoristas` e `/servicos/prestadores`.
 - Nenhum botão sem destino: o que não existe aparece como "Em breve", sem link. Telefone de suporte nunca no código (hoje ainda está em 4 arquivos; a etapa UX-6 corrige).
 
-## Testes (rodar dentro de `fretemax-projeto-final/`)
+## Testes (rodar dentro de `fretogo-app/`)
 ```
 npm run type-check      # falha só com erro NOVO; 16 erros antigos estão em tsc-baseline.txt
 npm run build

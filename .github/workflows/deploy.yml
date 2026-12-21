@@ -19,10 +19,10 @@ jobs:
 
       - name: Install Dependencies
         run: npm install
-        working-directory: ./fretemax-projeto-final/functions
+        working-directory: ./fretogo-app/functions
 
       - name: Diagnóstico Firebase Functions
-        working-directory: ./fretemax-projeto-final/functions
+        working-directory: ./fretogo-app/functions
         run: |
           echo "===== DIRETORIO ====="
           pwd
@@ -70,4 +70,4 @@ jobs:
           echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > /tmp/gcp_key.json
           export GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcp_key.json
           firebase deploy --only functions --project fretemax-4b257 --force
-        working-directory: ./fretemax-projeto-final
+        working-directory: ./fretogo-app
