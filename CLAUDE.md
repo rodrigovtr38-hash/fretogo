@@ -11,7 +11,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
-- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`, `andamento.md`).
+- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`, `andamento.md`, `integracao.md`).
 
 ## Rotas e conta única (etapa 1.2)
 - Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.

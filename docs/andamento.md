@@ -36,7 +36,9 @@ O objetivo final são **os dois marketplaces funcionando** (Fretes e Serviços).
 | 21 | COM-4 | `/servicos` e `/servicos/prestadores` | Pronto para revisão |
 | 22 | COM-5 | `/empresas` e `/ajuda` | Pronto para revisão |
 | 23 | COM-6 | Ilustrações próprias, demonstrações e animações leves | Pronto para revisão |
-| 20 | — | Pasta `fretemax-projeto-final` → `fretogo-app` (rascunho) | **Por último**, junto com a troca do Root Directory na Vercel |
+| 20 | — | Pasta `fretemax-projeto-final` → `fretogo-app` (rascunho) | **Não mesclar como está** (12 conflitos com COM-4 a COM-6); refazer no fim, junto com a troca do Root Directory |
+
+Plano detalhado de integração, grupos e testes: `docs/integracao.md`.
 
 Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do PR seguinte para `main`. Cada merge na `main` publica as Cloud Functions (`deploy.yml`, com `--force`; nenhuma função é removida, passam de 32 para 46).
 
