@@ -1,14 +1,26 @@
 # FRETOGO: andamento geral
 
-Registro único do estado do projeto. Atualizado a cada etapa. Última atualização: COM-6 (21/12/2026).
+Registro único do estado do projeto. Atualizado a cada etapa. Última atualização: consolidação operacional (21/12/2026).
 
 O objetivo final são **os dois marketplaces funcionando** (Fretes e Serviços). Páginas públicas são a entrada, não o produto pronto.
 
-## 1. Situação da produção
+## 1. Situação da produção (verificado em 21/12/2026)
 
-- O site www.fretogo.com.br mostra a `main`, ainda sem nenhuma das etapas abaixo.
-- Nenhum PR foi mesclado. Tudo está em PRs empilhados, cada um com base no anterior.
+- **Produção** = `main`, commit `2fb04e7` (12/10/2026). O último deploy de produção da Vercel e o último deploy das Cloud Functions são desse commit, ambos com sucesso. As Functions em produção são as 32 da `main`.
+- www.fretogo.com.br responde 200 com o título antigo ("Plataforma Inteligente de Fretes"); `fretogo.com.br` redireciona para o `www`; `/sitemap.xml` devolve a página do app (a `main` não tem sitemap).
+- **Nenhum PR foi mesclado.** Os 23 PRs estão abertos; #1 a #19 e #21 a #23 formam uma cadeia linear a partir da `main`, todos com CI e Vercel verdes e sem conflito. O #20 é rascunho.
+- **Preview ≠ produção**: cada PR gera um Preview da Vercel, protegido por login da Vercel. Nada de Preview aparece no domínio oficial.
 - Merge e deploy só com autorização do responsável pelo produto.
+
+### Acessos desta sessão
+
+| Conta | Acesso | Observação |
+|---|---|---|
+| GitHub (`rodrigovtr38-hash/fretogo`) | Leitura e escrita nas branches `claude/*` e nos PRs | Merge não é feito por regra do projeto |
+| Vercel | Só o status dos deploys, pelo GitHub | Painel e API não acessíveis; não é necessário para o plano |
+| Firebase e Google Cloud | Nenhum (sem credencial) | Scripts de auditoria rodam na máquina do responsável |
+| Mercado Pago | Nenhum | Conferências pelo painel, pelo responsável |
+| Site oficial | Leitura pública | — |
 
 ## 2. PRs, na ordem de merge
 
@@ -47,7 +59,9 @@ Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do 
 | Painel | Ação | Quando |
 |---|---|---|
 | Firebase Authentication | Domínios autorizados: `www.fretogo.com.br`, `fretogo.com.br` e, para testar, o endereço do Preview | Agora (o login no Preview depende disso) |
-| Firebase | Confirmar que a conta da Torre tem a permissão `admin` (script `scripts/permissoes-admin.mjs`) | Antes do PR #3 |
+| Firebase | Confirmar que a conta da Torre tem a permissão `admin` (`scripts/permissoes-admin.mjs consultar`, só leitura) | Antes do PR #3 |
+| Firebase | Contar motoristas aprovados com categoria fora das 7 (`scripts/auditar-categorias-motoristas.mjs`, só leitura) e corrigir os que aparecerem | Antes do PR #3 |
+| Firebase Firestore | Índice composto do watchdog (`docs/integracao.md`, seção 7): criar pelo link do log se faltar | Logo depois do PR #3 |
 | Firebase Firestore | Publicar `firestore.rules` | Depois dos merges |
 | Vercel | `VITE_FIREBASE_VAPID_KEY` (push); `MERCADO_PAGO_WEBHOOK_SECRET` (opcional) | Antes de publicar |
 | Vercel | Root Directory: `fretogo-app` | No mesmo momento do merge do #20 |
@@ -110,11 +124,26 @@ Legenda:
 | Avaliações e reputação | Ausente | Fase 2 (Fretes) e Fase 3 (Serviços) |
 | Páginas públicas, cookies, SEO | Testado (PRs #15 a #23) | Termos e privacidade **bloqueados** (jurídico) |
 
-## 7. Sequência dos módulos funcionais
+## 7. Plano de execução (único)
 
-1. **Publicação segura**: merge dos PRs #1 a #22 na ordem, regras publicadas, painéis conferidos (seção 3).
-2. **CAD-1 a CAD-3**: cadastro em passos de empresa, motorista e prestador, sobre as funções que já existem.
-3. **F2.1**: feed do motorista sem dados pessoais do cliente (projeção pública feita pelo servidor).
-4. **F2.2 a F2.4**: filtros por origem, destino, categoria e raio; "Tenho interesse"; propostas e contrapropostas.
-5. **Fase 3 (Serviços)**: vagas → feed do prestador → candidatura → seleção → contrato → check-in/out → evidências → nota → validação → pagamento, com coleções e financeiro próprios.
-6. **Validação**: testes ponta a ponta dos dois mercados, aparelhos reais e homologação em projeto Firebase de testes.
+Cada tarefa só começa quando a anterior estiver entregue e validada. "Responsável" = ação nos painéis ou merge; "Claude" = código, testes e PR.
+
+| # | Tarefa | Quem | Arquivos / onde | Depende de | Pronto quando |
+|---|---|---|---|---|---|
+| P1 | Auditorias de leitura do Grupo 1 | Responsável | `scripts/auditar-categorias-motoristas.mjs`, `scripts/permissoes-admin.mjs consultar` | — | 0 motoristas bloqueados (ou corrigidos) e Torre com `admin` |
+| P2 | Merge do Grupo 1 (#1 → #4) e publicação das regras | Responsável | GitHub, Firebase | P1 | Testes do Grupo 1 (`docs/integracao.md`, seção 6) |
+| P3 | Domínios autorizados no Firebase Auth e `VITE_FIREBASE_VAPID_KEY` na Vercel | Responsável | Painéis | — | Login Google funciona no domínio oficial |
+| P4 | Merge do Grupo 2 (#5 → #11) e publicação das regras | Responsável | GitHub, Firebase | P2, P3 | Testes do Grupo 2, com pagamento no sandbox |
+| P5 | Merge dos Grupos 3 e 4 (#12 → #23) | Responsável | GitHub | P4 | Nova Home no domínio (critérios da seção 6 de `integracao.md`) |
+| C1 | CAD-1: cadastro da empresa em passos | Claude | `src/pages/empresa/`, `src/ui/`, `functions/modulos/cadastro.js` (só leitura) | pode começar já, em PR empilhado | Empresa criada em passos, progresso salvo, testes jsdom e de integração |
+| C2 | CAD-2 e CAD-3: motorista e prestador em passos | Claude | `DriverCadastro.tsx` (preservado), `src/pages/perfil/` | C1 | Motorista antigo entra sem refazer cadastro; prestador completa perfil |
+| F1 | F2.1: feed do motorista sem dados pessoais do cliente | Claude | `functions/index.js` (projeção pública), `firestore.rules`, telas do motorista | P2 | Teste de regras prova que o motorista não lê telefone/documento do cliente antes do aceite |
+| F2 | F2.2: filtros por origem, destino, categoria e raio | Claude | feed do motorista, `src/ui/` | F1 | Filtros cobertos por testes; feed vazio e erro tratados |
+| F3 | F2.3/F2.4: "Tenho interesse", propostas e contrapropostas (modo mural) | Claude | coleção nova de propostas, Functions, regras | F2 e decisão D-M1 | Ciclo proposta → aceite → pagamento atual, sem mudar tarifas |
+| S1 | Fase 3: vagas, feed do prestador, candidatura, seleção | Claude | coleções próprias de Serviços | F1; decisões D-M4 e jurídicas | Ciclo até a seleção testado no emulador |
+| S2 | Contrato, check-in/out, evidências, nota, pagamento de Serviços | Claude | idem | S1; J7, C1, D-M4 | Ciclo completo em homologação |
+| V1 | Validação ponta a ponta e aparelhos reais | Responsável e Claude | `docs/homologacao-pwa.md` | P5, F3, S2 | Roteiro de aparelhos preenchido |
+
+**Primeiro módulo a concluir: Fretes** (F1 → F3). É o mercado que já tem pagamento, despacho, GPS e PIN em produção; falta tirar dados pessoais do feed e abrir o modo mural. Serviços vem depois porque depende de decisões financeiras e jurídicas ainda abertas.
+
+**Validação de cada módulo antes de avançar:** CI verde (type-check, build, unitários, regras, Functions, integração, PWA); testes novos que falham no código anterior (controle negativo); Preview revisado pelo responsável; depois do merge, roteiro manual no domínio oficial e em um aparelho real.

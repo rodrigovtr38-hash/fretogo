@@ -63,7 +63,7 @@ Regra para cada PR: na página do PR seguinte, "Edit" → base `main`; mesclar c
 
 | Grupo | PRs | Antes | Depois |
 |---|---|---|---|
-| 1. Base e segurança | #1 → #2 → #3 → #4 | Confirmar que a conta da Torre tem o claim `admin` (`scripts/permissoes-admin.mjs`, só leitura por padrão); conferir motoristas com categoria fora das 7 | Publicar as regras (passo 3.1); testes do Grupo 1 |
+| 1. Base e segurança | #1 → #2 → #3 → #4 | Confirmar que a conta da Torre tem o claim `admin` (`scripts/permissoes-admin.mjs consultar`, só leitura); conferir motoristas aprovados com categoria fora das 7 (`scripts/auditar-categorias-motoristas.mjs`, só leitura); conferir no painel o índice do watchdog (seção 7) | Publicar as regras (passo 3.1); testes do Grupo 1 |
 | 2. Cadastro, PWA, empresa, pagamentos | #5 → #6 → #7 → #8 → #9 → #10 → #11 | Domínios autorizados no Firebase Auth; `VITE_FIREBASE_VAPID_KEY` na Vercel | Publicar as regras (passo 3.2); testes do Grupo 2 |
 | 3. Documentação | #12 → #13 → #14 | — | Deploy das Functions sem mudança |
 | 4. Site público | #15 → #16 → #17 → #18 → #19 → #21 → #22 → #23 | — | Critérios da seção 7 |
@@ -102,3 +102,4 @@ Regra para cada PR: na página do PR seguinte, "Edit" → base `main`; mesclar c
 - Cada merge dispara um deploy das Functions; 22 merges = 22 deploys. Proposta (precisa de aprovação): limitar o `deploy.yml` a mudanças em `functions/`, fixar a versão do `firebase-tools` e adicionar `concurrency`.
 - `VITE_GEMINI_API_KEY` vai para o navegador (comportamento anterior): a chave fica visível no código do site. Revisar com a decisão D5 (IA).
 - O login nos Previews depende de cada endereço `*.vercel.app` estar nos domínios autorizados do Firebase.
+- O repositório não tem `firestore.indexes.json`: os índices compostos ficam só no painel. Depois do #3, o `watchdogOfertasExpiradas` consulta `fretes` por `status` + `dispatchStatus` (igualdade) e `ofertaExpiraEm` (intervalo), o que exige um índice composto nessa ordem. Na `main`, essa consulta era inválida e falhava a cada minuto. Se o índice não existir, o log da função mostra o erro com o link que cria o índice: criar por esse link, no painel. O `despertadorAgendamentos` (já na `main`) usa `status` + `dataAgendada` e também depende de índice no painel.

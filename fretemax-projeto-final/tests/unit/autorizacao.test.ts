@@ -10,7 +10,7 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import * as app from '../../src/lib/autorizacao';
 import * as api from '../../api/_lib/autorizacao.js';
-import { planejarClaims, lerArgumentos, validarOpcoes } from '../../scripts/permissoes-admin.mjs';
+import { planejarClaims, lerArgumentos, validarOpcoes, mascararUid, mascararEmail, resumirClaims } from '../../scripts/permissoes-admin.mjs';
 
 const requireFn = createRequire(path.resolve(__dirname, '../../functions/index.js'));
 const fn = requireFn('./lib/autorizacao.js');
@@ -107,8 +107,22 @@ describe('scripts/permissoes-admin.mjs (sem acesso ao Firebase)', () => {
     expect(() => validarOpcoes(lerArgumentos(['apagar', ...base]))).toThrow(/Ação inválida/);
     expect(() => validarOpcoes(lerArgumentos(['conceder', ...base, '--papel', 'root']))).toThrow(/--papel/);
     expect(() => validarOpcoes(lerArgumentos(['consultar', '--uid', 'u1']))).toThrow(/--projeto/);
-    expect(() => validarOpcoes(lerArgumentos(['consultar', '--projeto', 'p']))).toThrow(/--uid ou --email/);
+    expect(() => validarOpcoes(lerArgumentos(['consultar', '--projeto', 'demo-fretogo']))).toThrow(/--uid ou --email/);
+    expect(() => validarOpcoes(lerArgumentos(['consultar', '--projeto', 'outro-projeto', '--uid', 'u1']))).toThrow(/Projeto desconhecido/);
+    expect(validarOpcoes(lerArgumentos(['consultar', '--projeto', 'fretemax-4b257', '--uid', 'u1'])).projeto).toBe('fretemax-4b257');
     expect(() => validarOpcoes(lerArgumentos(['conceder', ...base, '--papel', 'admin', '--confirmar']))).toThrow(/--operador/);
     expect(validarOpcoes(lerArgumentos(['conceder', ...base, '--papel', 'admin'])).confirmar).toBe(false);
+  });
+
+  it('a saída não mostra UID, e-mail nem claims fora da plataforma', () => {
+    const uid = 'AbCdEfGhIjKlMnOpQrStUvWxYz12';
+    expect(mascararUid(uid)).toBe('AbCd…(28 caracteres)');
+    expect(mascararUid(uid)).not.toContain('EfGh');
+    expect(mascararEmail('fulano.silva@exemplo.com')).toBe('f***@exemplo.com');
+    expect(mascararEmail(null)).toBe('(sem e-mail)');
+    const resumo = resumirClaims({ admin: true, cpf: '12345678900' });
+    expect(resumo).toBe('admin (Torre): SIM | isQA: não | outros claims: 1');
+    expect(resumo).not.toContain('12345678900');
+    expect(resumirClaims(undefined)).toBe('admin (Torre): não | isQA: não | outros claims: 0');
   });
 });
