@@ -1,6 +1,6 @@
 # FRETOGO: andamento geral
 
-Registro único do estado do projeto. Atualizado a cada etapa. Última atualização: COM-5 (21/12/2026).
+Registro único do estado do projeto. Atualizado a cada etapa. Última atualização: COM-6 (21/12/2026).
 
 O objetivo final são **os dois marketplaces funcionando** (Fretes e Serviços). Páginas públicas são a entrada, não o produto pronto.
 
@@ -35,7 +35,10 @@ O objetivo final são **os dois marketplaces funcionando** (Fretes e Serviços).
 | 19 | COM-3 | `/fretes` e `/fretes/motoristas` | Pronto para revisão |
 | 21 | COM-4 | `/servicos` e `/servicos/prestadores` | Pronto para revisão |
 | 22 | COM-5 | `/empresas` e `/ajuda` | Pronto para revisão |
-| 20 | — | Pasta `fretemax-projeto-final` → `fretogo-app` (rascunho) | **Por último**, junto com a troca do Root Directory na Vercel |
+| 23 | COM-6 | Ilustrações próprias, demonstrações e animações leves | Pronto para revisão |
+| 20 | — | Pasta `fretemax-projeto-final` → `fretogo-app` (rascunho) | **Não mesclar como está** (12 conflitos com COM-4 a COM-6); refazer no fim, junto com a troca do Root Directory |
+
+Plano detalhado de integração, grupos e testes: `docs/integracao.md`.
 
 Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do PR seguinte para `main`. Cada merge na `main` publica as Cloud Functions (`deploy.yml`, com `--force`; nenhuma função é removida, passam de 32 para 46).
 
@@ -57,8 +60,8 @@ Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do 
 |---|---|---|
 | 1 | COM-4: Serviços e Prestadores | **Entregue (PR #21)** |
 | 2 | COM-5: `/empresas` e `/ajuda` | **Entregue (PR #22)** |
-| 2b | COM-6: evolução visual das páginas públicas (ilustrações próprias, demonstrações, animações leves) | Próxima |
-| 3 | CAD-1 a CAD-3: cadastros em passos | Pendente |
+| 2b | COM-6: evolução visual das páginas públicas (ilustrações próprias, demonstrações, animações leves) | **Entregue (PR #23)** |
+| 3 | CAD-1 a CAD-3: cadastros em passos | **Próxima** |
 | 4 | Marketplace de Fretes (feed sem dados pessoais, filtros, interesse, propostas) | Pendente |
 | 5 | Marketplace de Serviços (vagas, candidaturas, seleção, contrato, presença, nota, pagamento) | Pendente; depende de decisões financeiras e jurídicas |
 | 6 | Validação ponta a ponta, aparelhos reais e publicação | Pendente |
@@ -67,7 +70,7 @@ Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do 
 
 - Comerciais: cobrança do mural (D-M1), feed público de fretes (D-M2), garantia de pagamento em Serviços (D-M4), valores de Serviços.
 - Jurídicas e contábeis: documentos por perfil, termos e privacidade, contrato de Serviços, notas fiscais.
-- Conteúdo: razão social, CNPJ e endereço no rodapé; fotos com autorização de imagem.
+- Conteúdo: razão social, CNPJ e endereço no rodapé; fotografias próprias com autorização de imagem (até lá, as páginas usam ilustrações próprias em SVG).
 
 ## 6. Matriz de funcionalidades
 
@@ -105,7 +108,7 @@ Legenda:
 | Torre de Controle | Em produção; permissão por custom claim **testada** (PR #4) | Conta da Torre precisa do claim antes do merge do #3 |
 | Suporte | Parcial: central de ajuda com busca (PR #22) e WhatsApp | Suporte guiado e telefone configurável pela Torre (UX-6) |
 | Avaliações e reputação | Ausente | Fase 2 (Fretes) e Fase 3 (Serviços) |
-| Páginas públicas, cookies, SEO | Testado (PRs #15 a #22) | Termos e privacidade **bloqueados** (jurídico) |
+| Páginas públicas, cookies, SEO | Testado (PRs #15 a #23) | Termos e privacidade **bloqueados** (jurídico) |
 
 ## 7. Sequência dos módulos funcionais
 

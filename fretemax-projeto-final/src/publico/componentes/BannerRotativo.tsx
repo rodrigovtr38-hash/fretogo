@@ -5,13 +5,15 @@
 // - Troca a cada 6 s; pausa com o botão, ao passar o mouse ou ao focar.
 // - Com "reduzir movimento" no aparelho, não troca sozinho.
 // - Cada destaque tem botões com destino real (react-router).
-// - Ilustração feita com CSS e ícones locais: nenhuma imagem externa.
+// - Ilustração própria em SVG (Ilustracoes.tsx, etapa COM-6): nenhuma imagem
+//   externa. Aparece também no celular, menor, abaixo dos botões.
 // =========================================================
 
 import { useEffect, useRef, useState } from 'react';
-import { Package, Pause, Play, ShieldCheck, Truck, Users } from 'lucide-react';
+import { Pause, Play } from 'lucide-react';
 import { BotaoLink, Selo } from '../../ui';
 import type { Destaque } from '../conteudoHome';
+import { IlustracaoHero, type CenaId } from './Ilustracoes';
 
 const INTERVALO_MS = 6000;
 
@@ -20,10 +22,10 @@ function prefereMenosMovimento(): boolean {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-const ILUSTRACOES: Record<string, JSX.Element> = {
-  plataforma: <><Truck size={56} /><Users size={56} /></>,
-  empresas: <><Package size={56} /><ShieldCheck size={56} /></>,
-  motoristas: <Truck size={72} />,
+const CENA_DO_DESTAQUE: Record<string, CenaId> = {
+  plataforma: 'plataforma',
+  empresas: 'fretes',
+  motoristas: 'motoristas',
 };
 
 export default function BannerRotativo({ destaques }: { destaques: ReadonlyArray<Destaque> }) {
@@ -76,10 +78,8 @@ export default function BannerRotativo({ destaques }: { destaques: ReadonlyArray
           </div>
         </div>
 
-        <div aria-hidden="true" className="hidden justify-center lg:flex">
-          <div key={destaque.id} className="fg-surgir flex h-72 w-72 items-center justify-center gap-4 rounded-[2.5rem] border border-white/15 bg-white/5 text-amarelo shadow-2xl">
-            {ILUSTRACOES[destaque.id] ?? <Truck size={72} />}
-          </div>
+        <div key={destaque.id}>
+          <IlustracaoHero cena={CENA_DO_DESTAQUE[destaque.id] ?? 'plataforma'} />
         </div>
       </div>
 

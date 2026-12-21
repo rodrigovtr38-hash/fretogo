@@ -8,6 +8,7 @@
 
 import { Building2, HardHat, ShieldCheck, Truck, Users } from 'lucide-react';
 import EstruturaPublica, { Passo, TituloSecao } from '../componentes/EstruturaPublica';
+import { IlustracaoHero } from '../componentes/Ilustracoes';
 import { DESTINOS } from '../conteudoHome';
 import { usePaginaPublica } from '../seo';
 import { oQuePodeFazer } from '../../lib/empresa';
@@ -39,7 +40,7 @@ export default function Empresas() {
     <EstruturaPublica>
       <main id="conteudo">
         <section aria-labelledby="titulo-empresas" className="bg-marinho text-white">
-          <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 lg:pb-20 lg:pt-16">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:pb-20 lg:pt-16">
             <div className="fg-surgir max-w-3xl">
               <Selo tom="destaque">FRETOGO para empresas</Selo>
               <h1 id="titulo-empresas" className="mt-5 font-titulo text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
@@ -53,6 +54,7 @@ export default function Empresas() {
                 <BotaoLink to={DESTINOS.entrar} variante="contorno" tom="escuro" tamanho="grande">Já tenho conta</BotaoLink>
               </div>
             </div>
+            <IlustracaoHero cena="empresas" />
           </div>
         </section>
 

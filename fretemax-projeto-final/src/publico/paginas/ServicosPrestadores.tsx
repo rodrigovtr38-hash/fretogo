@@ -8,6 +8,8 @@
 
 import { Building2, HardHat, ShieldCheck } from 'lucide-react';
 import EstruturaPublica, { Passo, TituloSecao } from '../componentes/EstruturaPublica';
+import { DemoPerfilPrestador } from '../componentes/Demonstracoes';
+import { IlustracaoHero } from '../componentes/Ilustracoes';
 import { DESTINOS, FUNCOES_SERVICOS } from '../conteudoHome';
 import { PASSOS_PRESTADOR, PERFIL_PRESTADOR, PERGUNTAS_PRESTADOR } from '../conteudoServicos';
 import { usePaginaPublica } from '../seo';
@@ -24,7 +26,7 @@ export default function ServicosPrestadores() {
     <EstruturaPublica>
       <main id="conteudo">
         <section aria-labelledby="titulo-prestadores" className="bg-marinho text-white">
-          <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 lg:pb-20 lg:pt-16">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:pb-20 lg:pt-16">
             <div className="fg-surgir max-w-3xl">
               <Selo tom="destaque">FRETOGO Serviços · para prestadores</Selo>
               <h1 id="titulo-prestadores" className="mt-5 font-titulo text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
@@ -38,6 +40,7 @@ export default function ServicosPrestadores() {
                 <BotaoLink to={DESTINOS.cadastrarEmpresa} variante="contorno" tom="escuro" tamanho="grande">Sou empresa prestadora</BotaoLink>
               </div>
             </div>
+            <IlustracaoHero cena="prestadores" />
           </div>
         </section>
 
@@ -67,6 +70,7 @@ export default function ServicosPrestadores() {
             <div>
               <TituloSecao id="como-comecar-prestador" sobretitulo="Passo a passo" titulo="Como começar" texto="Leva poucos minutos. Tenha um documento com foto para fotografar." />
               <div className="mt-8"><BotaoLink to={DESTINOS.perfilPrestador} variante="secundario">Criar meu perfil</BotaoLink></div>
+              <div className="mt-10"><DemoPerfilPrestador /></div>
             </div>
             <ol className="flex flex-col gap-6">
               {PASSOS_PRESTADOR.map((p, i) => <Passo key={p.titulo} numero={i + 1} titulo={p.titulo} texto={p.texto} />)}

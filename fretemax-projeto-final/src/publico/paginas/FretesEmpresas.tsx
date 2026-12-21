@@ -6,6 +6,8 @@
 
 import { Building2, CheckCircle2, Clock3, Truck } from 'lucide-react';
 import EstruturaPublica, { Passo, TituloSecao } from '../componentes/EstruturaPublica';
+import { DemoViagem } from '../componentes/Demonstracoes';
+import { IconeVeiculo, IlustracaoHero } from '../componentes/Ilustracoes';
 import { CATEGORIAS_VEICULO, DESTINOS, formatarPeso } from '../conteudoHome';
 import { ACOMPANHAMENTO, PASSOS_EMPRESA, PERGUNTAS_EMPRESA } from '../conteudoFretes';
 import { usePaginaPublica } from '../seo';
@@ -22,7 +24,7 @@ export default function FretesEmpresas() {
     <EstruturaPublica>
       <main id="conteudo">
         <section aria-labelledby="titulo-fretes" className="bg-marinho text-white">
-          <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 lg:pb-20 lg:pt-16">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[1.3fr_1fr] lg:items-center lg:pb-20 lg:pt-16">
             <div className="fg-surgir max-w-3xl">
               <Selo tom="destaque">FRETOGO Fretes · para empresas</Selo>
               <h1 id="titulo-fretes" className="mt-5 font-titulo text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
@@ -36,12 +38,16 @@ export default function FretesEmpresas() {
                 <BotaoLink to={DESTINOS.cadastrarEmpresa} variante="contorno" tom="escuro" tamanho="grande">Cadastrar minha empresa</BotaoLink>
               </div>
             </div>
+            <IlustracaoHero cena="fretes" />
           </div>
         </section>
 
         <section aria-labelledby="como-publicar" className="scroll-mt-20 py-16 sm:py-20">
           <div className="mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-[1fr_1.1fr]">
-            <TituloSecao id="como-publicar" sobretitulo="Passo a passo" titulo="Como publicar um frete" texto="Sem cotação por telefone e sem procurar motorista em grupo de mensagem." />
+            <div className="flex flex-col gap-10">
+              <TituloSecao id="como-publicar" sobretitulo="Passo a passo" titulo="Como publicar um frete" texto="Sem cotação por telefone e sem procurar motorista em grupo de mensagem." />
+              <DemoViagem />
+            </div>
             <ol className="flex flex-col gap-6">
               {PASSOS_EMPRESA.map((p, i) => <Passo key={p.titulo} numero={i + 1} titulo={p.titulo} texto={p.texto} />)}
             </ol>
@@ -82,7 +88,8 @@ export default function FretesEmpresas() {
             <TituloSecao id="categorias" sobretitulo="Veículos" titulo="Sete categorias, do leve ao pesado" texto="O peso da carga é conferido contra a capacidade da categoria antes de o motorista aceitar." />
             <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
               {CATEGORIAS_VEICULO.map(c => (
-                <li key={c.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
+                <li key={c.id} className="fg-elevar flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
+                  <IconeVeiculo categoria={c.id} className="mb-3 h-10 w-full max-w-[5.5rem]" />
                   <span className="font-bold text-marinho">{c.nome}</span>
                   <span className="mt-1 text-sm font-semibold text-slate-700">{formatarPeso(c.pesoMaxKg)}</span>
                   <span className="mt-2 text-xs text-slate-500">{c.exemplo}</span>

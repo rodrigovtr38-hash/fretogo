@@ -27,8 +27,13 @@
 }
 .fg-surgir { animation: fg-surgir 0.45s ease-out both; }
 
+/* Cartões que sobem levemente ao passar o mouse ou focar (etapa COM-6). */
+.fg-elevar { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.fg-elevar:hover, .fg-elevar:focus-within { transform: translateY(-3px); box-shadow: 0 12px 28px -12px rgb(8 41 79 / 0.25); }
+
 @media (prefers-reduced-motion: reduce) {
   .fg-surgir { animation: none; }
+  .fg-elevar, .fg-elevar:hover, .fg-elevar:focus-within { transition: none; transform: none; }
   .fg-sem-movimento-reduzido { transition: none !important; animation: none !important; }
 }
 

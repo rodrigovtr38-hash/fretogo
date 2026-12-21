@@ -1,6 +1,8 @@
 // =========================================================
 // NOME DO ARQUIVO: src/pages/Home.tsx
 // Etapa COM-2: Home pública com a identidade da logo (src/ui).
+// Etapa COM-6: ilustrações próprias, ícones das 7 categorias e a seção
+// "Por dentro do app" (demonstrações em src/publico/componentes/Demonstracoes.tsx).
 // Etapa COM-3: cabeçalho, rodapé e suporte passaram para
 // src/publico/componentes/EstruturaPublica.tsx (comum às páginas públicas).
 //
@@ -20,6 +22,8 @@ import {
 } from 'lucide-react';
 import { useScriptOpcional } from '../publico/consentimento/useScriptOpcional';
 import BannerRotativo from '../publico/componentes/BannerRotativo';
+import { DemoPerfilPrestador, DemoViagem } from '../publico/componentes/Demonstracoes';
+import { IconeVeiculo } from '../publico/componentes/Ilustracoes';
 import EstruturaPublica, { Passo, TituloSecao } from '../publico/componentes/EstruturaPublica';
 import { usePaginaPublica } from '../publico/seo';
 import {
@@ -93,7 +97,8 @@ export default function HomePage() {
             <p className="mt-2 text-slate-600">O peso da carga é conferido contra a capacidade da categoria antes do aceite.</p>
             <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
               {CATEGORIAS_VEICULO.map(c => (
-                <li key={c.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
+                <li key={c.id} className="fg-elevar flex flex-col rounded-2xl border border-slate-200 bg-white p-4">
+                  <IconeVeiculo categoria={c.id} className="mb-3 h-10 w-full max-w-[5.5rem]" />
                   <span className="font-bold text-marinho">{c.nome}</span>
                   <span className="mt-1 text-sm font-semibold text-slate-700">{formatarPeso(c.pesoMaxKg)}</span>
                   <span className="mt-2 text-xs text-slate-500">{c.exemplo}</span>
@@ -136,6 +141,23 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Por dentro do app: demonstrações das telas que já existem */}
+        <section aria-labelledby="por-dentro" className="scroll-mt-20 bg-nevoa py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <TituloSecao id="por-dentro" sobretitulo="Por dentro do app" titulo="Veja como fica no celular." texto="Duas telas que já funcionam hoje: o acompanhamento do frete e o perfil do prestador." />
+            <div className="mt-12 grid gap-12 md:grid-cols-2">
+              <div className="flex flex-col items-center gap-6">
+                <DemoViagem />
+                <BotaoLink to={DESTINOS.paginaFretes} variante="fantasma">Como funciona o frete</BotaoLink>
+              </div>
+              <div className="flex flex-col items-center gap-6">
+                <DemoPerfilPrestador />
+                <BotaoLink to={DESTINOS.paginaPrestadores} variante="fantasma">Como funciona para prestadores</BotaoLink>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Como funciona */}
         <section aria-labelledby="como-funciona" className="scroll-mt-20 py-16 sm:py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -162,7 +184,7 @@ export default function HomePage() {
                 { icone: <Smartphone size={22} />, titulo: 'Funciona no celular', texto: 'Abre no navegador e pode ser instalado na tela inicial.' },
               ].map(b => (
                 <li key={b.titulo}>
-                  <Cartao className="h-full">
+                  <Cartao className="fg-elevar h-full">
                     <span aria-hidden="true" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-marinho-100 text-marinho">{b.icone}</span>
                     <h3 className="mt-4 font-bold text-marinho">{b.titulo}</h3>
                     <p className="mt-1 text-sm text-slate-600">{b.texto}</p>
