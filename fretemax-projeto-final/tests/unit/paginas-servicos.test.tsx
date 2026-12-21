@@ -15,7 +15,7 @@ import { FUNCOES_PRESTADOR, NOME_FUNCAO } from '../../src/lib/prestador';
 import { criarConsentimento, gravarConsentimento } from '../../src/lib/consentimento';
 import { PAGINAS_PUBLICAS } from '../../src/publico/seo';
 
-const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/cliente', '/motorista', '/entrar', '/inicio', '/empresa/nova', '/perfil/prestador'];
+const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/empresas', '/ajuda', '/cliente', '/motorista', '/entrar', '/inicio', '/empresa/nova', '/perfil/prestador'];
 const LEGADOS = ['/contratar', '/simular', '/frete', '/cargas', '/parceiros', '/motoristas', '/radar'];
 // Valores, quantidades ou notas que não podem aparecer enquanto não houver dado real.
 const INVENTADO = /R\$\s*\d|\d+\s*%|\d[\d.]*\s*(mil\s+)?(prestadores|ajudantes|empresas|avaliações|serviços realizados)|★/i;

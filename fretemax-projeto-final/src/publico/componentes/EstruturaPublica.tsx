@@ -21,7 +21,8 @@ export const MENU_PUBLICO = [
   { rotulo: 'Motoristas', para: '/fretes/motoristas' },
   { rotulo: 'Serviços', para: '/servicos' },
   { rotulo: 'Prestadores', para: '/servicos/prestadores' },
-  { rotulo: 'Perguntas', para: '/#perguntas' },
+  { rotulo: 'Empresas', para: '/empresas' },
+  { rotulo: 'Ajuda', para: '/ajuda' },
 ] as const;
 
 /** Leva à seção pedida no endereço (/#fretes...), também ao navegar pelo menu. */
@@ -112,6 +113,7 @@ function Rodape({ aoAbrirCookies }: { aoAbrirCookies: () => void }) {
           <nav aria-label="Empresas">
             <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Empresas</h2>
             <ul className="mt-4 flex flex-col gap-3">
+              <li><LinkRodape para={DESTINOS.paginaEmpresas}>Conta da empresa</LinkRodape></li>
               <li><LinkRodape para={DESTINOS.paginaFretes}>Fretes para empresas</LinkRodape></li>
               <li><LinkRodape para={DESTINOS.publicarFrete}>Publicar frete</LinkRodape></li>
               <li><LinkRodape para={DESTINOS.paginaServicos}>Serviços para empresas</LinkRodape></li>
@@ -142,6 +144,7 @@ function Rodape({ aoAbrirCookies }: { aoAbrirCookies: () => void }) {
           <nav aria-label="Ajuda e privacidade">
             <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Ajuda</h2>
             <ul className="mt-4 flex flex-col gap-3">
+              <li><LinkRodape para={DESTINOS.paginaAjuda}>Central de ajuda</LinkRodape></li>
               <li>
                 <a href={PLATFORM_LINKS.SUPPORT_WHATSAPP} target="_blank" rel="noopener noreferrer" className="text-sm text-marinho-100 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amarelo">
                   Suporte pelo WhatsApp

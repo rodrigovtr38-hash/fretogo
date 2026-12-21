@@ -17,7 +17,7 @@ import { criarConsentimento, gravarConsentimento } from '../../src/lib/consentim
 const LEGADOS = ['/contratar', '/simular', '/frete', '/cargas', '/parceiros', '/motoristas', '/radar'];
 
 /** Rotas que existem no app (AppRoutes.tsx). */
-const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/cliente', '/motorista', '/admin', '/entrar', '/inicio', '/empresa', '/empresa/nova', '/perfil/prestador'];
+const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/empresas', '/ajuda', '/cliente', '/motorista', '/admin', '/entrar', '/inicio', '/empresa', '/empresa/nova', '/perfil/prestador'];
 
 function rotaExiste(href: string): boolean {
   const url = new URL(href, 'http://local');

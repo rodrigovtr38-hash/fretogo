@@ -21,6 +21,8 @@ export const DESTINOS = Object.freeze({
   paginaMotoristas: '/fretes/motoristas',
   paginaServicos: '/servicos',
   paginaPrestadores: '/servicos/prestadores',
+  paginaEmpresas: '/empresas',
+  paginaAjuda: '/ajuda',
 });
 
 /**
