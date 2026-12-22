@@ -1,5 +1,11 @@
 # FRETOGO: guia para agentes
 
+## Retomar o trabalho (ler primeiro)
+1. Ler `docs/FRETOGO_CURRENT_STATUS.md`: último passo concluído, pendências do responsável e o **próximo passo exato**.
+2. Ler `docs/FRETOGO_MASTER_PLAN.md` (fases E0 a E7, pontos de aprovação) e, conforme a tarefa, `FRETOGO_PRODUCT_MAP.md`, `FRETOGO_SCREEN_MAP.md`, `FRETOGO_DATA_ARCHITECTURE.md`, `FRETOGO_INTEGRATIONS.md`, `FRETOGO_COMMERCIAL_MODEL.md`, `FRETOGO_TEST_PLAN.md`.
+3. Conferir no GitHub os PRs abertos, a base de cada um e o CI (`gh api repos/rodrigovtr38-hash/fretogo/pulls?state=open`). Nunca depender só do histórico da conversa.
+4. Ao terminar cada etapa: atualizar `FRETOGO_CURRENT_STATUS.md` (feito, arquivos, testes, decisões, pendências, próximo passo) e `FRETOGO_CHANGELOG.md`.
+
 Plataforma única com dois mercados na mesma conta:
 - **Fretes**: evolução do sistema atual (referência funcional: Fretebras).
 - **Serviços operacionais**: ajudantes e equipes (referência funcional: PX).
@@ -11,7 +17,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
-- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`, `andamento.md`, `integracao.md`, e os da etapa de modalidades: `modalidades-transporte.md`, `cadastro-veiculos-e-cnh.md`, `classificacao-antt.md`, `modelo-comercial-fretogo.md`, `modelo-financeiro.md`, `arquitetura-mercados.md`, `plano-implementacao.md`).
+- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`, `andamento.md`, `integracao.md`, e os da etapa de modalidades: `modalidades-transporte.md`, `cadastro-veiculos-e-cnh.md`, `classificacao-antt.md`, `modelo-comercial-fretogo.md`, `modelo-financeiro.md`, `arquitetura-mercados.md`, `plano-implementacao.md`; e o conjunto `FRETOGO_*.md`, ponto de entrada).
 
 ## Rotas e conta única (etapa 1.2)
 - Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.
@@ -113,7 +119,7 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - **Documentos privados**: guardar caminho interno do Storage (`verificacoes/{uid}/...`), nunca URL de download. As regras do Storage não estão no repositório: não adicionar `storage.rules` ao `firebase.json` sem conhecer as regras do painel.
 - **Módulos de negócio separados**: estados, contratos, cálculos, taxas e lançamentos financeiros de Fretes e de Serviços nunca se misturam; a infraestrutura (identidade, organizações, notificações, suporte, Torre) é compartilhada.
 
-## Modalidades de transporte (etapa E1, só documentação; nada aprovado)
+## Modalidades de transporte (tarefa T1, só documentação; nada aprovado)
 - Fatos do código: a taxa de Fretes é 20% (leves) ou 15% (pesados), calculada sobre `bruto − pedágio` e **descontada do motorista**, em 4 cópias em `functions/index.js` (`criarFreteB2B`, `atualizarFreteB2B`, `reprecificarFreteB2B`, `recalcularAutoBid`). O preço de referência é tabela própria (`VEHICLE_FINANCE_CONFIG`), aceita ofertas a partir de 85% e **não compara com o piso da ANTT**.
 - Propostas em análise (não tratar como decisão): taxa por fora em todas as modalidades, regressiva em Fretes; M2 (motorista sem veículo) e ajudantes no mesmo motor de contratação por período; M3 (frota) como o lado prestador do mercado de Fretes; `capacidades` na organização sem apagar `papeis`/`modulos`.
 - CNH nunca é nome de categoria de frete; a CNH exigida é calculada pelo servidor a partir do veículo. As 7 categorias comerciais continuam.

@@ -1,0 +1,32 @@
+# FRETOGO: registro de mudanças
+
+Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado até 22/12/2026. Ordem de merge e riscos: `integracao.md`.
+
+| PR | Etapa | Estado |
+|---|---|---|
+| #1 | Etapa 0.1: base técnica (lockfiles, testes, CI e .gitignore) | aberto |
+| #2 | Etapa 0.2: corrige F1, F4 e F5 nas regras do Firestore | aberto |
+| #3 | Etapa 0.3: correções nas Cloud Functions (PIN, exceção, askFTI, watchdog, aceite) | aberto |
+| #4 | Etapa 0.4: segurança administrativa, auditoria financeira e código antigo | aberto |
+| #5 | Etapa 1.1: cadastro único (dados, autorização, regras e testes) | aberto |
+| #6 | Etapa 1.2: área inicial da conta única (/entrar, /inicio, rotas protegidas) | aberto |
+| #7 | PWA-1: manifesto e service worker únicos, push e atualização segura | aberto |
+| #8 | Etapa 1.3: área da empresa ligada ao cadastro único | aberto |
+| #9 | Etapa 1.4: perfil do prestador, documentos privados e Torre | aberto |
+| #10 | Etapa 1.5: frete ligado à empresa e aparelhos de push | aberto |
+| #11 | Etapa 0.5: correções financeiras A1–A5 | aberto |
+| #12 | UX-1: arquitetura de experiência e design system | aberto |
+| #13 | UX-1B: descoberta visual e plano das páginas comerciais (documentação) | aberto |
+| #14 | UX-1C: Fretebras × PX e modelo consolidado dos dois mercados (documentação) | aberto |
+| #15 | UX-2: design system do FRETOGO (src/ui) | aberto |
+| #16 | COM-1: consentimento de cookies e AdSense só com permissão | aberto |
+| #17 | COM-2: Home pública com a identidade da logo | aberto |
+| #18 | Publicação: causa do erro de login, robots, sitemap e canônico | aberto |
+| #19 | COM-3: páginas /fretes e /fretes/motoristas | aberto |
+| #20 | Renomear a pasta do app para fretogo-app (rascunho) | rascunho |
+| #21 | COM-4: páginas /servicos e /servicos/prestadores | aberto |
+| #22 | COM-5: páginas /empresas e /ajuda | aberto |
+| #23 | COM-6: ilustrações próprias, demonstrações e animações leves | aberto |
+| #24 | Consolidação operacional: auditoria das categorias e plano único | aberto |
+| #25 | Modalidades de transporte (E1): diagnóstico, modelo comercial e plano | aberto |
+| #26 | E0/E1: mapa completo do produto (documentação) | aberto |
