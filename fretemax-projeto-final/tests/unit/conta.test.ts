@@ -135,7 +135,22 @@ describe('área inicial: opções por atividade', () => {
       organizacoes: [org(), org({ id: 'org_b', nome: 'Empresa B', papel: 'operador', modulos: { fretes: true, servicos: false } })],
       isAdmin: true,
     });
-    expect(ids(c)).toEqual(['fretes_motorista', 'servicos_prestador', 'empresa:org_a', 'empresa:org_b', 'torre']);
+    // CAD-2: "Trabalhar com o FRETOGO" continua oferecendo a atividade que falta (motorista sem veículo, em breve).
+    expect(ids(c)).toEqual(['fretes_motorista', 'servicos_prestador', 'empresa:org_a', 'empresa:org_b', 'habilitar', 'torre']);
+    expect(opcoesDoInicio(c).find(g => g.id === 'habilitar')!.acoes.map(a => [a.id, a.situacao])).toEqual([['quero_dirigir', 'em_breve']]);
+  });
+
+  it('CAD-2: as três atividades profissionais aparecem separadas, sem link para o que não existe', () => {
+    const habilitar = opcoesDoInicio(conta()).find(g => g.id === 'habilitar')!;
+    expect(habilitar.acoes.map(a => [a.rotulo, a.destino, a.situacao])).toEqual([
+      ['Transportador com veículo próprio', '/motorista', 'disponivel'],
+      ['Motorista para dirigir veículo de empresa', null, 'em_breve'],
+      ['Ajudante em serviços operacionais', '/perfil/prestador', 'disponivel'],
+    ]);
+    // Transportador antigo continua indo para o cadastro de /motorista, sem refazer nada.
+    const motorista = opcoesDoInicio(conta({ motorista: { status: 'aprovado' } }));
+    expect(motorista.find(g => g.id === 'fretes_motorista')).toMatchObject({ titulo: 'Fretes com meu veículo' });
+    expect(acao(conta({ motorista: { status: 'aprovado' } }), 'encontrar_fretes')).toMatchObject({ destino: '/motorista', situacao: 'disponivel' });
   });
 
   it('só a Torre vê a Torre de Controle', () => {
