@@ -8,6 +8,7 @@
 // =========================================================
 
 import { NOME_FUNCAO, FUNCOES_PRESTADOR } from '../lib/prestador';
+import { linkCadastroEmpresa } from '../lib/capacidades';
 
 /** Destinos reais dos botões da Home (todos existem no app). */
 export const DESTINOS = Object.freeze({
@@ -15,6 +16,8 @@ export const DESTINOS = Object.freeze({
   areaMotorista: '/motorista',
   entrar: '/inicio',
   cadastrarEmpresa: '/entrar?voltar=/empresa/nova',
+  // CAD-1: a opção "Minha equipe presta serviços" já vem marcada.
+  cadastrarEmpresaPrestadora: linkCadastroEmpresa('prestaServico'),
   perfilPrestador: '/entrar?voltar=/perfil/prestador',
   cookies: '/cookies',
   paginaFretes: '/fretes',

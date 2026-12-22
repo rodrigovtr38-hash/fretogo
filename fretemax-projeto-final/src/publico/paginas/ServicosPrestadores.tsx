@@ -37,7 +37,7 @@ export default function ServicosPrestadores() {
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <BotaoLink to={DESTINOS.perfilPrestador} variante="principal" tamanho="grande">Criar meu perfil</BotaoLink>
-                <BotaoLink to={DESTINOS.cadastrarEmpresa} variante="contorno" tom="escuro" tamanho="grande">Sou empresa prestadora</BotaoLink>
+                <BotaoLink to={DESTINOS.cadastrarEmpresaPrestadora} variante="contorno" tom="escuro" tamanho="grande">Sou empresa prestadora</BotaoLink>
               </div>
             </div>
             <IlustracaoHero cena="prestadores" />
@@ -94,7 +94,7 @@ export default function ServicosPrestadores() {
                 <p className="mt-1 text-sm text-slate-600">
                   Cadastre a empresa marcando &quot;Presta serviços&quot; e monte a equipe. Cada pessoa da equipe cria o próprio perfil e escolhe atuar pela empresa.
                 </p>
-                <div className="mt-4"><BotaoLink to={DESTINOS.cadastrarEmpresa} variante="fantasma">Cadastrar empresa prestadora</BotaoLink></div>
+                <div className="mt-4"><BotaoLink to={DESTINOS.cadastrarEmpresaPrestadora} variante="fantasma">Cadastrar empresa prestadora</BotaoLink></div>
               </Cartao>
             </div>
           </div>

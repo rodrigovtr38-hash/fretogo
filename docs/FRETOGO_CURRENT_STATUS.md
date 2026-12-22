@@ -2,22 +2,17 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 22/12/2026, fase E2 (tarefa T2 concluída)
+## Última atualização: 22/12/2026, fase E2 (T2 e CAD-1 concluídas)
 
-**Concluído nesta etapa (PR #27, empilhado sobre o #26)**: capacidades da empresa.
-- A empresa marca o que faz, quantas coisas quiser, na mesma conta: contratar fretes com transportador (`contrataFrete`), contratar motorista para o próprio veículo (`contrataMotorista`), contratar ajudantes (`contrataAjudante`), oferecer a frota para fretes (`prestaFrete`) e prestar serviços com equipe (`prestaServico`).
-- Regra pura no servidor: `functions/lib/capacidades.js`; cópia no app: `src/lib/capacidades.ts`; `tests/unit/capacidades.test.ts` compara as duas em todas as combinações.
-- Empresa antiga (sem o campo) é lida a partir de `papeis × modulos`, sem migração: publicar frete continua seguindo `modulos.fretes`, o vínculo de prestador continua seguindo `papeis.prestadora`. O app antigo (PWA sem atualizar) continua podendo criar e editar com `papeis`/`modulos`; o servidor grava as capacidades equivalentes e não apaga motorista nem frota ativados pelo app novo.
-- Quem grava `capacidades` também grava `papeis` e `modulos` derivados.
-- `criarFreteB2B` passa a exigir `contrataFrete` (para empresa antiga, é o mesmo critério de antes). Empresa só com frota não publica frete.
-- Formulário da empresa (`FormularioEmpresa.tsx`): seção "O que a empresa vai fazer no FRETOGO", grupos Contratar e Oferecer.
-- Painel (`cartoesDoPainel`) e início (`opcoesDoInicio`): só o que a empresa ativou. Novos atalhos, todos "Em breve": Contratar motorista, Minha frota, Fretes para minha frota.
-- Selos de capacidades na lista, no painel, em "Minha empresa" e na fila da Torre.
-- Nenhuma Cloud Function nova (46 exports), nenhuma regra do Firestore mudou, nada de pagamento.
+**CAD-1 (PR #28, empilhado sobre o #27)**: cadastro da empresa em 4 passos.
+- `/empresa/nova`: 1. Empresa (documento e nome), 2. Contato (telefone e endereço), 3. Atividades (capacidades), 4. Revisar. Barra de progresso e "Etapa X de 4".
+- "Continuar" só libera com o que é daquele passo; "Voltar" não perde nada. Uma única chamada a `criarOrganizacao` no fim. O rascunho fica só na memória da tela (o CNPJ não vai para o aparelho).
+- A edição em Configurações continua numa tela só, com os mesmos campos.
+- `?atividade=prestaServico` (ou outras capacidades separadas por vírgula) já marca as opções; o que não é conhecido é ignorado. Os botões "Sou empresa prestadora" e "Cadastrar empresa prestadora" de `/servicos/prestadores` usam isso (`DESTINOS.cadastrarEmpresaPrestadora`, montado por `linkCadastroEmpresa`).
+- Arquivos: `FormularioEmpresa.tsx`, `NovaEmpresa.tsx`, `src/lib/capacidades.ts` (`capacidadesDoLink`, `linkCadastroEmpresa`), `conteudoHome.ts`, `ServicosPrestadores.tsx`, testes em `empresa.test.tsx`, `capacidades.test.ts`, `paginas-servicos.test.tsx`.
+- Testes: type-check sem erro novo; build ok; unitários 303/303; PWA 11/11. Controle negativo: tirar o bloqueio dos passos faz 4 testes falharem.
 
-**Testes**: type-check sem erro novo; build ok; unitários 299/299 (12 novos); Functions 59/59 (1 novo); integração 79/79 (6 novos); regras 68/68; PWA 11/11. Controle negativo: mudar a cópia do app faz 2 testes falharem.
-
-**Mudança visível para empresa antiga**: uma empresa antiga marcada só como prestadora, mas com Fretes ativo, passa a ver "Publicar frete" no painel. O servidor sempre a deixou publicar; agora o painel mostra o mesmo.
+**T2 (PR #27)**: capacidades da empresa (ver `CLAUDE.md`, seção "Capacidades da empresa"). Empresa antiga lida de `papeis × modulos`, sem migração; unitários 299, Functions 59, integração 79, regras 68, PWA 11.
 
 ## Esperando o responsável
 1. **Aprovar o mapa (E1)**. Sem isso, nada estrutural começa.
@@ -27,10 +22,10 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 5. **Homologação**: criar o projeto Firebase de homologação e a credencial de teste do Mercado Pago (`FRETOGO_TEST_PLAN.md`), quando chegar a fase E5.
 
 ## Próximo passo exato
-Fase E2, tarefa CAD-1: cadastro da empresa em passos (branch nova a partir de `claude/e2-capacidades`).
-- Passos: 1. documento e nome; 2. contato e endereço; 3. o que a empresa faz (capacidades); 4. revisar e criar.
-- Uma única chamada a `criarOrganizacao` no fim; o rascunho só fica na memória da tela (o CNPJ não é guardado no aparelho).
-- `/empresa/nova?atividade=prestaServico` (e as outras capacidades) já marca a opção; os links das páginas públicas para empresa prestadora passam a usar isso.
-- Arquivos: `src/pages/empresa/NovaEmpresa.tsx`, `FormularioEmpresa.tsx` (a edição continua numa tela só), `src/publico/conteudo*.ts`, testes em `tests/unit/empresa.test.tsx`.
-- Pronto quando: os mesmos dados de hoje são gravados; testes da 1.3 verdes; voltar entre passos sem perder o que foi digitado.
-Depois: CAD-2 (atividades do profissional e cadastro em passos), que fecha a E2.
+Fase E2, tarefa CAD-2: atividades do profissional (fecha a E2). Branch nova a partir de `claude/cad1-empresa-passos`.
+- No `/inicio`, cada atividade do profissional (transportador com veículo, motorista sem veículo, ajudante) aparece com a situação (ativa, em análise, ativar), como no protótipo.
+- "Ativar" leva ao cadastro daquela atividade: transportador e motorista usam o cadastro atual de `/motorista` (preservado, sem refazer nada para quem já tem); ajudante usa `/perfil/prestador`.
+- Motorista sem veículo ainda não tem cadastro próprio (depende de T3/T4, CNH): aparece "Em breve", sem link.
+- Arquivos: `src/lib/conta.ts` (`opcoesDoInicio`), `src/pages/Inicio.tsx`, testes de `conta.test.ts` e `navegacao.test.tsx`. Sem mudança no servidor.
+- Pronto quando: cada pessoa vê as três atividades com a situação certa; motorista antigo entra sem refazer nada; nenhum link para tela inexistente.
+Depois da E2: fase E3 começando por T3 (modelo de dados e regras de veículos, vínculo de motoristas, vagas e candidaturas).
