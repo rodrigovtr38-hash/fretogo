@@ -157,3 +157,12 @@ describe('o que a empresa vê', () => {
     ]);
   });
 });
+
+describe('atividades no link do cadastro (CAD-1)', () => {
+  it('aceita só capacidades conhecidas e monta o link pelo login', () => {
+    expect(app.capacidadesDoLink('prestaServico, prestaFrete,admin')).toEqual({ prestaServico: true, prestaFrete: true });
+    expect(app.capacidadesDoLink(null)).toEqual({});
+    expect(app.linkCadastroEmpresa()).toBe('/entrar?voltar=%2Fempresa%2Fnova');
+    expect(app.linkCadastroEmpresa('prestaServico')).toBe('/entrar?voltar=%2Fempresa%2Fnova%3Fatividade%3DprestaServico');
+  });
+});

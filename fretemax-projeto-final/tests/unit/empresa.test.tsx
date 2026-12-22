@@ -302,21 +302,31 @@ describe('painel', () => {
 });
 
 describe('cadastrar empresa', () => {
+  // CAD-1: quatro passos (empresa, contato, atividades, revisar).
+  const continuar = () => fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   const preencher = () => {
     fireEvent.change(screen.getByLabelText('CNPJ'), { target: { value: '11.222.333/0001-81' } });
     fireEvent.change(screen.getByLabelText('Razão social'), { target: { value: 'Transportes A Ltda' } });
+    continuar();
     fireEvent.change(screen.getByLabelText('Telefone com DDD'), { target: { value: '(11) 3333-4444' } });
+    continuar();
     fireEvent.click(screen.getByLabelText(/Ajudantes e equipes/));
+    continuar();
   };
 
   it('envia ao servidor e abre o painel da empresa criada', async () => {
     estado.servicos.criarOrganizacao.mockResolvedValue('org_a');
     abrir('/empresa/nova');
     await screen.findByRole('heading', { name: 'Cadastrar minha empresa' });
-    expect((screen.getByRole('button', { name: 'Cadastrar empresa' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Etapa 1 de 4: Empresa')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Continuar' }) as HTMLButtonElement).disabled).toBe(true);
     preencher();
+    expect(screen.getByText('Etapa 4 de 4: Revisar')).toBeTruthy();
+    expect(screen.getByText('Transportes A Ltda')).toBeTruthy();
+    expect(estado.servicos.criarOrganizacao).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cadastrar empresa' }));
     await waitFor(() => expect(caminhoAtual).toBe('/empresa/org_a'));
+    expect(estado.servicos.criarOrganizacao).toHaveBeenCalledTimes(1);
     expect(estado.servicos.criarOrganizacao).toHaveBeenCalledWith({
       razaoSocial: 'Transportes A Ltda',
       nomeFantasia: null,
@@ -336,6 +346,48 @@ describe('cadastrar empresa', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cadastrar empresa' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Este documento já tem uma organização na plataforma.');
     expect(caminhoAtual).toBe('/empresa/nova');
+  });
+});
+
+describe('cadastro da empresa em passos (CAD-1)', () => {
+  const continuar = () => fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+
+  it('voltar não perde o que foi digitado; cada passo só libera com o que é dele', async () => {
+    abrir('/empresa/nova');
+    await screen.findByRole('heading', { name: 'Cadastrar minha empresa' });
+    fireEvent.change(screen.getByLabelText('CNPJ'), { target: { value: '11222333000181' } });
+    expect(screen.getByText(/Para continuar, preencha: razão social/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Razão social'), { target: { value: 'Transportes A Ltda' } });
+    continuar();
+    expect(screen.getByText('Etapa 2 de 4: Contato')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Continuar' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect((screen.getByLabelText('Razão social') as HTMLInputElement).value).toBe('Transportes A Ltda');
+    expect((screen.getByLabelText('CNPJ') as HTMLInputElement).value).toBe('11222333000181');
+  });
+
+  it('o rascunho não vai para o aparelho', async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    abrir('/empresa/nova');
+    await screen.findByRole('heading', { name: 'Cadastrar minha empresa' });
+    fireEvent.change(screen.getByLabelText('CNPJ'), { target: { value: '11222333000181' } });
+    fireEvent.change(screen.getByLabelText('Razão social'), { target: { value: 'Transportes A Ltda' } });
+    continuar();
+    const guardado = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+    expect(guardado).not.toContain('11222333000181');
+  });
+
+  it('link de empresa prestadora já marca "Minha equipe presta serviços"', async () => {
+    abrir('/empresa/nova?atividade=prestaServico,invalida');
+    await screen.findByRole('heading', { name: 'Cadastrar minha empresa' });
+    fireEvent.change(screen.getByLabelText('CNPJ'), { target: { value: '11222333000181' } });
+    fireEvent.change(screen.getByLabelText('Razão social'), { target: { value: 'Equipe B' } });
+    continuar();
+    fireEvent.change(screen.getByLabelText('Telefone com DDD'), { target: { value: '11999998888' } });
+    continuar();
+    expect((screen.getByLabelText(/Minha equipe presta serviços/) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText(/Fretes com transportador/) as HTMLInputElement).checked).toBe(false);
   });
 });
 

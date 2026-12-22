@@ -112,3 +112,17 @@ export const INFO_CAPACIDADE: Readonly<Record<Capacidade, InfoCapacidade>> = Obj
 
 export const capacidadesAtivas = (c: Capacidades): Capacidade[] => CAPACIDADES.filter(chave => c[chave]);
 export const selosDasCapacidades = (c: Capacidades): string[] => capacidadesAtivas(c).map(chave => INFO_CAPACIDADE[chave].selo);
+
+/** CAD-1: ?atividade=prestaServico,prestaFrete no link do cadastro. Ignora o que não conhece. */
+export function capacidadesDoLink(valor: string | null | undefined): Partial<Capacidades> {
+  const resultado: Partial<Capacidades> = {};
+  for (const parte of (valor || '').split(',').slice(0, CAPACIDADES.length)) {
+    const chave = parte.trim() as Capacidade;
+    if ((CAPACIDADES as readonly string[]).includes(chave)) resultado[chave] = true;
+  }
+  return resultado;
+}
+
+/** Link do cadastro de empresa (passando pelo login) já com atividades marcadas. */
+export const linkCadastroEmpresa = (...atividades: Capacidade[]) =>
+  `/entrar?voltar=${encodeURIComponent(`/empresa/nova${atividades.length ? `?atividade=${atividades.join(',')}` : ''}`)}`;

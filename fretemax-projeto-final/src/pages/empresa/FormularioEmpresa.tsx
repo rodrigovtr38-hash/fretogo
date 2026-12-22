@@ -2,6 +2,10 @@
 // NOME DO ARQUIVO: src/pages/empresa/FormularioEmpresa.tsx
 // Etapa 1.3: formulário dos dados da empresa, usado no cadastro
 // (/empresa/nova) e nas configurações (/empresa/:id/configuracoes).
+// CAD-1: no cadastro, o formulário vira 4 passos (documento, contato,
+// atividades e revisão). O rascunho fica só na memória da tela: nada vai para
+// o aparelho, e o servidor recebe uma única chamada no fim. A edição continua
+// numa tela só.
 // Quem valida de verdade é o servidor (validarDadosOrganizacao); aqui só
 // evitamos enviar o que com certeza está incompleto.
 // =========================================================
@@ -23,15 +27,19 @@ const CAPACIDADES_INICIAIS: Capacidades = {
 
 export type EnvioEmpresa = EntradaOrganizacao & { tipoDocumento?: 'CNPJ' | 'CPF'; documento?: string };
 
+const PASSOS = ['Empresa', 'Contato', 'Atividades', 'Revisar'] as const;
+
 interface Props {
   criacao: boolean;
   inicial?: DadosOrganizacao | null;
+  /** CAD-1: atividades já marcadas no cadastro (ex.: link "Sou empresa prestadora"). */
+  capacidadesIniciais?: Partial<Capacidades>;
   rotuloEnviar: string;
   aoEnviar: (dados: EnvioEmpresa) => Promise<void>;
   erro: string | null;
 }
 
-export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEnviar, erro }: Props) {
+export default function FormularioEmpresa({ criacao, inicial, capacidadesIniciais, rotuloEnviar, aoEnviar, erro }: Props) {
   const [tipoDocumento, setTipoDocumento] = useState<'CNPJ' | 'CPF'>('CNPJ');
   const [documento, setDocumento] = useState('');
   const [razaoSocial, setRazaoSocial] = useState(inicial?.razaoSocial || '');
@@ -44,20 +52,34 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
   const [bairro, setBairro] = useState(inicial?.endereco?.bairro || '');
   const [cidade, setCidade] = useState(inicial?.endereco?.cidade || '');
   const [uf, setUf] = useState(inicial?.endereco?.uf || '');
-  const [capacidades, setCapacidades] = useState<Capacidades>(inicial ? { ...inicial.capacidades } : CAPACIDADES_INICIAIS);
+  const [capacidades, setCapacidades] = useState<Capacidades>(() => {
+    if (inicial) return { ...inicial.capacidades };
+    if (capacidadesIniciais && CAPACIDADES.some(chave => capacidadesIniciais[chave])) {
+      return { ...CAPACIDADES_INICIAIS, contrataFrete: false, ...capacidadesIniciais };
+    }
+    return CAPACIDADES_INICIAIS;
+  });
+  const [passo, setPasso] = useState(0);
   const marcar = (chave: Capacidade, valor: boolean) => setCapacidades(atual => ({ ...atual, [chave]: valor }));
   const [enviando, setEnviando] = useState(false);
 
   const tamanhoDocumento = tipoDocumento === 'CNPJ' ? 14 : 11;
   const telefoneDigitos = digitos(telefone).replace(/^55(?=\d{10,11}$)/, '');
-  const faltando: string[] = [];
-  if (criacao && digitos(documento).length !== tamanhoDocumento) faltando.push(tipoDocumento);
-  if (razaoSocial.trim().length < 2) faltando.push(tipoDocumento === 'CPF' && criacao ? 'nome' : 'razão social');
-  if (telefoneDigitos.length < 10 || telefoneDigitos.length > 11) faltando.push('telefone');
-  if (!CAPACIDADES.some(chave => capacidades[chave])) faltando.push('o que a empresa faz');
+  // O que falta em cada passo (o último passo é a revisão).
+  const faltandoPorPasso: string[][] = [[], [], [], []];
+  if (criacao && digitos(documento).length !== tamanhoDocumento) faltandoPorPasso[0].push(tipoDocumento);
+  if (razaoSocial.trim().length < 2) faltandoPorPasso[0].push(tipoDocumento === 'CPF' && criacao ? 'nome' : 'razão social');
+  if (telefoneDigitos.length < 10 || telefoneDigitos.length > 11) faltandoPorPasso[1].push('telefone');
+  if (!CAPACIDADES.some(chave => capacidades[chave])) faltandoPorPasso[2].push('o que a empresa faz');
+  const faltando = faltandoPorPasso.flat();
+  const faltandoAqui = criacao && passo < 3 ? faltandoPorPasso[passo] : faltando;
 
   const aoSubmeter = async (evento: FormEvent) => {
     evento.preventDefault();
+    if (criacao && passo < 3) {
+      if (faltandoPorPasso[passo].length === 0) setPasso(passo + 1);
+      return;
+    }
     if (faltando.length || enviando) return;
     setEnviando(true);
     const endereco = [cep, logradouro, numero, bairro, cidade, uf].some(v => v.trim())
@@ -85,8 +107,8 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
     }
   };
 
-  return (
-    <form onSubmit={aoSubmeter} noValidate className="flex flex-col gap-4">
+  const blocoEmpresa = (
+    <>
       <Secao titulo="Identificação">
         <div className="flex flex-col gap-4">
           {criacao && (
@@ -119,7 +141,10 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
           <Campo rotulo="Nome fantasia (opcional)" name="nomeFantasia" value={nomeFantasia} onChange={e => setNomeFantasia(e.target.value)} maxLength={160} />
         </div>
       </Secao>
-
+    </>
+  );
+  const blocoContato = (
+    <>
       <Secao titulo="Contato">
         <div className="flex flex-col gap-4">
           <Campo rotulo="Telefone com DDD" name="telefone" type="tel" inputMode="tel" autoComplete="tel" value={telefone} onChange={e => setTelefone(e.target.value)} maxLength={20} />
@@ -143,7 +168,10 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
           />
         </div>
       </Secao>
-
+    </>
+  );
+  const blocoAtividades = (
+    <>
       <Secao titulo="O que a empresa vai fazer no FRETOGO">
         <div className="flex flex-col gap-5">
           <p className="text-sm text-slate-400">Marque tudo o que fizer sentido. Dá para ativar ou desativar depois em Configurações.</p>
@@ -165,13 +193,67 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
           <p className="text-xs text-slate-500">Hoje já funciona a publicação de fretes. Motoristas, ajudantes e frota chegam nas próximas etapas.</p>
         </div>
       </Secao>
+    </>
+  );
+  const ativas = CAPACIDADES.filter(chave => capacidades[chave]);
+  const blocoRevisao = (
+    <Secao titulo="Confira antes de cadastrar">
+      <dl className="flex flex-col gap-3 text-sm">
+        <div><dt className="text-slate-400">{tipoDocumento}</dt><dd className="font-semibold text-white">{digitos(documento)}</dd></div>
+        <div><dt className="text-slate-400">{tipoDocumento === 'CPF' ? 'Nome' : 'Razão social'}</dt><dd className="break-words font-semibold text-white">{razaoSocial.trim()}{nomeFantasia.trim() ? ` (${nomeFantasia.trim()})` : ''}</dd></div>
+        <div><dt className="text-slate-400">Telefone</dt><dd className="font-semibold text-white">{telefoneDigitos}</dd></div>
+        <div>
+          <dt className="text-slate-400">O que a empresa vai fazer</dt>
+          <dd><ul className="mt-1 list-disc pl-5 text-white">{ativas.map(chave => <li key={chave}>{INFO_CAPACIDADE[chave].titulo}</li>)}</ul></dd>
+        </div>
+      </dl>
+      <p className="mt-4 text-xs text-slate-400">Você será o dono da empresa. A verificação começa em análise pela equipe FRETOGO.</p>
+    </Secao>
+  );
 
-      {faltando.length > 0 && <p className="text-sm text-slate-400">Para continuar, preencha: {faltando.join(', ')}.</p>}
+  const rodape = (
+    <>
+      {faltandoAqui.length > 0 && <p className="text-sm text-slate-400">Para continuar, preencha: {faltandoAqui.join(', ')}.</p>}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
+    </>
+  );
 
-      <button type="submit" disabled={faltando.length > 0 || enviando} className={estiloBotao.principal}>
-        {enviando ? 'Salvando...' : rotuloEnviar}
-      </button>
+  if (!criacao) {
+    return (
+      <form onSubmit={aoSubmeter} noValidate className="flex flex-col gap-4">
+        {blocoEmpresa}
+        {blocoContato}
+        {blocoAtividades}
+        {rodape}
+        <button type="submit" disabled={faltando.length > 0 || enviando} className={estiloBotao.principal}>
+          {enviando ? 'Salvando...' : rotuloEnviar}
+        </button>
+      </form>
+    );
+  }
+
+  const ultimo = passo === PASSOS.length - 1;
+  return (
+    <form onSubmit={aoSubmeter} noValidate className="flex flex-col gap-4" aria-label="Cadastro da empresa">
+      <div>
+        <p className="text-sm font-semibold text-slate-300" aria-live="polite">Etapa {passo + 1} de {PASSOS.length}: {PASSOS[passo]}</p>
+        <ol className="mt-2 grid grid-cols-4 gap-2" aria-hidden="true">
+          {PASSOS.map((nome, i) => <li key={nome} className={`h-1.5 rounded-full ${i <= passo ? 'bg-cyan-400' : 'bg-white/10'}`} />)}
+        </ol>
+      </div>
+      {passo === 0 && blocoEmpresa}
+      {passo === 1 && blocoContato}
+      {passo === 2 && blocoAtividades}
+      {passo === 3 && blocoRevisao}
+      {rodape}
+      <div className="flex flex-col-reverse gap-3 sm:flex-row">
+        {passo > 0 && (
+          <button type="button" onClick={() => setPasso(passo - 1)} disabled={enviando} className={estiloBotao.secundario}>Voltar</button>
+        )}
+        <button type="submit" disabled={faltandoAqui.length > 0 || enviando} className={`${estiloBotao.principal} sm:flex-1`}>
+          {ultimo ? (enviando ? 'Salvando...' : rotuloEnviar) : 'Continuar'}
+        </button>
+      </div>
     </form>
   );
 }

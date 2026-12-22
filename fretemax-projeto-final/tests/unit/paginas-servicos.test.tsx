@@ -45,7 +45,8 @@ function conferirLinks() {
     expect(ROTAS, href).toContain(url.pathname);
     expect(LEGADOS).not.toContain(url.pathname);
     const voltar = url.searchParams.get('voltar');
-    if (voltar) expect(ROTAS).toContain(voltar);
+    // CAD-1: o destino pode levar atividades marcadas (?atividade=...); confere só o caminho.
+    if (voltar) expect(ROTAS).toContain(new URL(voltar, 'http://local').pathname);
   }
 }
 
@@ -116,7 +117,9 @@ describe('/servicos/prestadores', () => {
     montar('/servicos/prestadores');
     const links = screen.getAllByRole('link', { name: /empresa prestadora/i });
     expect(links.length).toBeGreaterThan(0);
-    expect(links.every(l => l.getAttribute('href') === DESTINOS.cadastrarEmpresa)).toBe(true);
+    // CAD-1: mesmo cadastro da empresa, com "Minha equipe presta serviços" já marcada.
+    expect(links.every(l => l.getAttribute('href') === DESTINOS.cadastrarEmpresaPrestadora)).toBe(true);
+    expect(DESTINOS.cadastrarEmpresaPrestadora).toBe('/entrar?voltar=%2Fempresa%2Fnova%3Fatividade%3DprestaServico');
   });
 
   it('as oportunidades de serviço aparecem "Em breve" e sem link', () => {

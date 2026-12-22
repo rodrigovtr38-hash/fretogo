@@ -124,6 +124,7 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Ler sempre por `capacidadesDaOrganizacao(org)`, nunca `org.papeis`/`org.modulos` direto: empresa sem o campo é lida de `papeis × modulos` (publicar frete = `modulos.fretes`; prestadora = `papeis.prestadora`). Não migrar.
 - O servidor aceita `capacidades` (e deriva `papeis`/`modulos`) ou, do app antigo, `papeis`/`modulos` (e grava as capacidades equivalentes, mantendo `contrataMotorista` e `prestaFrete`). Nunca os dois juntos.
 - `criarFreteB2B` exige `contrataFrete`. Atalhos que ainda não existem (motorista, ajudantes, frota) aparecem "Em breve", sem link.
+- Cadastro da empresa em passos (CAD-1): `FormularioEmpresa.tsx` com `criacao` mostra 4 passos; a edição continua numa tela só. Rascunho só na memória (nunca em `localStorage`). `/empresa/nova?atividade=<capacidade,...>` marca opções; use `linkCadastroEmpresa(...)` para montar o link pelo login.
 
 ## Modalidades de transporte (tarefa T1, só documentação; nada aprovado)
 - Fatos do código: a taxa de Fretes é 20% (leves) ou 15% (pesados), calculada sobre `bruto − pedágio` e **descontada do motorista**, em 4 cópias em `functions/index.js` (`criarFreteB2B`, `atualizarFreteB2B`, `reprecificarFreteB2B`, `recalcularAutoBid`). O preço de referência é tabela própria (`VEHICLE_FINANCE_CONFIG`), aceita ofertas a partir de 85% e **não compara com o piso da ANTT**.
