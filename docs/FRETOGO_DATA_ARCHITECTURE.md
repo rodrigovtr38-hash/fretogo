@@ -45,3 +45,16 @@ Campos novos em coleções existentes: `organizacoes.capacidades` (T2, **impleme
 | `functions/index.js` (fretes, despacho, PIN, GPS), `api/pagamento.js`, `api/webhook.js`, `api/reembolso.js`, `Cliente.tsx`, `Motorista.tsx`, `DriverActiveTrip.tsx`, `src/pwa/*`, rotas protegidas | `functions/lib/cadastro-regras.js` e `src/lib/permissoesOrganizacao.ts` (capacidades), `functions/modulos/cadastro.js`, `firestore.rules`, `src/pages/empresa/*` (menu por capacidade), `src/pages/perfil/PerfilPrestador.tsx` (passos), `src/pages/Inicio.tsx`, `src/routes/AppRoutes.tsx` | `functions/lib/habilitacao.js`, `functions/lib/contratacoes.js` (estados e valores), `functions/modulos/frota.js`, `functions/modulos/contratacoes.js`, `src/pages/profissional/*`, `src/pages/empresa/vagas/*`, `src/lib/contratacoes.ts` (cópia comparada por teste) |
 
 Cada Function nova muda a lista fixada em `tests/unit/functions-exports.test.ts` (hoje 46); a mudança é consciente, porque o deploy usa `--force`.
+
+## Implementado na T3 (PR #30)
+Modelo em `functions/lib/contratacoes.js`; leitura em `firestore.rules` (o app não grava):
+
+| Caminho | Quem lê |
+|---|---|
+| `organizacoes/{id}/veiculos/{id}` | membro ativo da empresa, Torre |
+| `organizacoes/{id}/motoristas/{uid}` | empresa, o próprio motorista, Torre |
+| `vagas/{id}` | empresa da vaga (todas); profissional com `usuarios/{uid}.atividades.<atividadeExigida>` (só `status == 'aberta'`) |
+| `vagas/{id}/privado/local` | empresa da vaga; candidato `selecionada` ou `confirmada` |
+| `candidaturas/{vagaId}_{uid}` | o candidato; membro ativo da empresa da vaga |
+
+Campos obrigatórios gravados pelo servidor: `vagas.organizacaoId`, `.tipo`, `.atividadeExigida`, `.status`; `candidaturas.vagaId`, `.organizacaoId`, `.profissionalUid`, `.status`.

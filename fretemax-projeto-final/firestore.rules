@@ -228,6 +228,19 @@ service cloud.firestore {
         allow read: if isOwner(membroId) || lideraOrganizacao(orgId) || isAdmin();
         allow write: if false;
       }
+
+      // FASE E3 (T3): frota da empresa (modalidade M3). Só o servidor grava.
+      // Qualquer membro ativo consulta; ninguém de fora lê.
+      match /veiculos/{veiculoId} {
+        allow read: if membroAtivo(orgId) || isAdmin();
+        allow write: if false;
+      }
+
+      // Motoristas vinculados à frota: a empresa e o próprio motorista leem.
+      match /motoristas/{motoristaUid} {
+        allow read: if membroAtivo(orgId) || isOwner(motoristaUid) || isAdmin();
+        allow write: if false;
+      }
     }
 
     // Índice de unicidade do documento (CNPJ/CPF): só o servidor usa.
@@ -246,6 +259,55 @@ service cloud.firestore {
         || isAdmin()
         || (resource.data.alvo.tipo == 'organizacao' && lideraOrganizacao(resource.data.alvo.id))
       );
+      allow write: if false;
+    }
+
+    // =========================================================
+    // FASE E3 (T3): contratações por período (motorista sem veículo e
+    // ajudantes). Modelo em functions/lib/contratacoes.js. Só o servidor grava.
+    // =========================================================
+
+    // A pessoa tem a atividade (usuarios/{uid}.atividades.<nome>), em qualquer situação.
+    function temAtividade(nome) {
+      let caminho = /databases/$(database)/documents/usuarios/$(request.auth.uid);
+      return isAuthenticated() && exists(caminho)
+        && get(caminho).data.get('atividades', {}).get(nome, null) != null;
+    }
+
+    function candidaturaDe(vagaId) {
+      return /databases/$(database)/documents/candidaturas/$(vagaId + '_' + request.auth.uid);
+    }
+
+    // Selecionado ou confirmado nesta vaga: pode ver o endereço exato.
+    function selecionadoNaVaga(vagaId) {
+      return isAuthenticated() && exists(candidaturaDe(vagaId))
+        && get(candidaturaDe(vagaId)).data.status in ['selecionada', 'confirmada'];
+    }
+
+    function membroDaEmpresaDaVaga(vagaId) {
+      return membroAtivo(get(/databases/$(database)/documents/vagas/$(vagaId)).data.organizacaoId);
+    }
+
+    // Vaga: a empresa vê todas as suas; o profissional vê as abertas da sua
+    // atividade (o feed de ajudante não mostra vaga de motorista e vice-versa).
+    // O documento público não tem endereço exato nem contato.
+    match /vagas/{vagaId} {
+      allow read: if isAdmin()
+        || membroAtivo(resource.data.organizacaoId)
+        || (resource.data.status == 'aberta' && temAtividade(resource.data.atividadeExigida));
+      allow write: if false;
+
+      match /privado/{docId} {
+        allow read: if isAdmin() || membroDaEmpresaDaVaga(vagaId) || selecionadoNaVaga(vagaId);
+        allow write: if false;
+      }
+    }
+
+    // Candidatura: só o candidato e a empresa da vaga. Outro candidato não vê.
+    match /candidaturas/{candidaturaId} {
+      allow read: if isAdmin()
+        || (isAuthenticated() && resource.data.profissionalUid == request.auth.uid)
+        || membroAtivo(resource.data.organizacaoId);
       allow write: if false;
     }
 

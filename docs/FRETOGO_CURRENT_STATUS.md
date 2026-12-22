@@ -2,7 +2,18 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 22/12/2026, fase E2 concluída (T2, CAD-1 e CAD-2)
+## Última atualização: 22/12/2026, fase E3 (T3 concluída)
+
+**T3 (PR #30, empilhado sobre o #29)**: modelo de dados e regras de leitura de frota, vagas e candidaturas. Sem telas e sem Cloud Function nova.
+- `functions/lib/contratacoes.js`: tipos de vaga (`motorista` exige a atividade `motoristaSemVeiculo` e a capacidade `contrataMotorista`; `ajudante` exige `prestador` e `contrataAjudante`), estados e transições da vaga e da candidatura, id fixo da candidatura `{vagaId}_{uid}`. Sem valores nem taxas (fase E5).
+- `firestore.rules` (só leitura; o app não grava nada disso):
+  - `organizacoes/{id}/veiculos`: membro ativo da empresa e Torre.
+  - `organizacoes/{id}/motoristas/{uid}`: empresa, o próprio motorista e Torre.
+  - `vagas/{id}`: a empresa vê as suas (inclusive rascunho); o profissional vê só as **abertas da própria atividade** (ajudante não vê vaga de motorista e vice-versa). Sem endereço exato.
+  - `vagas/{id}/privado/local`: endereço e contato, só empresa e candidato **selecionado ou confirmado**.
+  - `candidaturas/{id}`: o candidato vê a sua; a empresa da vaga vê todas; outro candidato não vê.
+- Testes: 7 de regras (permitido, negado, isolamento entre empresas, consultas do feed) e 5 unitários. Regras 75/75, unitários 309/309, type-check sem erro novo. Controle negativo: tirar a exigência de atividade do feed faz 2 testes falharem.
+- **As regras novas só valem depois de publicadas pelo responsável**, junto com as dos grupos anteriores (`docs/integracao.md`).
 
 **CAD-2 (PR #29, empilhado sobre o #28)**: as três atividades profissionais separadas no `/inicio`.
 - "Fretes com meu veículo" (transportador; cadastro atual de `/motorista`, aprovação em `motoristas_cadastros`), "Serviços de ajudante" (`/perfil/prestador`) e, em "Trabalhar com o FRETOGO", o que a pessoa ainda pode ativar: "Transportador com veículo próprio" → `/motorista`, "Motorista para dirigir veículo de empresa" → **Em breve, sem link** (cadastro de CNH na fase E3/E4), "Ajudante em serviços operacionais" → `/perfil/prestador`.
@@ -29,9 +40,8 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 5. **Homologação**: criar o projeto Firebase de homologação e a credencial de teste do Mercado Pago (`FRETOGO_TEST_PLAN.md`), quando chegar a fase E5.
 
 ## Próximo passo exato
-Fase E3, tarefa T3: modelo de dados e regras (sem telas), branch nova a partir de `claude/cad2-atividades`.
-- Coleções novas, só o servidor grava: `organizacoes/{id}/veiculos`, `organizacoes/{id}/motoristas` (vínculo), `vagas` (+ `vagas/{id}/privado/local`), `candidaturas`.
-- Regras do Firestore: membro ativo lê a frota e os motoristas da própria empresa; vaga aberta é lida por profissional com a atividade certa, sem endereço exato (o endereço fica em `privado/local`, lido só pela empresa e pelo selecionado); candidatura lida só pelo candidato e pela empresa da vaga. Nada lê dado de outra empresa.
-- Regras puras em `functions/lib/contratacoes.js` (estados da vaga e da candidatura, sem valores nem taxas).
-- Testes de regras (permitido e negado, isolamento entre empresas) e unitários dos estados.
-- As regras só valem depois de publicadas pelo responsável.
+Fase E3, tarefa T4 (parte da empresa): frota e motoristas vinculados. Branch nova a partir de `claude/e3-t3-modelo`.
+- `functions/lib/habilitacao.js`: CNH exigida calculada a partir do veículo (peso e composição; nunca nome de categoria de frete). Regras em `docs/cadastro-veiculos-e-cnh.md`.
+- `functions/modulos/frota.js`: `salvarVeiculo`, `vincularMotoristaFrota`, `alterarVinculoMotoristaFrota` (exigem capacidade `prestaFrete` e papel com `org.editar`; veículo começa `pendente`, só a Torre aprova). Registrar no fim do `index.js`; atualizar a lista fixa de `tests/unit/functions-exports.test.ts` (decisão consciente: o deploy usa `--force`).
+- Telas `/empresa/:orgId/frota` e `/empresa/:orgId/motoristas` (o atalho "Minha frota" deixa de ser "Em breve").
+- Testes: unitários da CNH, integração das funções, telas em jsdom.

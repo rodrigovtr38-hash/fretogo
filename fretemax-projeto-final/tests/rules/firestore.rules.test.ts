@@ -686,3 +686,113 @@ describe('etapa 1.5: fretes da empresa e aparelhos', () => {
     await assertFails(setDoc(doc(db(DONO_A), 'auditoria_pagamentos/novo'), { tipo: 'forjado' }));
   });
 });
+
+// =========================================================
+// FASE E3 (T3): frota, vagas e candidaturas (só leitura pelo app)
+// =========================================================
+describe('fase E3 (T3): frota, vagas e candidaturas', () => {
+  const DONO_A = 'e3_dono_a';
+  const OPERADOR_A = 'e3_operador_a';
+  const SUSPENSO_A = 'e3_suspenso_a';
+  const DONO_B = 'e3_dono_b';
+  const AJUDANTE = 'e3_ajudante';
+  const AJUDANTE_2 = 'e3_ajudante_2';
+  const MOTORISTA_SV = 'e3_motorista_sem_veiculo';
+  const SEM_ATIVIDADE = 'e3_sem_atividade';
+  const MOTORISTA_FROTA = 'e3_motorista_frota';
+  const torre = () => env.authenticatedContext('torre', { admin: true }).firestore();
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const adm = ctx.firestore();
+      for (const org of ['org_e3_a', 'org_e3_b']) await setDoc(doc(adm, `organizacoes/${org}`), { razaoSocial: org });
+      const membros: Array<[string, string, string]> = [
+        ['org_e3_a', DONO_A, 'ativo'], ['org_e3_a', OPERADOR_A, 'ativo'], ['org_e3_a', SUSPENSO_A, 'suspenso'], ['org_e3_b', DONO_B, 'ativo'],
+      ];
+      for (const [org, uid, status] of membros) {
+        await setDoc(doc(adm, `organizacoes/${org}/membros/${uid}`), { uid, papel: uid === OPERADOR_A ? 'operador' : 'dono', status });
+      }
+      await setDoc(doc(adm, `usuarios/${AJUDANTE}`), { uid: AJUDANTE, atividades: { prestador: { status: 'pendente' } } });
+      await setDoc(doc(adm, `usuarios/${AJUDANTE_2}`), { uid: AJUDANTE_2, atividades: { prestador: { status: 'aprovado' } } });
+      await setDoc(doc(adm, `usuarios/${MOTORISTA_SV}`), { uid: MOTORISTA_SV, atividades: { motoristaSemVeiculo: { status: 'aprovado' } } });
+      await setDoc(doc(adm, `usuarios/${SEM_ATIVIDADE}`), { uid: SEM_ATIVIDADE });
+
+      await setDoc(doc(adm, 'organizacoes/org_e3_a/veiculos/v1'), { placa: 'ABC1D23', status: 'aprovado' });
+      await setDoc(doc(adm, `organizacoes/org_e3_a/motoristas/${MOTORISTA_FROTA}`), { uid: MOTORISTA_FROTA, status: 'ativo' });
+
+      const vaga = (organizacaoId: string, tipo: string, atividadeExigida: string, status: string) =>
+        ({ organizacaoId, tipo, atividadeExigida, status, cidade: 'Guarulhos', uf: 'SP' });
+      await setDoc(doc(adm, 'vagas/vaga_ajudante'), vaga('org_e3_a', 'ajudante', 'prestador', 'aberta'));
+      await setDoc(doc(adm, 'vagas/vaga_motorista'), vaga('org_e3_a', 'motorista', 'motoristaSemVeiculo', 'aberta'));
+      await setDoc(doc(adm, 'vagas/vaga_rascunho'), vaga('org_e3_a', 'ajudante', 'prestador', 'rascunho'));
+      await setDoc(doc(adm, 'vagas/vaga_b'), vaga('org_e3_b', 'ajudante', 'prestador', 'aberta'));
+      await setDoc(doc(adm, 'vagas/vaga_ajudante/privado/local'), { endereco: 'Rua Exemplo, 100', contato: '11900000000' });
+
+      await setDoc(doc(adm, `candidaturas/vaga_ajudante_${AJUDANTE}`), { vagaId: 'vaga_ajudante', organizacaoId: 'org_e3_a', profissionalUid: AJUDANTE, status: 'selecionada' });
+      await setDoc(doc(adm, `candidaturas/vaga_ajudante_${AJUDANTE_2}`), { vagaId: 'vaga_ajudante', organizacaoId: 'org_e3_a', profissionalUid: AJUDANTE_2, status: 'enviada' });
+    });
+  });
+
+  it('frota: membro ativo da empresa lê; outra empresa, suspenso e anônimo não; ninguém grava', async () => {
+    await assertSucceeds(getDocs(collection(db(OPERADOR_A), 'organizacoes/org_e3_a/veiculos')));
+    await assertSucceeds(getDoc(doc(torre(), 'organizacoes/org_e3_a/veiculos/v1')));
+    await assertFails(getDocs(collection(db(DONO_B), 'organizacoes/org_e3_a/veiculos')));
+    await assertFails(getDoc(doc(db(SUSPENSO_A), 'organizacoes/org_e3_a/veiculos/v1')));
+    await assertFails(getDoc(doc(db(), 'organizacoes/org_e3_a/veiculos/v1')));
+    await assertFails(setDoc(doc(db(DONO_A), 'organizacoes/org_e3_a/veiculos/v2'), { placa: 'XYZ9A87', status: 'aprovado' }));
+    await assertFails(updateDoc(doc(db(DONO_A), 'organizacoes/org_e3_a/veiculos/v1'), { status: 'aprovado' }));
+  });
+
+  it('motoristas da frota: a empresa e o próprio motorista leem; outra empresa não', async () => {
+    await assertSucceeds(getDoc(doc(db(DONO_A), `organizacoes/org_e3_a/motoristas/${MOTORISTA_FROTA}`)));
+    await assertSucceeds(getDoc(doc(db(MOTORISTA_FROTA), `organizacoes/org_e3_a/motoristas/${MOTORISTA_FROTA}`)));
+    await assertFails(getDoc(doc(db(DONO_B), `organizacoes/org_e3_a/motoristas/${MOTORISTA_FROTA}`)));
+    await assertFails(getDocs(collection(db(MOTORISTA_FROTA), 'organizacoes/org_e3_a/motoristas')));
+    await assertFails(setDoc(doc(db(MOTORISTA_FROTA), `organizacoes/org_e3_a/motoristas/${MOTORISTA_FROTA}`), { status: 'ativo' }));
+  });
+
+  it('feeds separados: ajudante vê vaga de ajudante, não de motorista; e vice-versa', async () => {
+    await assertSucceeds(getDoc(doc(db(AJUDANTE), 'vagas/vaga_ajudante')));
+    await assertFails(getDoc(doc(db(AJUDANTE), 'vagas/vaga_motorista')));
+    await assertSucceeds(getDoc(doc(db(MOTORISTA_SV), 'vagas/vaga_motorista')));
+    await assertFails(getDoc(doc(db(MOTORISTA_SV), 'vagas/vaga_ajudante')));
+    await assertFails(getDoc(doc(db(SEM_ATIVIDADE), 'vagas/vaga_ajudante')));
+    await assertFails(getDoc(doc(db(), 'vagas/vaga_ajudante')));
+  });
+
+  it('feed por consulta: só abertas da própria atividade', async () => {
+    const feed = (uid: string, atividade: string) => query(collection(db(uid), 'vagas'), where('status', '==', 'aberta'), where('atividadeExigida', '==', atividade));
+    await assertSucceeds(getDocs(feed(AJUDANTE, 'prestador')));
+    await assertSucceeds(getDocs(feed(MOTORISTA_SV, 'motoristaSemVeiculo')));
+    await assertFails(getDocs(feed(AJUDANTE, 'motoristaSemVeiculo')));
+    await assertFails(getDocs(query(collection(db(AJUDANTE), 'vagas'), where('atividadeExigida', '==', 'prestador'))));
+  });
+
+  it('rascunho só a empresa vê; empresa vê só as suas vagas', async () => {
+    await assertFails(getDoc(doc(db(AJUDANTE), 'vagas/vaga_rascunho')));
+    await assertSucceeds(getDoc(doc(db(OPERADOR_A), 'vagas/vaga_rascunho')));
+    await assertSucceeds(getDocs(query(collection(db(DONO_A), 'vagas'), where('organizacaoId', '==', 'org_e3_a'))));
+    await assertFails(getDocs(query(collection(db(DONO_B), 'vagas'), where('organizacaoId', '==', 'org_e3_a'))));
+    await assertFails(getDoc(doc(db(DONO_B), 'vagas/vaga_rascunho')));
+  });
+
+  it('endereço exato: empresa e selecionado veem; candidato não selecionado e outros não', async () => {
+    await assertSucceeds(getDoc(doc(db(DONO_A), 'vagas/vaga_ajudante/privado/local')));
+    await assertSucceeds(getDoc(doc(db(AJUDANTE), 'vagas/vaga_ajudante/privado/local')));
+    await assertFails(getDoc(doc(db(AJUDANTE_2), 'vagas/vaga_ajudante/privado/local')));
+    await assertFails(getDoc(doc(db(DONO_B), 'vagas/vaga_ajudante/privado/local')));
+    await assertFails(getDoc(doc(db(SUSPENSO_A), 'vagas/vaga_ajudante/privado/local')));
+  });
+
+  it('candidaturas: candidato vê só a sua; empresa da vaga vê todas; ninguém grava pelo app', async () => {
+    await assertSucceeds(getDoc(doc(db(AJUDANTE), `candidaturas/vaga_ajudante_${AJUDANTE}`)));
+    await assertFails(getDoc(doc(db(AJUDANTE), `candidaturas/vaga_ajudante_${AJUDANTE_2}`)));
+    await assertSucceeds(getDocs(query(collection(db(AJUDANTE), 'candidaturas'), where('profissionalUid', '==', AJUDANTE))));
+    await assertFails(getDocs(query(collection(db(AJUDANTE), 'candidaturas'), where('vagaId', '==', 'vaga_ajudante'))));
+    await assertSucceeds(getDocs(query(collection(db(OPERADOR_A), 'candidaturas'), where('organizacaoId', '==', 'org_e3_a'))));
+    await assertFails(getDocs(query(collection(db(DONO_B), 'candidaturas'), where('organizacaoId', '==', 'org_e3_a'))));
+    await assertFails(setDoc(doc(db(AJUDANTE_2), `candidaturas/vaga_b_${AJUDANTE_2}`), { vagaId: 'vaga_b', organizacaoId: 'org_e3_b', profissionalUid: AJUDANTE_2, status: 'enviada' }));
+    await assertFails(updateDoc(doc(db(AJUDANTE_2), `candidaturas/vaga_ajudante_${AJUDANTE_2}`), { status: 'selecionada' }));
+    await assertFails(setDoc(doc(db(DONO_A), 'vagas/vaga_nova'), { organizacaoId: 'org_e3_a', status: 'aberta', atividadeExigida: 'prestador' }));
+  });
+});
