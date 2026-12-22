@@ -1,0 +1,47 @@
+# FRETOGO: dados, permissões e arquivos
+
+## 1. Coleções que existem (regras em `fretemax-projeto-final/firestore.rules`)
+
+| Coleção | Para que serve | Quem grava |
+|---|---|---|
+| `fretes` (+ `secrets` com PINs) | Frete, preço, pagamento, despacho, viagem | Functions e `/api` (e campos limitados pelo app) |
+| `ofertas`, `motoristas_online` | Despacho e presença | Functions e motorista |
+| `chat` | Conversa do frete | Participantes |
+| `motoristas_cadastros` | Cadastro e aprovação do motorista (fonte da aprovação) | Motorista (sem status) e Torre |
+| `usuarios`, `organizacoes` (+ `membros`), `organizacoes_documentos`, `prestadores`, `verificacoes` | Cadastro único (1.1 a 1.4) | Só Functions |
+| `auditoria_cadastro`, `auditoria_pagamentos`, `dispositivos` | Auditoria e push | Só servidor; fechadas ao app |
+| `analytics_demand` | Demanda | — |
+| `clientes` | Antiga; sem regra | — (conflito conhecido) |
+
+## 2. Coleções novas (PROPOSTA, cada uma com regras "só servidor grava" e testes)
+
+| Coleção | Campos principais | Etapa |
+|---|---|---|
+| `veiculos/{id}` | dono {pessoa\|organizacao}, categoria (7), composicao, eixos, carroceria, pbtKg, capacidadeKg, placas, rntrc, documentos (caminhos), status | T4 |
+| `habilitacoes/{uid}` | cnhCategoria, ear, validade, toxicologicoValidade, cursos[], status | T4 |
+| `organizacoes/{id}/motoristas/{uid}` | vínculo, veiculosPermitidos, status | T4 |
+| `vagas/{id}` | tipo (motorista\|servico), contratante {orgId, publicadoPor}, local (área aproximada + endereço privado em subcoleção), período, turno, remuneração {forma, valor, bonus}, quantidade, requisitos (cnh, cursos, funções, esforço, EPI), comodidades, status | T5 |
+| `vagas/{id}/privado/local` | Endereço exato e contato (liberado só ao selecionado) | T5 |
+| `candidaturas/{id}` | vagaId, profissionalUid, status (enviada, selecionada, recusada, desistiu), compatibilidade | T5 |
+| `contratos/{id}` | vagaId, contratante, prestador {tipo, id}, termos (cópia), valores {profissional, taxa, total}, status | T5 |
+| `contratos/{id}/presencas/{dia}` | checkIn/checkOut (hora, local), foto (caminho), confirmação da empresa | T5 |
+| `avaliacoes/{id}` | de, para, modalidade, contratoId ou freteId, nota, comentário | T5 |
+| `propostas_frete/{id}` | freteId, prestador {tipo, id, veiculoId, motoristaUid}, valor, status | T6 |
+| `lancamentos_fretes`, `lancamentos_contratacoes` | Débito, taxa, repasse, estorno, separados por mercado | T8 |
+| `config/policies/*` | Tabelas de taxa por modalidade, versão | T8 |
+
+Campos novos em coleções existentes: `organizacoes.capacidades` (T2), `prestadores.turnos`, `.duracoes`, `.feriados` (CAD-3), `usuarios.contatoEmergencia` (T4). Nada é renomeado nem apagado.
+
+## 3. Estados
+
+- Frete: os estados atuais **não mudam**. Mural acrescenta `aguardando_propostas` (T6, PROPOSTA).
+- Vaga: `rascunho → aberta → selecionando → preenchida → em_execucao → concluida` (+ `cancelada`).
+- Contrato: `confirmado → em_execucao → aguardando_confirmacao → concluido → pago` (+ `cancelado`, `em_contestacao`).
+
+## 4. Arquivos: preservar, alterar, criar
+
+| Preservar (não mexer sem etapa própria) | Alterar | Criar |
+|---|---|---|
+| `functions/index.js` (fretes, despacho, PIN, GPS), `api/pagamento.js`, `api/webhook.js`, `api/reembolso.js`, `Cliente.tsx`, `Motorista.tsx`, `DriverActiveTrip.tsx`, `src/pwa/*`, rotas protegidas | `functions/lib/cadastro-regras.js` e `src/lib/permissoesOrganizacao.ts` (capacidades), `functions/modulos/cadastro.js`, `firestore.rules`, `src/pages/empresa/*` (menu por capacidade), `src/pages/perfil/PerfilPrestador.tsx` (passos), `src/pages/Inicio.tsx`, `src/routes/AppRoutes.tsx` | `functions/lib/habilitacao.js`, `functions/lib/contratacoes.js` (estados e valores), `functions/modulos/frota.js`, `functions/modulos/contratacoes.js`, `src/pages/profissional/*`, `src/pages/empresa/vagas/*`, `src/lib/contratacoes.ts` (cópia comparada por teste) |
+
+Cada Function nova muda a lista fixada em `tests/unit/functions-exports.test.ts` (hoje 46); a mudança é consciente, porque o deploy usa `--force`.
