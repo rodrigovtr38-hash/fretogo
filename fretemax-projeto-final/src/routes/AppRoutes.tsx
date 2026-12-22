@@ -9,6 +9,7 @@
 // NOVO: /entrar e /inicio, dentro do ContaLayout (conta única).
 // Etapa 1.4: perfil do prestador em /perfil/prestador.
 // Etapa 1.5: fretes da empresa em /empresa/:orgId/fretes.
+// Fase E3 (T4): /empresa/:orgId/frota, /empresa/:orgId/motoristas e /perfil/frotas.
 // Etapa COM-3: /fretes e /fretes/motoristas (páginas comerciais).
 // Etapa COM-4: /servicos e /servicos/prestadores (páginas comerciais).
 // Etapa COM-5: /empresas (conta única) e /ajuda (central de ajuda).
@@ -42,6 +43,9 @@ const EquipeEmpresa = lazy(() => import('../pages/empresa/EquipeEmpresa'));
 const DadosEmpresa = lazy(() => import('../pages/empresa/DadosEmpresa'));
 const FretesEmpresa = lazy(() => import('../pages/empresa/FretesEmpresa'));
 const PerfilPrestador = lazy(() => import('../pages/perfil/PerfilPrestador'));
+const FrotaEmpresa = lazy(() => import('../pages/empresa/FrotaEmpresa'));
+const MotoristasFrota = lazy(() => import('../pages/empresa/MotoristasFrota'));
+const MinhasFrotas = lazy(() => import('../pages/perfil/MinhasFrotas'));
 const PaginaCookies = lazy(() => import('../publico/paginas/Cookies'));
 const FretesEmpresas = lazy(() => import('../publico/paginas/FretesEmpresas'));
 const FretesMotoristas = lazy(() => import('../publico/paginas/FretesMotoristas'));
@@ -127,8 +131,12 @@ export default function AppRoutes() {
           <Route path="/empresa/:orgId/configuracoes" element={comRegistro(<DadosEmpresa modo="editar" />)} />
           {/* Etapa 1.5: fretes publicados em nome da empresa */}
           <Route path="/empresa/:orgId/fretes" element={comRegistro(<FretesEmpresa />)} />
+          {/* Fase E3 (T4): frota e motoristas vinculados */}
+          <Route path="/empresa/:orgId/frota" element={comRegistro(<FrotaEmpresa />)} />
+          <Route path="/empresa/:orgId/motoristas" element={comRegistro(<MotoristasFrota />)} />
           {/* Perfil do prestador de serviços operacionais (etapa 1.4) */}
           <Route path="/perfil/prestador" element={comRegistro(<PerfilPrestador />)} />
+          <Route path="/perfil/frotas" element={comRegistro(<MinhasFrotas />)} />
         </Route>
 
         {/* Links antigos */}

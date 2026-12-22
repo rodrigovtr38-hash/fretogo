@@ -3179,3 +3179,10 @@ Object.assign(exports, require('./modulos/cadastro')({
 Object.assign(exports, require('./modulos/dispositivos')({
   functions, admin, db, FieldValue, runtimeOpts,
 }));
+
+// Fase E3 (T4): frota da empresa e motoristas vinculados.
+Object.assign(exports, require('./modulos/frota')({
+  functions, admin, db, FieldValue, runtimeOpts,
+  // Convite para a frota: aviso no aparelho do motorista (melhor esforço).
+  enviarPush: sendPushInternal,
+}));

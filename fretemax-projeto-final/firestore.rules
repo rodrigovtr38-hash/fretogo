@@ -311,6 +311,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // FASE E3 (T4): índice de placas da frota (a mesma placa não fica ativa em
+    // duas empresas). Só as Functions de functions/modulos/frota.js usam.
+    match /frota_placas/{placa} {
+      allow read, write: if false;
+    }
+
     match /auditoria_cadastro/{registroId} {
       allow read, write: if false;
     }

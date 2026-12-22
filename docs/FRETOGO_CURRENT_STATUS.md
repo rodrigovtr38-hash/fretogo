@@ -2,7 +2,20 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 22/12/2026, fase E3 (T3 concluída)
+## Última atualização: 22/12/2026, fase E3 (T4 concluída)
+
+**T4 (PR #31, empilhado sobre o #30)**: frota da empresa, veículos e motoristas vinculados.
+- Servidor:
+  - `functions/lib/habilitacao.js`: CNH exigida calculada pelo veículo (moto → A; articulado → E, ou C se o reboque tiver menos de 6.000 kg informados; PBT acima de 3.500 kg → C; senão B). Quem atende quem: E atende B, C, D, E; C atende B, C; D atende B, D (D × C depende do jurídico). Exame toxicológico para C, D e E.
+  - `functions/lib/frota.js`: as 7 categorias com composições e eixos permitidos, placas por composição, carrocerias, validação completa do veículo (o navegador nunca define CNH nem status).
+  - `functions/modulos/frota.js` (5 Functions novas, exports de 46 para 51): `salvarVeiculoFrota`, `alterarVeiculoFrota`, `vincularMotoristaFrota`, `alterarVinculoMotoristaFrota`, `responderVinculoFrota`. Exigem `prestaFrete`; cadastro e vínculos só por dono e gestor (`org.editar`).
+  - Análise pela Torre: o veículo usa a fila de `verificacoes` (`alvo.tipo = 'veiculo'`) com o CRLV enviado por `enviarDocumentoVerificacao`; `decidirVerificacao` passou a aprovar e recusar veículo. Veículo novo, ou com placa, PBT, capacidade, eixos, carroceria ou RNTRC alterados, volta para `pendente` e exige CRLV novo.
+  - `frota_placas/{placa}`: índice do servidor; a mesma placa não fica ativa em duas empresas.
+  - Motorista vinculado: convite pelo e-mail de uma conta já registrada; o motorista aceita na própria conta informando categoria e validade da CNH (declarada, ainda não conferida). Pode estar em várias frotas (`usuarios/{uid}.frotasIds`), sem conta duplicada. `motoristas_cadastros` não é tocado.
+- Telas: `/empresa/:orgId/frota` (lista, cadastro com prévia da CNH, CRLV, editar, tirar de uso com confirmação), `/empresa/:orgId/motoristas` (convidar, suspender, reativar, desvincular com confirmação, "pode dirigir"), `/perfil/frotas` (aceitar com CNH, recusar, atualizar CNH, sair). Painel: "Minha frota" e "Motoristas da frota" deixaram de ser "Em breve". `/inicio` mostra "Motorista de frota" para quem tem convite ou vínculo. Torre: veículos na mesma fila de análise.
+- Regras: `frota_placas` fechado para todos.
+- Testes: integração 10 novos (89/89), unitários 18 novos (327/327), regras 1 novo (76/76), Functions 59/59, PWA 11/11, build ok, type-check sem erro novo. Controle negativo: mudar o limite de PBT da CNH B faz 2 testes falharem.
+- Limitações: CNH declarada (a conferência pela Torre entra com o cadastro de motorista sem veículo, T5); a hierarquia D × C depende do jurídico; o convite usa o push do perfil de motorista (se houver aparelho); ainda não há "Fretes para minha frota" (T6). As 5 Functions e a regra nova só chegam à produção depois do merge e da publicação manual das regras.
 
 **T3 (PR #30, empilhado sobre o #29)**: modelo de dados e regras de leitura de frota, vagas e candidaturas. Sem telas e sem Cloud Function nova.
 - `functions/lib/contratacoes.js`: tipos de vaga (`motorista` exige a atividade `motoristaSemVeiculo` e a capacidade `contrataMotorista`; `ajudante` exige `prestador` e `contrataAjudante`), estados e transições da vaga e da candidatura, id fixo da candidatura `{vagaId}_{uid}`. Sem valores nem taxas (fase E5).
@@ -33,15 +46,15 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 **T2 (PR #27)**: capacidades da empresa (ver `CLAUDE.md`, seção "Capacidades da empresa"). Empresa antiga lida de `papeis × modulos`, sem migração; unitários 299, Functions 59, integração 79, regras 68, PWA 11.
 
 ## Esperando o responsável
-1. **Aprovar o mapa (E1)**. Sem isso, nada estrutural começa.
+1. **Revisar e mesclar** os PRs empilhados, na ordem de `docs/integracao.md` (nada foi mesclado).
 2. **Decisões comerciais** CM1 a CM7 (`modelo-comercial-fretogo.md`), principalmente CM1: taxa de Fretes por fora.
 3. **Grupo 1 de merges**: resultado dos dois scripts de leitura (`auditar-categorias-motoristas.mjs` e `permissoes-admin.mjs consultar`) para liberar os PRs #3 e #4.
 4. **Google Cloud**: as cinco respostas de `FRETOGO_INTEGRATIONS.md` (APIs ativas, restrições, cotas, faturamento, contestação).
 5. **Homologação**: criar o projeto Firebase de homologação e a credencial de teste do Mercado Pago (`FRETOGO_TEST_PLAN.md`), quando chegar a fase E5.
 
 ## Próximo passo exato
-Fase E3, tarefa T4 (parte da empresa): frota e motoristas vinculados. Branch nova a partir de `claude/e3-t3-modelo`.
-- `functions/lib/habilitacao.js`: CNH exigida calculada a partir do veículo (peso e composição; nunca nome de categoria de frete). Regras em `docs/cadastro-veiculos-e-cnh.md`.
-- `functions/modulos/frota.js`: `salvarVeiculo`, `vincularMotoristaFrota`, `alterarVinculoMotoristaFrota` (exigem capacidade `prestaFrete` e papel com `org.editar`; veículo começa `pendente`, só a Torre aprova). Registrar no fim do `index.js`; atualizar a lista fixa de `tests/unit/functions-exports.test.ts` (decisão consciente: o deploy usa `--force`).
-- Telas `/empresa/:orgId/frota` e `/empresa/:orgId/motoristas` (o atalho "Minha frota" deixa de ser "Em breve").
-- Testes: unitários da CNH, integração das funções, telas em jsdom.
+Fase E3, tarefa T5: vagas de motorista sem veículo. Branch nova a partir de `claude/e3-t4-frota`.
+- Cadastro da atividade `motoristaSemVeiculo` (CNH com foto para a Torre conferir, experiência, região, disponibilidade), reaproveitando `verificacoes` e `functions/lib/habilitacao.js`.
+- `functions/modulos/contratacoes.js`: publicar vaga de motorista (exige `contrataMotorista`; veículo da empresa ou descrição do veículo, a CNH exigida vem do servidor), candidatar-se, selecionar, recusar. Sem valores nem taxas (E5).
+- Telas: `/empresa/:orgId/vagas` (publicar e acompanhar candidatos) e o feed de vagas do motorista, filtrado por `atividadeExigida`.
+- Testes: integração das funções, regras do feed, telas em jsdom.

@@ -116,7 +116,9 @@ describe('o que a empresa vê', () => {
       ['contratar_motorista', null],
       ['solicitar_ajudantes', null],
       ['oportunidades', '/empresa/org_a/fretes'],
-      ['minha_frota', null],
+      // Fase E3 (T4): frota e motoristas da frota já funcionam.
+      ['minha_frota', '/empresa/org_a/frota'],
+      ['motoristas_frota', '/empresa/org_a/motoristas'],
       ['fretes_frota', null],
       ['equipe', '/empresa/org_a/equipe'],
       ['financeiro', null],
@@ -127,6 +129,7 @@ describe('o que a empresa vê', () => {
 
   it('sem frota não aparece "Minha frota"; só frota não aparece "Publicar frete"', () => {
     expect(ids(org({ contrataFrete: true }))).not.toContain('minha_frota');
+    expect(ids(org({ contrataFrete: true }))).not.toContain('motoristas_frota');
     const soFrota = ids(org({ prestaFrete: true }));
     expect(soFrota).toContain('minha_frota');
     expect(soFrota).toContain('fretes_frota');

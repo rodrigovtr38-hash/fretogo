@@ -44,8 +44,10 @@ const TRANSICOES_CANDIDATURA = Object.freeze({
 /** Quem já pode ver o endereço exato da vaga. */
 const CANDIDATURA_COM_ENDERECO = Object.freeze(['selecionada', 'confirmada']);
 
-const ESTADOS_VEICULO = Object.freeze(['pendente', 'aprovado', 'recusado', 'inativo']);
-const ESTADOS_VINCULO_MOTORISTA = Object.freeze(['convidado', 'ativo', 'suspenso', 'removido']);
+// Análise da Torre do veículo; tirar de uso é o campo separado `ativo` (T4).
+const ESTADOS_VEICULO = Object.freeze(['pendente', 'aprovado', 'recusado']);
+// Vínculo do motorista com a frota: a empresa convida, o motorista aceita ou recusa.
+const ESTADOS_VINCULO_MOTORISTA = Object.freeze(['convidado', 'ativo', 'suspenso', 'recusado', 'removido']);
 
 function podeMudarVaga(de, para) {
   return Boolean(TRANSICOES_VAGA[de] && TRANSICOES_VAGA[de].includes(para));

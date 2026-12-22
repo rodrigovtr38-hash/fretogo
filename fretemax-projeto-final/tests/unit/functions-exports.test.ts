@@ -2,7 +2,7 @@
 // Teste de regressão: o arquivo functions/index.js carrega sem erro
 // e mantém exatamente as Cloud Functions exportadas: as 32 originais
 // (fretes, despacho, Torre), as 12 do cadastro único (etapas 1.1 a 1.4)
-// e as 2 dos aparelhos de notificação (etapa 1.5).
+// as 2 dos aparelhos de notificação (etapa 1.5) e as 5 da frota (fase E3, T4).
 // Remover ou renomear uma função quebraria o app e o deploy, porque o
 // deploy.yml usa --force e apagaria em produção a função que sumir do código.
 // Não chama nenhuma função e não acessa serviços externos.
@@ -69,7 +69,16 @@ const EXPORTS_DISPOSITIVOS = [
   'removerDispositivo',
 ];
 
-const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS].sort();
+// Fase E3 (T4): functions/modulos/frota.js. Só acrescenta; nenhuma função antiga sai.
+const EXPORTS_FROTA = [
+  'alterarVeiculoFrota',
+  'alterarVinculoMotoristaFrota',
+  'responderVinculoFrota',
+  'salvarVeiculoFrota',
+  'vincularMotoristaFrota',
+];
+
+const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA].sort();
 
 describe('Cloud Functions: contrato de exports', () => {
   let modulo: Record<string, unknown>;
@@ -85,7 +94,7 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 46 funções (32 originais + 12 do cadastro + 2 dos aparelhos)', () => {
+  it('exporta exatamente as 51 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota)', () => {
     expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
   });

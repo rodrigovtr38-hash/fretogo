@@ -44,6 +44,8 @@ export interface UsuarioResumo {
   nome: string | null;
   telefone: string | null;
   prestador: { habilitada: boolean; status: string } | null;
+  /** Fase E3 (T4): quantas empresas de frota convidaram ou vincularam a pessoa (usuarios.frotasIds). */
+  frotas?: number;
 }
 
 export interface ResumoConta {
@@ -76,10 +78,13 @@ const texto = (valor: unknown): string | null => (typeof valor === 'string' && v
 export function resumirUsuario(dados: Record<string, any> | null | undefined): UsuarioResumo | null {
   if (!dados) return null;
   const prestador = dados.atividades?.prestador;
+  const frotas = Array.isArray(dados.frotasIds) ? dados.frotasIds.filter((id: unknown) => typeof id === 'string').length : 0;
   return {
     nome: texto(dados.nome),
     telefone: texto(dados.telefone),
     prestador: prestador?.habilitada === true ? { habilitada: true, status: texto(prestador.status) || 'pendente' } : null,
+    // Só aparece quando há frota, para não mudar o resumo de quem não tem.
+    ...(frotas > 0 ? { frotas } : {}),
   };
 }
 
@@ -207,7 +212,18 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
     });
   }
 
-  // Empresas em que a pessoa é membro ativo.
+  // Fase E3 (T4): motorista vinculado à frota de uma ou mais empresas.
+  if ((conta.usuario?.frotas || 0) > 0) {
+    grupos.push({
+      id: 'frotas_motorista',
+      titulo: 'Motorista de frota',
+      descricao: 'Convites e empresas para as quais você dirige, na mesma conta.',
+      aviso: null,
+      acoes: [{ id: 'minhas_frotas', rotulo: 'Frotas em que dirijo', destino: '/perfil/frotas', situacao: 'disponivel' }],
+    });
+  }
+
+    // Empresas em que a pessoa é membro ativo.
   for (const org of conta.organizacoes) {
     if (org.statusMembro !== 'ativo') continue;
     const podePublicar = temPermissaoOrganizacao(org.papel, 'operacoes.publicar');
