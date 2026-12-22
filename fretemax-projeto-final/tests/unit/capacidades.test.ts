@@ -113,7 +113,8 @@ describe('o que a empresa vê', () => {
     const cartoes = cartoesDoPainel(org({ contrataFrete: true, contrataMotorista: true, contrataAjudante: true, prestaFrete: true }));
     expect(cartoes.map(c => [c.id, c.destino])).toEqual([
       ['publicar_frete', '/cliente?org=org_a'],
-      ['contratar_motorista', null],
+      // Fase E3 (T5): vagas de motorista sem veículo já funcionam.
+      ['contratar_motorista', '/empresa/org_a/vagas'],
       ['solicitar_ajudantes', null],
       ['oportunidades', '/empresa/org_a/fretes'],
       // Fase E3 (T4): frota e motoristas da frota já funcionam.
@@ -154,7 +155,7 @@ describe('o que a empresa vê', () => {
     };
     const grupo = opcoesDoInicio(conta).find(g => g.id === 'empresa:org_a')!;
     expect(grupo.acoes.map(a => [a.id, a.situacao])).toEqual([
-      ['contratar_motorista:org_a', 'em_breve'],
+      ['contratar_motorista:org_a', 'disponivel'],
       ['fretes_frota:org_a', 'em_breve'],
       ['area_empresa:org_a', 'disponivel'],
     ]);

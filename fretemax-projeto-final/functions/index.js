@@ -3186,3 +3186,10 @@ Object.assign(exports, require('./modulos/frota')({
   // Convite para a frota: aviso no aparelho do motorista (melhor esforço).
   enviarPush: sendPushInternal,
 }));
+
+// Fase E3 (T5): motorista sem veículo, vagas de motorista e candidaturas.
+Object.assign(exports, require('./modulos/vagas')({
+  functions, admin, db, FieldValue, runtimeOpts,
+  // Seleção e cancelamento: aviso no aparelho do motorista (melhor esforço).
+  enviarPush: sendPushInternal,
+}));

@@ -7,14 +7,14 @@
 
 import { createContext, useContext } from 'react';
 
-export type TipoCadastro = 'motorista' | 'prestador' | 'organizacao' | 'veiculo';
+export type TipoCadastro = 'motorista' | 'prestador' | 'organizacao' | 'veiculo' | 'motoristaSemVeiculo';
 
 export interface DocumentoNaFila { tipo: string; indice: number }
 
 /** Pedido de verificação de prestador, empresa ou veículo da frota (fase E3) aguardando a Torre. */
 export interface VerificacaoNaFila {
   id: string;
-  alvo: { tipo: 'prestador' | 'organizacao' | 'veiculo'; id: string; organizacaoId?: string };
+  alvo: { tipo: 'prestador' | 'organizacao' | 'veiculo' | 'motoristaSemVeiculo'; id: string; organizacaoId?: string };
   nome: string;
   /** Linhas de detalhe já prontas para mostrar (documento, região, funções…). */
   detalhes: { rotulo: string; valor: string }[];

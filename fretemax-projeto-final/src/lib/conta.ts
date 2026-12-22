@@ -46,6 +46,8 @@ export interface UsuarioResumo {
   prestador: { habilitada: boolean; status: string } | null;
   /** Fase E3 (T4): quantas empresas de frota convidaram ou vincularam a pessoa (usuarios.frotasIds). */
   frotas?: number;
+  /** Fase E3 (T5): cadastro de motorista sem veículo (usuarios.atividades.motoristaSemVeiculo). */
+  motoristaSemVeiculo?: { status: string };
 }
 
 export interface ResumoConta {
@@ -78,6 +80,7 @@ const texto = (valor: unknown): string | null => (typeof valor === 'string' && v
 export function resumirUsuario(dados: Record<string, any> | null | undefined): UsuarioResumo | null {
   if (!dados) return null;
   const prestador = dados.atividades?.prestador;
+  const semVeiculo = dados.atividades?.motoristaSemVeiculo;
   const frotas = Array.isArray(dados.frotasIds) ? dados.frotasIds.filter((id: unknown) => typeof id === 'string').length : 0;
   return {
     nome: texto(dados.nome),
@@ -85,6 +88,7 @@ export function resumirUsuario(dados: Record<string, any> | null | undefined): U
     prestador: prestador?.habilitada === true ? { habilitada: true, status: texto(prestador.status) || 'pendente' } : null,
     // Só aparece quando há frota, para não mudar o resumo de quem não tem.
     ...(frotas > 0 ? { frotas } : {}),
+    ...(semVeiculo?.habilitada === true ? { motoristaSemVeiculo: { status: texto(semVeiculo.status) || 'pendente' } } : {}),
   };
 }
 
@@ -212,6 +216,21 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
     });
   }
 
+  // Fase E3 (T5): motorista sem veículo (dirige o veículo da empresa).
+  if (conta.usuario?.motoristaSemVeiculo) {
+    const st = conta.usuario.motoristaSemVeiculo.status;
+    grupos.push({
+      id: 'motorista_sem_veiculo',
+      titulo: 'Motorista sem veículo',
+      descricao: 'Vagas para dirigir o veículo de empresas, por dia, viagem ou período.',
+      aviso: st === 'aprovado' ? null : st === 'recusado' ? 'Seu cadastro foi recusado. Veja o motivo e envie de novo.' : 'Seu cadastro está em análise. Você já pode ver as vagas.',
+      acoes: [
+        { id: 'vagas_motorista', rotulo: 'Vagas de motorista', destino: '/vagas/motorista', situacao: 'disponivel' },
+        { id: 'perfil_motorista_sem_veiculo', rotulo: 'Meu cadastro de motorista', destino: '/perfil/motorista-sem-veiculo', situacao: 'disponivel' },
+      ],
+    });
+  }
+
   // Fase E3 (T4): motorista vinculado à frota de uma ou mais empresas.
   if ((conta.usuario?.frotas || 0) > 0) {
     grupos.push({
@@ -234,7 +253,7 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
       acoes.push({ id: `publicar_frete:${org.id}`, rotulo: 'Publicar frete', destino: `/cliente?org=${org.id}`, situacao: 'disponivel' });
     }
     if (c.contrataMotorista && podePublicar) {
-      acoes.push({ id: `contratar_motorista:${org.id}`, rotulo: 'Contratar motorista', destino: null, situacao: 'em_breve' });
+      acoes.push({ id: `contratar_motorista:${org.id}`, rotulo: 'Contratar motorista', destino: `/empresa/${org.id}/vagas`, situacao: 'disponivel' });
     }
     if (c.contrataAjudante && podePublicar) {
       acoes.push({ id: `solicitar_servicos:${org.id}`, rotulo: 'Solicitar ajudantes', destino: null, situacao: 'em_breve' });
@@ -269,8 +288,8 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
   // Atividades que a pessoa ainda pode ativar (cada uma tem cadastro próprio).
   const habilitar: AcaoInicio[] = [];
   if (!conta.motorista) habilitar.push({ id: 'quero_fretes', rotulo: 'Transportador com veículo próprio', destino: '/motorista', situacao: 'disponivel' });
-  // Motorista sem veículo: o cadastro de CNH e experiência chega na fase E3/E4.
-  habilitar.push({ id: 'quero_dirigir', rotulo: 'Motorista para dirigir veículo de empresa', destino: null, situacao: 'em_breve' });
+  // Fase E3 (T5): cadastro de CNH e experiência do motorista sem veículo.
+  if (!conta.usuario?.motoristaSemVeiculo) habilitar.push({ id: 'quero_dirigir', rotulo: 'Motorista para dirigir veículo de empresa', destino: '/perfil/motorista-sem-veiculo', situacao: 'disponivel' });
   if (!conta.usuario?.prestador) habilitar.push({ id: 'quero_servicos', rotulo: 'Ajudante em serviços operacionais', destino: '/perfil/prestador', situacao: 'disponivel' });
   grupos.push({
     id: 'habilitar',

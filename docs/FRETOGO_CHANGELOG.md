@@ -35,3 +35,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #29 | E2/CAD-2: três atividades profissionais separadas no início | aberto |
 | #30 | E3/T3: modelo e regras de frota, vagas e candidaturas | aberto |
 | #31 | E3/T4: frota, veículos e motoristas vinculados | aberto |
+| #32 | E3/T5: motorista sem veículo, vagas de motorista e candidaturas | aberto |

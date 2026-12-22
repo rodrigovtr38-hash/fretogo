@@ -23,7 +23,7 @@ Mapa completo: `FRETOGO_PRODUCT_MAP.md` · telas: `FRETOGO_SCREEN_MAP.md` · dad
 | **E1** Projeto da experiência | Mapa do produto, telas, dados, protótipo | Este PR (#26) + `ux-arquitetura.md`, `consolidacao-mercados.md`, modalidades (#25) | Aprovado pelo responsável |
 | **E2** Contas e permissões | Capacidades da empresa, atividades da pessoa, menus adaptativos, cadastro em passos | T2, CAD-1, CAD-2 | Empresa antiga igual; nova escolhe capacidades; menu muda sozinho |
 | **E3** Ambiente empresa | Vagas de motorista e ajudante, frota, motoristas vinculados, candidatos, seleção | T3, T4, T5, T6, T9 | Ciclo até a seleção no emulador |
-|  | Andamento E3 (22/12/2026): T3 (PR #30) e T4 frota e motoristas vinculados (PR #31) prontos; seguem T5, T6 e T9 |  |  |
+|  | Andamento E3 (22/12/2026): T3 (PR #30), T4 frota e motoristas vinculados (PR #31) e T5 vagas de motorista sem veículo (PR #32) prontos; seguem T6 e T9 |  |  |
 | **E4** Ambiente profissional | `/profissional`, CNH, veículos, preferências em passos, feeds separados, candidaturas, contratos, check-in, avaliações | T4, T5, CAD-3, F2.1, F2.2 | Cada atividade vê só o seu feed; endereço só após seleção |
 | **E5** Pagamentos ⚠ | Oferta única, taxas por modalidade, liberação, cancelamento, estorno, extrato separado | T7, T8 | Testado com Mercado Pago de teste; fretes antigos intactos |
 | **E6** Experiência | Telas antigas no tema novo (UX-3 a UX-7), notificações, suporte, desempenho | UX-3..UX-7 | Lighthouse e acessibilidade; nenhuma tela no tema escuro antigo |

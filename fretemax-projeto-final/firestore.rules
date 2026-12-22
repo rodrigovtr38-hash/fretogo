@@ -311,6 +311,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // FASE E3 (T5): perfil do motorista sem veículo (CNH, experiência, região).
+    // Só a própria pessoa e a Torre leem; a empresa vê só o resumo gravado na
+    // candidatura. Grava só salvarPerfilMotoristaSemVeiculo e a Torre.
+    match /motoristas_sem_veiculo/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
     // FASE E3 (T4): índice de placas da frota (a mesma placa não fica ativa em
     // duas empresas). Só as Functions de functions/modulos/frota.js usam.
     match /frota_placas/{placa} {

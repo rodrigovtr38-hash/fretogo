@@ -22,7 +22,8 @@ import {
 import { Aviso, Selecao, estiloBotao } from '../pages/empresa/ui';
 
 const LIMITE_POR_PEDIDO = 10;
-const DOCUMENTOS_SO_DO_VEICULO: readonly TipoDocumento[] = ['crlv', 'rntrc'];
+// Fase E3 (T5): a foto da CNH do motorista sem veículo vai pela tela dele.
+const DOCUMENTOS_SO_DO_VEICULO: readonly TipoDocumento[] = ['crlv', 'rntrc', 'cnh'];
 
 export default function EnvioDocumentos({ alvo, aoEnviar }: {
   alvo: AlvoVerificacao;

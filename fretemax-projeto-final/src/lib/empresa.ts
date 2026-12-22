@@ -203,7 +203,7 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'capacidades'
       id: 'contratar_motorista',
       titulo: 'Contratar motorista',
       descricao: 'Motorista com a CNH certa para dirigir o veículo da empresa, por dia, viagem ou período.',
-      destino: null,
+      destino: `/empresa/${org.id}/vagas`,
     });
   }
   if (publica && c.contrataAjudante) {
