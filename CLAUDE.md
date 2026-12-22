@@ -126,6 +126,11 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - `criarFreteB2B` exige `contrataFrete`. Atalhos que ainda não existem (motorista, ajudantes, frota) aparecem "Em breve", sem link.
 - Cadastro da empresa em passos (CAD-1): `FormularioEmpresa.tsx` com `criacao` mostra 4 passos; a edição continua numa tela só. Rascunho só na memória (nunca em `localStorage`). `/empresa/nova?atividade=<capacidade,...>` marca opções; use `linkCadastroEmpresa(...)` para montar o link pelo login.
 
+## Frota, vagas e candidaturas (fase E3, tarefa T3)
+- Modelo em `functions/lib/contratacoes.js` (tipos de vaga, estados, id `{vagaId}_{uid}`); sem valores nem taxas até a E5.
+- Só o servidor grava `vagas`, `candidaturas`, `organizacoes/{id}/veiculos` e `/motoristas`. As regras liberam leitura: feed só de vagas abertas da atividade da pessoa (`atividadeExigida`), endereço exato em `vagas/{id}/privado/local` só para a empresa e o selecionado, candidatura só para o candidato e a empresa.
+- Consulta do feed precisa filtrar `status == 'aberta'` e `atividadeExigida == <atividade>`, senão as regras recusam.
+
 ## Modalidades de transporte (tarefa T1, só documentação; nada aprovado)
 - Fatos do código: a taxa de Fretes é 20% (leves) ou 15% (pesados), calculada sobre `bruto − pedágio` e **descontada do motorista**, em 4 cópias em `functions/index.js` (`criarFreteB2B`, `atualizarFreteB2B`, `reprecificarFreteB2B`, `recalcularAutoBid`). O preço de referência é tabela própria (`VEHICLE_FINANCE_CONFIG`), aceita ofertas a partir de 85% e **não compara com o piso da ANTT**.
 - Propostas em análise (não tratar como decisão): taxa por fora em todas as modalidades, regressiva em Fretes; M2 (motorista sem veículo) e ajudantes no mesmo motor de contratação por período; M3 (frota) como o lado prestador do mercado de Fretes; `capacidades` na organização sem apagar `papeis`/`modulos`.
