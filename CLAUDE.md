@@ -99,7 +99,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 51). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 57). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
@@ -138,6 +138,13 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - `frota_placas/{placa}` impede a mesma placa ativa em duas empresas; fechado nas regras.
 - Motorista da frota: convite por e-mail de conta registrada, aceite com CNH declarada (`conferida: false`), várias frotas pela mesma conta (`usuarios.frotasIds`). Nunca tocar em `motoristas_cadastros` por aqui.
 - Telas: `/empresa/:orgId/frota`, `/empresa/:orgId/motoristas`, `/perfil/frotas`; serviços pelo contexto `src/context/frotaContexto.ts` (real: `src/services/frotaService.ts`).
+
+## Motorista sem veículo e vagas de motorista (fase E3, tarefa T5)
+- Regras em `functions/lib/vagas-motorista.js` (cópia de `motivoDeInelegibilidade` e dos formulários em `src/lib/vagasMotorista.ts`, comparada em `tests/unit/vagas-motorista.test.tsx`). Functions em `functions/modulos/vagas.js`.
+- Cadastro próprio em `motoristas_sem_veiculo/{uid}` (só a pessoa e a Torre leem) e atividade `usuarios.atividades.motoristaSemVeiculo`. Não é `motoristas_cadastros` (transportador) nem `organizacoes/{id}/motoristas` (frota da T4): as três modalidades não se misturam.
+- A CNH só vale depois que a Torre aprova a foto (tipo `cnh`, fila de `verificacoes`, `alvo.tipo = 'motoristaSemVeiculo'`). Mudar categoria, validade ou EAR exige foto nova e volta para análise.
+- Vaga: CNH exigida pelo servidor (`habilitacao.js`); veículo da frota só aprovado e em uso; endereço só em `privado/local`. Publicar e decidir: `operacoes.publicar` + `contrataMotorista`. Candidatura uma por pessoa por vaga; a empresa vê só o resumo.
+- Telas: `/perfil/motorista-sem-veiculo`, `/vagas/motorista`, `/empresa/:orgId/vagas`; serviços pelo contexto `src/context/vagasContexto.ts` (real: `src/services/vagasService.ts`). Sem valores nem taxas até a E5.
 
 ## Modalidades de transporte (tarefa T1, só documentação; nada aprovado)
 - Fatos do código: a taxa de Fretes é 20% (leves) ou 15% (pesados), calculada sobre `bruto − pedágio` e **descontada do motorista**, em 4 cópias em `functions/index.js` (`criarFreteB2B`, `atualizarFreteB2B`, `reprecificarFreteB2B`, `recalcularAutoBid`). O preço de referência é tabela própria (`VEHICLE_FINANCE_CONFIG`), aceita ofertas a partir de 85% e **não compara com o piso da ANTT**.

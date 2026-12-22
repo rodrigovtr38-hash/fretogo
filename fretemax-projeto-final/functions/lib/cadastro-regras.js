@@ -43,6 +43,8 @@ const TIPOS_DOCUMENTO_VERIFICACAO = Object.freeze([
   'cartao_cnpj', 'contrato_social', 'documento_identidade', 'comprovante_endereco', 'certificado', 'outro',
   // Fase E3 (T4): documentos do veículo da frota.
   'crlv', 'rntrc',
+  // Fase E3 (T5): foto da CNH do motorista sem veículo (a Torre confere).
+  'cnh',
 ]);
 
 // Etapa 1.4: arquivos de documentos enviados pelo servidor (Admin SDK).

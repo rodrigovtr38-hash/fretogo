@@ -459,12 +459,15 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
 
       const { tipo, id } = verificacao.alvo;
       // Fase E3 (T4): veículo da frota (organizacoes/{orgId}/veiculos/{id}).
+      // Fase E3 (T5): motorista sem veículo (motoristas_sem_veiculo/{uid}).
       const alvoRef = tipo === 'veiculo'
         ? col.organizacoes().doc(exigirId(verificacao.alvo.organizacaoId, 'alvo.organizacaoId')).collection('veiculos').doc(id)
-        : tipo === 'organizacao' ? col.organizacoes().doc(id) : col.prestadores().doc(id);
+        : tipo === 'motoristaSemVeiculo' ? db.collection('motoristas_sem_veiculo').doc(id)
+          : tipo === 'organizacao' ? col.organizacoes().doc(id) : col.prestadores().doc(id);
+      const comAtividade = tipo === 'prestador' || tipo === 'motoristaSemVeiculo';
       const [alvoSnap, usuarioSnap] = await Promise.all([
         transaction.get(alvoRef),
-        tipo === 'prestador' ? transaction.get(col.usuarios().doc(id)) : Promise.resolve(null),
+        comAtividade ? transaction.get(col.usuarios().doc(id)) : Promise.resolve(null),
       ]);
       if (!alvoSnap.exists) throw new HttpsError('not-found', 'O cadastro verificado não existe mais.');
 
@@ -477,12 +480,19 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
           verificacao: { status: decisao, verificacaoId, motivo, atualizadaEm: agora },
           atualizadoEm: agora,
         });
+      } else if (tipo === 'motoristaSemVeiculo') {
+        // Aprovar é a Torre dizer que conferiu a CNH (categoria, validade e EAR).
+        transaction.update(alvoRef, {
+          verificacao: { status: decisao, verificacaoId, motivo, atualizadaEm: agora },
+          'cnh.conferida': decisao === 'aprovada',
+          atualizadoEm: agora,
+        });
       } else {
         transaction.update(alvoRef, { verificacao: { status: decisao, motivo, atualizadaEm: agora } });
       }
-      if (tipo === 'prestador' && usuarioSnap?.exists) {
+      if (comAtividade && usuarioSnap?.exists) {
         const atividades = { ...(usuarioSnap.data().atividades || {}) };
-        atividades.prestador = { habilitada: true, status: STATUS_ATIVIDADE_POR_VERIFICACAO[decisao] };
+        atividades[tipo] = { habilitada: true, status: STATUS_ATIVIDADE_POR_VERIFICACAO[decisao] };
         transaction.update(col.usuarios().doc(id), { atividades, atualizadoEm: agora });
       }
       auditar(transaction, { tipo: 'verificacao_decidida', verificacaoId, alvoChave: verificacao.alvoChave, decisao, uid: context.auth.uid });

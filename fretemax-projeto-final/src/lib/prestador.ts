@@ -14,7 +14,7 @@ export const UFS = [
   'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
   'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
 ] as const;
-export const TIPOS_DOCUMENTO_VERIFICACAO = ['cartao_cnpj', 'contrato_social', 'documento_identidade', 'comprovante_endereco', 'certificado', 'outro', 'crlv', 'rntrc'] as const;
+export const TIPOS_DOCUMENTO_VERIFICACAO = ['cartao_cnpj', 'contrato_social', 'documento_identidade', 'comprovante_endereco', 'certificado', 'outro', 'crlv', 'rntrc', 'cnh'] as const;
 export const TIPOS_ARQUIVO_DOCUMENTO = ['image/jpeg', 'image/png', 'application/pdf'] as const;
 export const TAMANHO_MAXIMO_DOCUMENTO = 4 * 1024 * 1024;
 
@@ -56,6 +56,7 @@ export const NOME_DOCUMENTO: Record<TipoDocumento, string> = {
   outro: 'Outro documento',
   crlv: 'CRLV do veículo',
   rntrc: 'Comprovante do RNTRC',
+  cnh: 'Foto da CNH',
 };
 
 /** Documentos que a tela sugere primeiro, por perfil. Nenhum é exigência legal (ver docs/documentos-por-perfil.md). */

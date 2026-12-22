@@ -38,8 +38,8 @@ const CATEGORIAS = [
   { id: 'bitrem', rotulo: 'Bitrem' },
 ];
 
-const NOME_TIPO = { motorista: 'Motorista', prestador: 'Prestador', organizacao: 'Empresa', veiculo: 'Veículo da frota' } as const;
-const ROTULO_DECISAO = { prestador: 'prestador', organizacao: 'empresa', veiculo: 'veículo' } as const;
+const NOME_TIPO = { motorista: 'Motorista', prestador: 'Prestador', organizacao: 'Empresa', veiculo: 'Veículo da frota', motoristaSemVeiculo: 'Motorista sem veículo' } as const;
+const ROTULO_DECISAO = { prestador: 'prestador', organizacao: 'empresa', veiculo: 'veículo', motoristaSemVeiculo: 'motorista sem veículo' } as const;
 
 const dataHora = (d: Date | null | undefined) => (d ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const nomeCategoria = (c?: string) => CATEGORIAS.find(x => x.id === (c || '').toLowerCase())?.rotulo || c || '—';

@@ -78,7 +78,17 @@ const EXPORTS_FROTA = [
   'vincularMotoristaFrota',
 ];
 
-const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA].sort();
+// Fase E3 (T5): motorista sem veículo, vagas e candidaturas (functions/modulos/vagas.js).
+const EXPORTS_VAGAS = [
+  'cancelarVagaMotorista',
+  'candidatarVagaMotorista',
+  'decidirCandidaturaMotorista',
+  'publicarVagaMotorista',
+  'responderCandidaturaMotorista',
+  'salvarPerfilMotoristaSemVeiculo',
+];
+
+const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA, ...EXPORTS_VAGAS].sort();
 
 describe('Cloud Functions: contrato de exports', () => {
   let modulo: Record<string, unknown>;
@@ -94,7 +104,7 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 51 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota)', () => {
+  it('exporta exatamente as 57 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas)', () => {
     expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
   });

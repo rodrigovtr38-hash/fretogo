@@ -135,16 +135,34 @@ describe('área inicial: opções por atividade', () => {
       organizacoes: [org(), org({ id: 'org_b', nome: 'Empresa B', papel: 'operador', modulos: { fretes: true, servicos: false } })],
       isAdmin: true,
     });
-    // CAD-2: "Trabalhar com o FRETOGO" continua oferecendo a atividade que falta (motorista sem veículo, em breve).
+    // CAD-2: "Trabalhar com o FRETOGO" continua oferecendo a atividade que falta (motorista sem veículo; disponível desde a T5).
     expect(ids(c)).toEqual(['fretes_motorista', 'servicos_prestador', 'empresa:org_a', 'empresa:org_b', 'habilitar', 'torre']);
-    expect(opcoesDoInicio(c).find(g => g.id === 'habilitar')!.acoes.map(a => [a.id, a.situacao])).toEqual([['quero_dirigir', 'em_breve']]);
+    expect(opcoesDoInicio(c).find(g => g.id === 'habilitar')!.acoes.map(a => [a.id, a.situacao])).toEqual([['quero_dirigir', 'disponivel']]);
+  });
+
+  it('T5: com o cadastro de motorista sem veículo, aparecem as vagas e some a opção de ativar', () => {
+    const c = conta({ usuario: { nome: 'Ana', telefone: '11988887777', prestador: null, motoristaSemVeiculo: { status: 'pendente' } } });
+    const g = opcoesDoInicio(c).find(x => x.id === 'motorista_sem_veiculo')!;
+    expect(g.aviso).toMatch(/em análise/);
+    expect(g.acoes.map(a => [a.id, a.destino, a.situacao])).toEqual([
+      ['vagas_motorista', '/vagas/motorista', 'disponivel'],
+      ['perfil_motorista_sem_veiculo', '/perfil/motorista-sem-veiculo', 'disponivel'],
+    ]);
+    expect(opcoesDoInicio(c).find(x => x.id === 'habilitar')!.acoes.map(a => a.id)).not.toContain('quero_dirigir');
+    const aprovado = conta({ usuario: { nome: 'Ana', telefone: '11988887777', prestador: null, motoristaSemVeiculo: { status: 'aprovado' } } });
+    expect(opcoesDoInicio(aprovado).find(x => x.id === 'motorista_sem_veiculo')!.aviso).toBeNull();
+  });
+
+  it('T5: o resumo só ganha motoristaSemVeiculo quando a atividade existe', () => {
+    expect(resumirUsuario({ nome: 'Ana', atividades: { motoristaSemVeiculo: { habilitada: true, status: 'aprovado' } } })).toMatchObject({ motoristaSemVeiculo: { status: 'aprovado' } });
+    expect(resumirUsuario({ nome: 'Ana' })).not.toHaveProperty('motoristaSemVeiculo');
   });
 
   it('CAD-2: as três atividades profissionais aparecem separadas, sem link para o que não existe', () => {
     const habilitar = opcoesDoInicio(conta()).find(g => g.id === 'habilitar')!;
     expect(habilitar.acoes.map(a => [a.rotulo, a.destino, a.situacao])).toEqual([
       ['Transportador com veículo próprio', '/motorista', 'disponivel'],
-      ['Motorista para dirigir veículo de empresa', null, 'em_breve'],
+      ['Motorista para dirigir veículo de empresa', '/perfil/motorista-sem-veiculo', 'disponivel'],
       ['Ajudante em serviços operacionais', '/perfil/prestador', 'disponivel'],
     ]);
     // Transportador antigo continua indo para o cadastro de /motorista, sem refazer nada.

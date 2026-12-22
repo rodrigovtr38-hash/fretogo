@@ -16,6 +16,8 @@ import { CadastroContexto } from './cadastroContexto';
 import { servicosCadastroFirebase } from '../services/cadastroService';
 import { FrotaContexto } from './frotaContexto';
 import { servicosFrotaFirebase } from '../services/frotaService';
+import { VagasContexto } from './vagasContexto';
+import { servicosVagasFirebase } from '../services/vagasService';
 
 export default function ContaLayout() {
   return (
@@ -23,7 +25,9 @@ export default function ContaLayout() {
       <EmpresaContexto.Provider value={servicosEmpresaFirebase}>
         <CadastroContexto.Provider value={servicosCadastroFirebase}>
           <FrotaContexto.Provider value={servicosFrotaFirebase}>
-            <Outlet />
+            <VagasContexto.Provider value={servicosVagasFirebase}>
+              <Outlet />
+            </VagasContexto.Provider>
           </FrotaContexto.Provider>
         </CadastroContexto.Provider>
       </EmpresaContexto.Provider>

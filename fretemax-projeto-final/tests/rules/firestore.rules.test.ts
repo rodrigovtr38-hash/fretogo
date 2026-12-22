@@ -751,6 +751,34 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
     await assertFails(setDoc(doc(db(MOTORISTA_FROTA), `organizacoes/org_e3_a/motoristas/${MOTORISTA_FROTA}`), { status: 'ativo' }));
   });
 
+  it('fase E3 (T5): perfil do motorista sem veículo só para ele e a Torre; ninguém grava', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `motoristas_sem_veiculo/${MOTORISTA_SV}`), { uid: MOTORISTA_SV, cnh: { categoria: 'E', conferida: true }, verificacao: { status: 'aprovada' } });
+    });
+    await assertSucceeds(getDoc(doc(db(MOTORISTA_SV), `motoristas_sem_veiculo/${MOTORISTA_SV}`)));
+    await assertSucceeds(getDoc(doc(torre(), `motoristas_sem_veiculo/${MOTORISTA_SV}`)));
+    await assertFails(getDoc(doc(db(DONO_A), `motoristas_sem_veiculo/${MOTORISTA_SV}`)));
+    await assertFails(getDoc(doc(db(AJUDANTE), `motoristas_sem_veiculo/${MOTORISTA_SV}`)));
+    await assertFails(getDocs(collection(db(DONO_A), 'motoristas_sem_veiculo')));
+    await assertFails(updateDoc(doc(db(MOTORISTA_SV), `motoristas_sem_veiculo/${MOTORISTA_SV}`), { 'cnh.conferida': true }));
+    await assertFails(setDoc(doc(db(AJUDANTE), `motoristas_sem_veiculo/${AJUDANTE}`), { uid: AJUDANTE, verificacao: { status: 'aprovada' } }));
+  });
+
+  it('fase E3 (T5): consultas das telas: vagas e candidaturas da empresa, feed e candidaturas do motorista', async () => {
+    // /empresa/:orgId/vagas
+    await assertSucceeds(getDocs(query(collection(db(OPERADOR_A), 'vagas'), where('organizacaoId', '==', 'org_e3_a'), where('tipo', '==', 'motorista'))));
+    await assertFails(getDocs(query(collection(db(DONO_B), 'vagas'), where('organizacaoId', '==', 'org_e3_a'), where('tipo', '==', 'motorista'))));
+    await assertSucceeds(getDocs(query(collection(db(DONO_A), 'candidaturas'), where('organizacaoId', '==', 'org_e3_a'), where('vagaId', '==', 'vaga_ajudante'))));
+    await assertFails(getDocs(query(collection(db(DONO_B), 'candidaturas'), where('organizacaoId', '==', 'org_e3_a'), where('vagaId', '==', 'vaga_ajudante'))));
+    // /vagas/motorista
+    const feed = (uid: string) => query(collection(db(uid), 'vagas'), where('status', '==', 'aberta'), where('atividadeExigida', '==', 'motoristaSemVeiculo'));
+    await assertSucceeds(getDocs(feed(MOTORISTA_SV)));
+    await assertFails(getDocs(feed(AJUDANTE)));
+    await assertFails(getDocs(feed(SEM_ATIVIDADE)));
+    await assertSucceeds(getDocs(query(collection(db(AJUDANTE), 'candidaturas'), where('profissionalUid', '==', AJUDANTE))));
+    await assertFails(getDocs(query(collection(db(AJUDANTE), 'candidaturas'), where('profissionalUid', '==', AJUDANTE_2))));
+  });
+
   it('fase E3 (T4): índice de placas fechado para todos, inclusive a Torre; motorista da frota não lê os veículos', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'frota_placas/ABC1D23'), { organizacaoId: 'org_e3_a', veiculoId: 'v1' });

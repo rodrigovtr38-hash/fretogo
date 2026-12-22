@@ -61,6 +61,21 @@ async function descreverAlvo(alvo: { tipo: string; id: string; organizacaoId?: s
       ],
     };
   }
+  // Fase E3 (T5): motorista sem veículo (a Torre lê motoristas_sem_veiculo pelas regras).
+  if (alvo.tipo === 'motoristaSemVeiculo') {
+    const m = (await getDoc(doc(db, 'motoristas_sem_veiculo', alvo.id))).data() || {};
+    const cnh = m.cnh || {};
+    const exp = (Array.isArray(m.categoriasExperiencia) ? m.categoriasExperiencia : []).map((c: string) => (NOME_CATEGORIA as Record<string, string>)[c] || c).join(', ');
+    const validade = typeof cnh.validade === 'string' ? cnh.validade.split('-').reverse().join('/') : '—';
+    return {
+      nome: texto(m.nome) || await nomeDoUsuario(alvo.id),
+      detalhes: [
+        { rotulo: 'CNH declarada', valor: `${texto(cnh.categoria) || '—'} · validade ${validade} · EAR ${cnh.ear === true ? 'sim' : 'não'}` },
+        { rotulo: 'Experiência', valor: `${Number(m.experienciaAnos) || 0} ano(s)${exp ? ` · ${exp}` : ''}` },
+        { rotulo: 'Região', valor: m.regiao ? `${texto(m.regiao.cidade) || '—'}/${texto(m.regiao.uf) || '—'} · até ${Number(m.raioKm) || 0} km` : '—' },
+      ],
+    };
+  }
   if (alvo.tipo === 'organizacao') {
     const org = (await getDoc(doc(db, 'organizacoes', alvo.id))).data() || {};
     const papeis = selosDasCapacidades(capacidadesDaOrganizacao(org)).join(', ');

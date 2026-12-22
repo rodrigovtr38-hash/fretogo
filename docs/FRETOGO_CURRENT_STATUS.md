@@ -2,7 +2,20 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 22/12/2026, fase E3 (T4 concluída)
+## Última atualização: 22/12/2026, fase E3 (T5 concluída)
+
+**T5 (PR #32, empilhado sobre o #31)**: motorista sem veículo, vagas de motorista, feed exclusivo, candidaturas e seleção. Sem valores nem taxas (fase E5).
+- Servidor:
+  - `functions/lib/vagas-motorista.js`: validação do perfil (CNH com B, C, D ou E, validade, EAR, experiência, as 7 categorias já dirigidas, região, distância, dias), validação da vaga (título, veículo da frota ou descrito, cidade/UF, endereço, datas até 1 ano, horário, 1 a 50 motoristas, experiência mínima, EAR) e `motivoDeInelegibilidade` (cadastro aprovado, CNH conferida pela Torre, CNH válida até o fim da vaga, categoria que atende a exigida, EAR, experiência).
+  - `functions/modulos/vagas.js` (6 Functions novas, exports de 51 para 57): `salvarPerfilMotoristaSemVeiculo`, `publicarVagaMotorista`, `cancelarVagaMotorista`, `candidatarVagaMotorista`, `decidirCandidaturaMotorista`, `responderCandidaturaMotorista`.
+  - Cadastro em `motoristas_sem_veiculo/{uid}` (regras: só a pessoa e a Torre leem; ninguém grava pelo app) e atividade `usuarios.atividades.motoristaSemVeiculo`. A foto da CNH (tipo de documento novo `cnh`) vai para a fila de `verificacoes` (`alvo.tipo = 'motoristaSemVeiculo'`); `decidirVerificacao` aprova ou recusa e só a aprovação marca `cnh.conferida`. Mudar categoria, validade ou EAR, ou reenviar depois de recusa, exige foto nova e volta para análise; mudar região, dias ou experiência, não.
+  - Vaga: CNH exigida e exame toxicológico calculados pelo servidor (`habilitacao.js`, o mesmo da T4). Veículo da frota só se aprovado e em uso, com os dados técnicos copiados da frota. Endereço e contato só em `vagas/{id}/privado/local`.
+  - Publicar, selecionar, recusar e cancelar: dono, gestor e operador (`operacoes.publicar`), empresa não suspensa, com `contrataMotorista`. Financeiro só consulta.
+  - Candidatura `{vagaId}_{uid}`: uma por pessoa por vaga; quem é da equipe da empresa não se candidata; a empresa vê só o resumo (nome, CNH, EAR, experiência, região, apresentação), nunca CPF nem documentos. Seleção até a quantidade; ao completar, a vaga fica "Preenchida"; desistência de selecionado reabre. Cancelar a vaga encerra as candidaturas ativas. Avisos por push (melhor esforço).
+  - Modalidades separadas: `motoristas_cadastros` (transportador) e a frota da T4 (`organizacoes/{id}/motoristas`, `frotasIds`) não são tocados; o feed só mostra vagas com `atividadeExigida == 'motoristaSemVeiculo'`.
+- Telas: `/perfil/motorista-sem-veiculo` (cadastro, foto da CNH, situação, motivo da recusa), `/vagas/motorista` (feed com filtro por estado e "só as que posso", motivo quando não pode, "Tenho interesse", minhas candidaturas, confirmar, desistir com confirmação, endereço depois da seleção) e `/empresa/:orgId/vagas` (publicar com prévia da CNH, vagas, candidatos, selecionar, não selecionar, cancelar com confirmação). Painel: "Contratar motorista" deixou de ser "Em breve". `/inicio`: grupo "Motorista sem veículo" e "Motorista para dirigir veículo de empresa" passou a levar ao cadastro. Torre: "Motorista sem veículo" na mesma fila de análise.
+- Testes: integração 11 novos (100/100), unitários 15 novos (342/342), regras 2 novos (78/78), Functions 59/59, PWA 11/11, build ok, type-check sem erro novo. Controle negativo: desligar a conferência da categoria da CNH faz 1 teste unitário e 1 de integração falharem.
+- Limitações: sem valores, pagamento e taxa (E5, depende de CM1 a CM7); EAR e D × C dependem do jurídico; sem filtro por distância real (só estado e o raio declarado); push só se houver aparelho registrado; sem contrato, check-in ou avaliação (E4). As 6 Functions e as regras novas só chegam à produção depois do merge e da publicação manual das regras.
 
 **T4 (PR #31, empilhado sobre o #30)**: frota da empresa, veículos e motoristas vinculados.
 - Servidor:
@@ -53,8 +66,7 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 5. **Homologação**: criar o projeto Firebase de homologação e a credencial de teste do Mercado Pago (`FRETOGO_TEST_PLAN.md`), quando chegar a fase E5.
 
 ## Próximo passo exato
-Fase E3, tarefa T5: vagas de motorista sem veículo. Branch nova a partir de `claude/e3-t4-frota`.
-- Cadastro da atividade `motoristaSemVeiculo` (CNH com foto para a Torre conferir, experiência, região, disponibilidade), reaproveitando `verificacoes` e `functions/lib/habilitacao.js`.
-- `functions/modulos/contratacoes.js`: publicar vaga de motorista (exige `contrataMotorista`; veículo da empresa ou descrição do veículo, a CNH exigida vem do servidor), candidatar-se, selecionar, recusar. Sem valores nem taxas (E5).
-- Telas: `/empresa/:orgId/vagas` (publicar e acompanhar candidatos) e o feed de vagas do motorista, filtrado por `atividadeExigida`.
-- Testes: integração das funções, regras do feed, telas em jsdom.
+Fase E3, tarefa T6: "Fretes para minha frota". Branch nova a partir de `claude/e3-t5-vagas-motorista`.
+- A empresa com `prestaFrete` vê os fretes abertos compatíveis com os veículos aprovados da frota (categoria e capacidade) e manifesta interesse em nome da organização, escolhendo veículo e motorista vinculado que atenda a CNH exigida.
+- Reaproveitar o fluxo de aceite atual do frete sem mudar preço, comissão, pagamento ou despacho; o que depender de proposta/negociação (mural, F2) fica para a fase 2.
+- Depois: T9 (vagas de ajudante, reaproveitando `vagas`/`candidaturas` e o perfil do prestador).

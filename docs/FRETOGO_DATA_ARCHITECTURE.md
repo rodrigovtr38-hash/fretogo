@@ -70,3 +70,15 @@ Tudo gravado só pelas Functions de `functions/modulos/frota.js`.
 | `frota_placas/{placa}` | índice do servidor: `organizacaoId`, `veiculoId` (regras: tudo negado) |
 | `verificacoes/{id}` com `alvo {tipo: 'veiculo', id, organizacaoId}` | análise do veículo pela Torre, com o CRLV como caminho interno |
 
+## Implementado na T5 (PR #32)
+Tudo gravado só pelas Functions de `functions/modulos/vagas.js`. Sem valores nem taxas (E5).
+
+| Caminho | Campos principais |
+|---|---|
+| `motoristas_sem_veiculo/{uid}` | `uid`, `nome`, `cnh {categoria, validade, ear, conferida}`, `experienciaAnos`, `categoriasExperiencia[]` (das 7), `regiao {cidade, uf}`, `raioKm`, `dias[]`, `apresentacao`, `verificacao {status, verificacaoId, motivo}` (regras: lê só a pessoa e a Torre) |
+| `usuarios/{uid}.atividades.motoristaSemVeiculo` | `{habilitada, status}`; libera o feed de vagas de motorista nas regras |
+| `verificacoes/{id}` com `alvo {tipo: 'motoristaSemVeiculo', id: uid}` | conferência da foto da CNH (tipo de documento `cnh`) pela Torre; só a aprovação marca `cnh.conferida` |
+| `vagas/{id}` (tipo `motorista`) | `atividadeExigida: 'motoristaSemVeiculo'`, `organizacaoId`, `organizacaoNome`, `status`, `titulo`, `descricao`, `cidade`, `uf`, `inicio`, `fim`, `dias`, `horario`, `quantidade`, `selecionados`, `candidatos`, `experienciaMinimaAnos`, `exigeEar`, `requisitos`, `veiculo {veiculoId, categoria, composicao, eixos, carroceria, pbtKg, pbtAcopladoKg}`, `cnhExigida` e `exigeToxicologico` (servidor), autor e datas |
+| `vagas/{id}/privado/local` | `endereco`, `contato` (só empresa e selecionado) |
+| `candidaturas/{vagaId}_{uid}` | `vagaId`, `organizacaoId`, `profissionalUid`, `tipo`, `status`, `perfil` (resumo: nome, CNH, EAR, experiência, região, apresentação; nunca CPF nem documento), `vaga` (resumo para a lista do motorista), `decididoPor`, `decididoEm` |
+
