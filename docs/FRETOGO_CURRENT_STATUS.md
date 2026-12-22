@@ -2,7 +2,14 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 22/12/2026, fase E2 (T2 e CAD-1 concluídas)
+## Última atualização: 22/12/2026, fase E2 concluída (T2, CAD-1 e CAD-2)
+
+**CAD-2 (PR #29, empilhado sobre o #28)**: as três atividades profissionais separadas no `/inicio`.
+- "Fretes com meu veículo" (transportador; cadastro atual de `/motorista`, aprovação em `motoristas_cadastros`), "Serviços de ajudante" (`/perfil/prestador`) e, em "Trabalhar com o FRETOGO", o que a pessoa ainda pode ativar: "Transportador com veículo próprio" → `/motorista`, "Motorista para dirigir veículo de empresa" → **Em breve, sem link** (cadastro de CNH na fase E3/E4), "Ajudante em serviços operacionais" → `/perfil/prestador`.
+- Os botões de ação continuam com os mesmos nomes e destinos ("Encontrar fretes" → `/motorista`); motorista antigo entra sem refazer nada.
+- Arquivo: `src/lib/conta.ts`; testes `conta.test.ts` e `navegacao.test.tsx`. Unitários 304/304, integração 79/79, PWA 11/11, build ok, type-check sem erro novo.
+
+**Critério da E2 no plano mestre**: empresa antiga igual (lida de `papeis × modulos`, testado); empresa nova escolhe capacidades (testado no servidor e na tela); o menu muda sozinho conforme capacidades e atividades (painel, início). Cumprido nos PRs #27, #28 e #29.
 
 **CAD-1 (PR #28, empilhado sobre o #27)**: cadastro da empresa em 4 passos.
 - `/empresa/nova`: 1. Empresa (documento e nome), 2. Contato (telefone e endereço), 3. Atividades (capacidades), 4. Revisar. Barra de progresso e "Etapa X de 4".
@@ -22,10 +29,9 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 5. **Homologação**: criar o projeto Firebase de homologação e a credencial de teste do Mercado Pago (`FRETOGO_TEST_PLAN.md`), quando chegar a fase E5.
 
 ## Próximo passo exato
-Fase E2, tarefa CAD-2: atividades do profissional (fecha a E2). Branch nova a partir de `claude/cad1-empresa-passos`.
-- No `/inicio`, cada atividade do profissional (transportador com veículo, motorista sem veículo, ajudante) aparece com a situação (ativa, em análise, ativar), como no protótipo.
-- "Ativar" leva ao cadastro daquela atividade: transportador e motorista usam o cadastro atual de `/motorista` (preservado, sem refazer nada para quem já tem); ajudante usa `/perfil/prestador`.
-- Motorista sem veículo ainda não tem cadastro próprio (depende de T3/T4, CNH): aparece "Em breve", sem link.
-- Arquivos: `src/lib/conta.ts` (`opcoesDoInicio`), `src/pages/Inicio.tsx`, testes de `conta.test.ts` e `navegacao.test.tsx`. Sem mudança no servidor.
-- Pronto quando: cada pessoa vê as três atividades com a situação certa; motorista antigo entra sem refazer nada; nenhum link para tela inexistente.
-Depois da E2: fase E3 começando por T3 (modelo de dados e regras de veículos, vínculo de motoristas, vagas e candidaturas).
+Fase E3, tarefa T3: modelo de dados e regras (sem telas), branch nova a partir de `claude/cad2-atividades`.
+- Coleções novas, só o servidor grava: `organizacoes/{id}/veiculos`, `organizacoes/{id}/motoristas` (vínculo), `vagas` (+ `vagas/{id}/privado/local`), `candidaturas`.
+- Regras do Firestore: membro ativo lê a frota e os motoristas da própria empresa; vaga aberta é lida por profissional com a atividade certa, sem endereço exato (o endereço fica em `privado/local`, lido só pela empresa e pelo selecionado); candidatura lida só pelo candidato e pela empresa da vaga. Nada lê dado de outra empresa.
+- Regras puras em `functions/lib/contratacoes.js` (estados da vaga e da candidatura, sem valores nem taxas).
+- Testes de regras (permitido e negado, isolamento entre empresas) e unitários dos estados.
+- As regras só valem depois de publicadas pelo responsável.

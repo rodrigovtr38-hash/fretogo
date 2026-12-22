@@ -278,7 +278,7 @@ describe('área inicial', () => {
     abrir('/inicio');
     await screen.findByText('Olá, Ana');
     const titulos = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(titulos).toEqual(['Encontrar fretes', 'Encontrar serviços', 'Empresa A', 'RR Operações', 'Torre de Controle']);
+    expect(titulos).toEqual(['Fretes com meu veículo', 'Serviços de ajudante', 'Empresa A', 'RR Operações', 'Trabalhar com o FRETOGO', 'Torre de Controle']);
     // Só um "Publicar frete": o financeiro da RR Operações não publica.
     expect(screen.getAllByRole('link', { name: 'Publicar frete' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Abrir Torre de Controle' }).getAttribute('href')).toBe('/admin');

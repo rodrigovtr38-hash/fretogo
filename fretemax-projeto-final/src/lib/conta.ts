@@ -170,13 +170,17 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
 
   const grupos: GrupoInicio[] = [];
 
-  // Motorista: a aprovação continua vindo de motoristas_cadastros.
+  // CAD-2: três atividades profissionais, cada uma com o seu cadastro e o seu feed:
+  //   transportador com veículo próprio (motoristas_cadastros, o cadastro atual de /motorista),
+  //   motorista sem veículo (dirige o veículo da empresa; cadastro na fase E3/E4),
+  //   ajudante (prestadores/{uid}, perfil de /perfil/prestador).
+  // Transportador: a aprovação continua vindo de motoristas_cadastros.
   if (conta.motorista) {
     const { situacao, aviso } = situacaoDoStatus(conta.motorista.status);
     grupos.push({
       id: 'fretes_motorista',
-      titulo: 'Encontrar fretes',
-      descricao: 'Fretes compatíveis com o seu veículo.',
+      titulo: 'Fretes com meu veículo',
+      descricao: 'Transportador: fretes compatíveis com o seu veículo.',
       aviso,
       acoes: [{
         id: 'encontrar_fretes',
@@ -192,8 +196,8 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
     const { aviso } = situacaoDoStatus(conta.usuario.prestador.status);
     grupos.push({
       id: 'servicos_prestador',
-      titulo: 'Encontrar serviços',
-      descricao: 'Serviços perto de você, conforme sua região, função e disponibilidade.',
+      titulo: 'Serviços de ajudante',
+      descricao: 'Carga, descarga e outras operações perto de você, conforme sua região, função e disponibilidade.',
       aviso,
       acoes: [
         { id: 'encontrar_servicos', rotulo: 'Encontrar serviços', destino: null, situacao: 'em_breve' },
@@ -246,13 +250,19 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
     });
   }
 
-  // Atividades que a pessoa ainda pode habilitar.
+  // Atividades que a pessoa ainda pode ativar (cada uma tem cadastro próprio).
   const habilitar: AcaoInicio[] = [];
-  if (!conta.motorista) habilitar.push({ id: 'quero_fretes', rotulo: 'Quero trabalhar com fretes', destino: '/motorista', situacao: 'disponivel' });
-  if (!conta.usuario?.prestador) habilitar.push({ id: 'quero_servicos', rotulo: 'Quero trabalhar em serviços', destino: '/perfil/prestador', situacao: 'disponivel' });
-  if (habilitar.length) {
-    grupos.push({ id: 'habilitar', titulo: 'Trabalhar com o FRETOGO', descricao: 'Você pode ter mais de uma atividade na mesma conta.', aviso: null, acoes: habilitar });
-  }
+  if (!conta.motorista) habilitar.push({ id: 'quero_fretes', rotulo: 'Transportador com veículo próprio', destino: '/motorista', situacao: 'disponivel' });
+  // Motorista sem veículo: o cadastro de CNH e experiência chega na fase E3/E4.
+  habilitar.push({ id: 'quero_dirigir', rotulo: 'Motorista para dirigir veículo de empresa', destino: null, situacao: 'em_breve' });
+  if (!conta.usuario?.prestador) habilitar.push({ id: 'quero_servicos', rotulo: 'Ajudante em serviços operacionais', destino: '/perfil/prestador', situacao: 'disponivel' });
+  grupos.push({
+    id: 'habilitar',
+    titulo: 'Trabalhar com o FRETOGO',
+    descricao: 'Ative quantas atividades quiser na mesma conta. Cada uma tem cadastro e oportunidades próprios.',
+    aviso: null,
+    acoes: habilitar,
+  });
 
   if (conta.isAdmin) {
     grupos.push({
