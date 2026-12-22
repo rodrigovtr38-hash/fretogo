@@ -11,7 +11,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - Cloud Functions v1: `fretemax-projeto-final/functions/index.js` (fretes, despacho, Torre) e `functions/modulos/*.js` (módulos novos, registrados no fim do `index.js` com `Object.assign(exports, ...)`).
 - Regras puras e testáveis: `functions/lib/*.js`.
 - API na Vercel (Mercado Pago): `fretemax-projeto-final/api/`.
-- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`, `andamento.md`, `integracao.md`).
+- Documentação de decisões: `docs/` (`decisoes-comerciais.md`, `auditoria-0.4.md`, `modelo-dados-1.1.md`, `homologacao-pwa.md`, `proposta-home-publica.md`, `documentos-por-perfil.md`, `ux-arquitetura.md`, `descoberta-comercial.md`, `consolidacao-mercados.md`, `andamento.md`, `integracao.md`, e os da etapa de modalidades: `modalidades-transporte.md`, `cadastro-veiculos-e-cnh.md`, `classificacao-antt.md`, `modelo-comercial-fretogo.md`, `modelo-financeiro.md`, `arquitetura-mercados.md`, `plano-implementacao.md`).
 
 ## Rotas e conta única (etapa 1.2)
 - Mapa de rotas: `src/routes/AppRoutes.tsx` (o `App.tsx` só faz o bootstrap). Cada área é carregada sob demanda (`React.lazy`); a Home fica no pacote principal.
@@ -112,6 +112,12 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - **Papéis na organização**: dono, gestor, operador, financeiro (matriz em `functions/lib/cadastro-regras.js`). Motorista e prestador autônomos atuam sem organização. CNPJ não é exigido do prestador.
 - **Documentos privados**: guardar caminho interno do Storage (`verificacoes/{uid}/...`), nunca URL de download. As regras do Storage não estão no repositório: não adicionar `storage.rules` ao `firebase.json` sem conhecer as regras do painel.
 - **Módulos de negócio separados**: estados, contratos, cálculos, taxas e lançamentos financeiros de Fretes e de Serviços nunca se misturam; a infraestrutura (identidade, organizações, notificações, suporte, Torre) é compartilhada.
+
+## Modalidades de transporte (etapa E1, só documentação; nada aprovado)
+- Fatos do código: a taxa de Fretes é 20% (leves) ou 15% (pesados), calculada sobre `bruto − pedágio` e **descontada do motorista**, em 4 cópias em `functions/index.js` (`criarFreteB2B`, `atualizarFreteB2B`, `reprecificarFreteB2B`, `recalcularAutoBid`). O preço de referência é tabela própria (`VEHICLE_FINANCE_CONFIG`), aceita ofertas a partir de 85% e **não compara com o piso da ANTT**.
+- Propostas em análise (não tratar como decisão): taxa por fora em todas as modalidades, regressiva em Fretes; M2 (motorista sem veículo) e ajudantes no mesmo motor de contratação por período; M3 (frota) como o lado prestador do mercado de Fretes; `capacidades` na organização sem apagar `papeis`/`modulos`.
+- CNH nunca é nome de categoria de frete; a CNH exigida é calculada pelo servidor a partir do veículo. As 7 categorias comerciais continuam.
+- Mudança de taxa, piso ANTT ou créditos: só com aprovação específica (decisões CM1 a CM7 em `docs/modelo-comercial-fretogo.md`).
 
 ## Conflitos conhecidos (não resolvidos)
 - `clientes/{uid}` continua sem regra. Desde a etapa 1.5 o token de push do cliente vai para `dispositivos`; o `Cliente.tsx` ainda tenta ler `clientes/{uid}` na checagem de QA (falha silenciosa, comportamento anterior).

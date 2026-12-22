@@ -1,6 +1,6 @@
 # FRETOGO: andamento geral
 
-Registro único do estado do projeto. Atualizado a cada etapa. Última atualização: consolidação operacional (21/12/2026).
+Registro único do estado do projeto. Atualizado a cada etapa. Última atualização: modalidades de transporte, só documentação (22/12/2026).
 
 O objetivo final são **os dois marketplaces funcionando** (Fretes e Serviços). Páginas públicas são a entrada, não o produto pronto.
 
@@ -79,6 +79,10 @@ Regras de merge: "Create a merge commit"; antes de cada merge, trocar a base do 
 | 4 | Marketplace de Fretes (feed sem dados pessoais, filtros, interesse, propostas) | Pendente |
 | 5 | Marketplace de Serviços (vagas, candidaturas, seleção, contrato, presença, nota, pagamento) | Pendente; depende de decisões financeiras e jurídicas |
 | 6 | Validação ponta a ponta, aparelhos reais e publicação | Pendente |
+
+## 4b. Modalidades de transporte (etapa E1, só documentação)
+
+Três modalidades de transporte e o mercado de Serviços, em dois motores (Frete; Contratação por período): `docs/modalidades-transporte.md`, `cadastro-veiculos-e-cnh.md`, `classificacao-antt.md`, `modelo-comercial-fretogo.md`, `modelo-financeiro.md`, `arquitetura-mercados.md`, `plano-implementacao.md`. Nada foi aplicado no código; decisões CM1 a CM7 pendentes.
 
 ## 5. Decisões em aberto
 
