@@ -73,6 +73,11 @@ vi.mock('../../src/context/ContaLayout', async () => {
 });
 
 import AppRoutes from '../../src/routes/AppRoutes';
+import { capacidadesLegadas, capacidadesDaOrganizacao } from '../../src/lib/capacidades';
+// Fase E2: empresa de teste sem `capacidades` é lida como as empresas antigas.
+const comCapacidades = <T extends { papeis: any; modulos: any; capacidades?: any }>(o: T): T & { capacidades: ReturnType<typeof capacidadesLegadas> } =>
+  ({ ...o, capacidades: o.capacidades ?? capacidadesLegadas(o.papeis, o.modulos) });
+
 
 let caminhoAtual = '';
 function EspiaoDeRota() {
@@ -87,7 +92,7 @@ const abrir = (caminho: string) => render(
   </MemoryRouter>,
 );
 
-const resumo = (extra: Partial<OrganizacaoResumo> = {}): OrganizacaoResumo => ({
+const resumo = (extra: Partial<OrganizacaoResumo> = {}): OrganizacaoResumo => comCapacidades({
   id: 'org_a', nome: 'Transportes A', papel: 'dono', statusMembro: 'ativo',
   modulos: { fretes: true, servicos: true }, papeis: { contratante: true, prestadora: false }, verificacao: 'pendente', ...extra,
 });
@@ -103,7 +108,7 @@ const contaPronta = (extra: Partial<ResumoConta> = {}): ResumoConta => ({
   ...extra,
 });
 
-const dados = (extra: Partial<DadosOrganizacao> = {}): DadosOrganizacao => ({
+const dados = (extra: Partial<DadosOrganizacao> = {}): DadosOrganizacao => comCapacidades({
   id: 'org_a',
   razaoSocial: 'Transportes A Ltda',
   nomeFantasia: 'Transportes A',
@@ -186,7 +191,10 @@ describe('regras da área da empresa', () => {
     expect(ids({ modulos: { fretes: true, servicos: false } })).not.toContain('solicitar_ajudantes');
     expect(ids({ modulos: { fretes: false, servicos: true } })).not.toContain('publicar_frete');
     expect(ids({ modulos: { fretes: false, servicos: true }, meuPapel: 'financeiro' })).not.toContain('oportunidades');
-    expect(ids({ papeis: { contratante: false, prestadora: true } })).toEqual(['prestar_servicos', 'equipe', 'financeiro', 'minha_empresa', 'configuracoes']);
+    // Empresa antiga só prestadora, mas com Fretes ativo: o servidor sempre a deixou publicar
+    // (critério era modulos.fretes); desde a E2 o painel mostra o mesmo que o servidor aceita.
+    expect(ids({ papeis: { contratante: false, prestadora: true } })).toEqual(['publicar_frete', 'oportunidades', 'prestar_servicos', 'equipe', 'financeiro', 'minha_empresa', 'configuracoes']);
+    expect(ids({ papeis: { contratante: false, prestadora: true }, modulos: { fretes: false, servicos: true } })).toEqual(['prestar_servicos', 'equipe', 'financeiro', 'minha_empresa', 'configuracoes']);
     expect(ids({ meuStatus: 'suspenso' })).toEqual([]);
   });
 
@@ -264,7 +272,7 @@ describe('acesso à área da empresa', () => {
     estado.conta = contaPronta();
     abrir('/empresa');
     const cartao = await screen.findByRole('link', { name: /Transportes A/ });
-    expect(cartao.textContent).toMatch(/Dono.*Fretes.*Serviços.*Em análise/);
+    expect(cartao.textContent).toMatch(/Dono.*Contrata fretes.*Contrata ajudantes.*Em análise/);
   });
 });
 
@@ -298,7 +306,7 @@ describe('cadastrar empresa', () => {
     fireEvent.change(screen.getByLabelText('CNPJ'), { target: { value: '11.222.333/0001-81' } });
     fireEvent.change(screen.getByLabelText('Razão social'), { target: { value: 'Transportes A Ltda' } });
     fireEvent.change(screen.getByLabelText('Telefone com DDD'), { target: { value: '(11) 3333-4444' } });
-    fireEvent.click(screen.getByLabelText(/Serviços operacionais/));
+    fireEvent.click(screen.getByLabelText(/Ajudantes e equipes/));
   };
 
   it('envia ao servidor e abre o painel da empresa criada', async () => {
@@ -314,8 +322,7 @@ describe('cadastrar empresa', () => {
       nomeFantasia: null,
       telefone: '1133334444',
       email: null,
-      papeis: { contratante: true, prestadora: false },
-      modulos: { fretes: true, servicos: true },
+      capacidades: { contrataFrete: true, contrataMotorista: false, contrataAjudante: true, prestaFrete: false, prestaServico: false },
       tipoDocumento: 'CNPJ',
       documento: '11222333000181',
     });
@@ -395,7 +402,7 @@ describe('dados e configurações', () => {
     abrir('/empresa/org_a/dados');
     expect(await screen.findByText('11.222.333/0001-81')).toBeTruthy();
     expect(screen.getByText('(11) 3333-4444')).toBeTruthy();
-    expect(screen.getByText('Fretes: ativo')).toBeTruthy();
+    expect(screen.getByText('Fretes com transportador: ativo')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Editar dados' }).getAttribute('href')).toBe('/empresa/org_a/configuracoes');
   });
 

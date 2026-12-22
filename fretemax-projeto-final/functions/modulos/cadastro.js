@@ -18,6 +18,7 @@
 // =========================================================
 
 const regras = require('../lib/cadastro-regras');
+const { capacidadesDaOrganizacao, mesclarCapacidadesLegadas } = require('../lib/capacidades');
 
 const LIMITE_ORGANIZACOES_POR_USUARIO = 20;
 // verificacao.status (feminino, do cadastro) → atividades.prestador.status.
@@ -197,7 +198,16 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
     if (Object.keys(dados).length === 0) throw new HttpsError('invalid-argument', 'Nada para atualizar.');
 
     return db.runTransaction(async transaction => {
-      await exigirMembro(transaction, orgId, uid, 'org.editar');
+      const { orgSnap } = await exigirMembro(transaction, orgId, uid, 'org.editar');
+      if (!dados.capacidades && (dados.papeis || dados.modulos)) {
+        // App antigo editando papéis e módulos: as capacidades novas ficam como estavam.
+        const atual = orgSnap.data();
+        dados.capacidades = mesclarCapacidadesLegadas(
+          capacidadesDaOrganizacao(atual),
+          dados.papeis || atual.papeis,
+          dados.modulos || atual.modulos,
+        );
+      }
       transaction.update(col.organizacoes().doc(orgId), { ...dados, atualizadoEm: FieldValue.serverTimestamp() });
       auditar(transaction, { tipo: 'organizacao_atualizada', organizacaoId: orgId, uid, campos: Object.keys(dados) });
       return { success: true };
@@ -344,7 +354,7 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
       if (perfil.vinculo.tipo === 'organizacao') {
         const orgId = perfil.vinculo.organizacaoId;
         const { orgSnap } = await exigirMembro(transaction, orgId, uid, null);
-        if (orgSnap.data().papeis?.prestadora !== true) {
+        if (capacidadesDaOrganizacao(orgSnap.data()).prestaServico !== true) {
           throw new HttpsError('failed-precondition', 'A organização do vínculo não está marcada como empresa prestadora.');
         }
       }

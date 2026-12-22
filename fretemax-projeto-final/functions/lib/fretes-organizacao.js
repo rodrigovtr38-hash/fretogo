@@ -10,13 +10,14 @@
 // =========================================================
 
 const regras = require('./cadastro-regras');
+const { capacidadesDaOrganizacao } = require('./capacidades');
 
 /** Motivos de recusa: código do HttpsError e mensagem em português simples. */
 const RECUSAS = Object.freeze({
   sem_vinculo: { codigo: 'permission-denied', mensagem: 'Você não tem acesso a esta empresa.' },
   vinculo_inativo: { codigo: 'permission-denied', mensagem: 'Seu acesso a esta empresa está suspenso.' },
   papel_sem_permissao: { codigo: 'permission-denied', mensagem: 'Seu papel nesta empresa não permite publicar fretes.' },
-  sem_modulo_fretes: { codigo: 'failed-precondition', mensagem: 'O módulo Fretes não está ativo para esta empresa.' },
+  sem_modulo_fretes: { codigo: 'failed-precondition', mensagem: 'Esta empresa não está habilitada para contratar fretes. Ative em Configurações.' },
   organizacao_suspensa: { codigo: 'failed-precondition', mensagem: 'Esta empresa está suspensa. Fale com o suporte.' },
 });
 
@@ -31,7 +32,8 @@ function motivoParaNaoPublicar(org, membro) {
   if (!org || !membro) return 'sem_vinculo';
   if (membro.status !== 'ativo') return 'vinculo_inativo';
   if (!regras.temPermissao(membro.papel, 'operacoes.publicar')) return 'papel_sem_permissao';
-  if (org.modulos?.fretes !== true) return 'sem_modulo_fretes';
+  // Fase E2: a empresa precisa contratar fretes (empresas antigas: modulos.fretes).
+  if (capacidadesDaOrganizacao(org).contrataFrete !== true) return 'sem_modulo_fretes';
   if (org.verificacao?.status === 'suspensa') return 'organizacao_suspensa';
   return null;
 }

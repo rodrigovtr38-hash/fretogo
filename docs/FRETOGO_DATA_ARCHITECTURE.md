@@ -30,7 +30,7 @@
 | `lancamentos_fretes`, `lancamentos_contratacoes` | Débito, taxa, repasse, estorno, separados por mercado | T8 |
 | `config/policies/*` | Tabelas de taxa por modalidade, versão | T8 |
 
-Campos novos em coleções existentes: `organizacoes.capacidades` (T2), `prestadores.turnos`, `.duracoes`, `.feriados` (CAD-3), `usuarios.contatoEmergencia` (T4). Nada é renomeado nem apagado.
+Campos novos em coleções existentes: `organizacoes.capacidades` (T2, **implementado no PR #27**: `functions/lib/capacidades.js`; sem o campo, lido de `papeis × modulos`), `prestadores.turnos`, `.duracoes`, `.feriados` (CAD-3), `usuarios.contatoEmergencia` (T4). Nada é renomeado nem apagado.
 
 ## 3. Estados
 

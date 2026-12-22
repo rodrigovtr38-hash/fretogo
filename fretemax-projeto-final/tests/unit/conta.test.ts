@@ -19,6 +19,11 @@ import {
   type ResumoConta,
 } from '../../src/lib/conta';
 import { PERMISSOES_ORGANIZACAO } from '../../src/lib/permissoesOrganizacao';
+import { capacidadesLegadas, capacidadesDaOrganizacao } from '../../src/lib/capacidades';
+// Fase E2: empresa de teste sem `capacidades` é lida como as empresas antigas.
+const comCapacidades = <T extends { papeis: any; modulos: any; capacidades?: any }>(o: T): T & { capacidades: ReturnType<typeof capacidadesLegadas> } =>
+  ({ ...o, capacidades: o.capacidades ?? capacidadesLegadas(o.papeis, o.modulos) });
+
 
 const require = createRequire(import.meta.url);
 const regrasServidor = require(path.resolve(__dirname, '../../functions/lib/cadastro-regras.js'));
@@ -33,7 +38,7 @@ const conta = (extra: Partial<ResumoConta> = {}): ResumoConta => ({
   ...extra,
 });
 
-const org = (extra: Partial<OrganizacaoResumo> = {}): OrganizacaoResumo => ({
+const org = (extra: Partial<OrganizacaoResumo> = {}): OrganizacaoResumo => comCapacidades({
   id: 'org_a',
   nome: 'Empresa A',
   papel: 'dono',

@@ -47,6 +47,11 @@ vi.mock('../../src/context/ContaLayout', async () => {
 });
 
 import AppRoutes, { REDIRECIONAMENTOS_LEGADOS } from '../../src/routes/AppRoutes';
+import { capacidadesLegadas, capacidadesDaOrganizacao } from '../../src/lib/capacidades';
+// Fase E2: empresa de teste sem `capacidades` é lida como as empresas antigas.
+const comCapacidades = <T extends { papeis: any; modulos: any; capacidades?: any }>(o: T): T & { capacidades: ReturnType<typeof capacidadesLegadas> } =>
+  ({ ...o, capacidades: o.capacidades ?? capacidadesLegadas(o.papeis, o.modulos) });
+
 
 let caminhoAtual = '';
 function EspiaoDeRota() {
@@ -265,8 +270,8 @@ describe('área inicial', () => {
       motorista: { status: 'aprovado' },
       usuario: { nome: 'Ana Souza', telefone: '11988887777', prestador: { habilitada: true, status: 'aprovado' } },
       organizacoes: [
-        { id: 'org_a', nome: 'Empresa A', papel: 'dono', statusMembro: 'ativo', modulos: { fretes: true, servicos: true }, papeis: { contratante: true, prestadora: false }, verificacao: 'aprovada' },
-        { id: 'org_b', nome: 'RR Operações', papel: 'financeiro', statusMembro: 'ativo', modulos: { fretes: false, servicos: true }, papeis: { contratante: false, prestadora: true }, verificacao: 'aprovada' },
+        comCapacidades({ id: 'org_a', nome: 'Empresa A', papel: 'dono', statusMembro: 'ativo', modulos: { fretes: true, servicos: true }, papeis: { contratante: true, prestadora: false }, verificacao: 'aprovada' }),
+        comCapacidades({ id: 'org_b', nome: 'RR Operações', papel: 'financeiro', statusMembro: 'ativo', modulos: { fretes: false, servicos: true }, papeis: { contratante: false, prestadora: true }, verificacao: 'aprovada' }),
       ],
       isAdmin: true,
     });

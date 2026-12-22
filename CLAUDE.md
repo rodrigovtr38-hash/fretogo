@@ -119,6 +119,12 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - **Documentos privados**: guardar caminho interno do Storage (`verificacoes/{uid}/...`), nunca URL de download. As regras do Storage não estão no repositório: não adicionar `storage.rules` ao `firebase.json` sem conhecer as regras do painel.
 - **Módulos de negócio separados**: estados, contratos, cálculos, taxas e lançamentos financeiros de Fretes e de Serviços nunca se misturam; a infraestrutura (identidade, organizações, notificações, suporte, Torre) é compartilhada.
 
+## Capacidades da empresa (fase E2, tarefa T2)
+- `organizacoes.capacidades`: `contrataFrete`, `contrataMotorista`, `contrataAjudante`, `prestaFrete`, `prestaServico`, várias ao mesmo tempo. Regra em `functions/lib/capacidades.js`, cópia em `src/lib/capacidades.ts` (`tests/unit/capacidades.test.ts` compara).
+- Ler sempre por `capacidadesDaOrganizacao(org)`, nunca `org.papeis`/`org.modulos` direto: empresa sem o campo é lida de `papeis × modulos` (publicar frete = `modulos.fretes`; prestadora = `papeis.prestadora`). Não migrar.
+- O servidor aceita `capacidades` (e deriva `papeis`/`modulos`) ou, do app antigo, `papeis`/`modulos` (e grava as capacidades equivalentes, mantendo `contrataMotorista` e `prestaFrete`). Nunca os dois juntos.
+- `criarFreteB2B` exige `contrataFrete`. Atalhos que ainda não existem (motorista, ajudantes, frota) aparecem "Em breve", sem link.
+
 ## Modalidades de transporte (tarefa T1, só documentação; nada aprovado)
 - Fatos do código: a taxa de Fretes é 20% (leves) ou 15% (pesados), calculada sobre `bruto − pedágio` e **descontada do motorista**, em 4 cópias em `functions/index.js` (`criarFreteB2B`, `atualizarFreteB2B`, `reprecificarFreteB2B`, `recalcularAutoBid`). O preço de referência é tabela própria (`VEHICLE_FINANCE_CONFIG`), aceita ofertas a partir de 85% e **não compara com o piso da ANTT**.
 - Propostas em análise (não tratar como decisão): taxa por fora em todas as modalidades, regressiva em Fretes; M2 (motorista sem veículo) e ajudantes no mesmo motor de contratação por período; M3 (frota) como o lado prestador do mercado de Fretes; `capacidades` na organização sem apagar `papeis`/`modulos`.

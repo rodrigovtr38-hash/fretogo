@@ -14,6 +14,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, db } from '../firebase';
 import { formatarDocumento } from '../lib/empresa';
 import { NOME_ALIMENTACAO, NOME_FUNCAO, NOME_TRANSPORTE } from '../lib/prestador';
+import { capacidadesDaOrganizacao, selosDasCapacidades } from '../lib/capacidades';
 import type { DecisaoNoHistorico, ServicosTorre, VerificacaoNaFila } from '../context/torreContexto';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
@@ -41,7 +42,7 @@ async function nomeDoUsuario(uid: string): Promise<string> {
 async function descreverAlvo(alvo: { tipo: string; id: string }): Promise<{ nome: string; detalhes: VerificacaoNaFila['detalhes'] }> {
   if (alvo.tipo === 'organizacao') {
     const org = (await getDoc(doc(db, 'organizacoes', alvo.id))).data() || {};
-    const papeis = [org.papeis?.contratante && 'contrata', org.papeis?.prestadora && 'presta serviços'].filter(Boolean).join(' e ');
+    const papeis = selosDasCapacidades(capacidadesDaOrganizacao(org)).join(', ');
     return {
       nome: texto(org.nomeFantasia) || texto(org.razaoSocial) || 'Empresa',
       detalhes: [

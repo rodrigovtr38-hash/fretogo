@@ -10,6 +10,7 @@ import { useConta } from '../../context/contaContexto';
 import { TelaCarregando } from '../../components/RotaProtegida';
 import { nomePapel, situacaoVerificacao } from '../../lib/empresa';
 import { Pagina, Selo, estiloBotao } from './ui';
+import { selosDasCapacidades } from '../../lib/capacidades';
 
 export default function ListaEmpresas() {
   const { conta } = useConta();
@@ -36,8 +37,7 @@ export default function ListaEmpresas() {
             <span className="break-words text-lg font-black text-white">{org.nome}</span>
             <span className="flex flex-wrap gap-2">
               <Selo>{nomePapel(org.papel)}</Selo>
-              {org.modulos.fretes && <Selo>Fretes</Selo>}
-              {org.modulos.servicos && <Selo>Serviços</Selo>}
+              {selosDasCapacidades(org.capacidades).map(selo => <Selo key={selo}>{selo}</Selo>)}
               <Selo tom={situacao.tom}>{situacao.rotulo}</Selo>
             </span>
           </Link>

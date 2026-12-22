@@ -8,12 +8,18 @@
 
 import { FormEvent, useState } from 'react';
 
+import { CAPACIDADES, INFO_CAPACIDADE, type Capacidade, type Capacidades } from '../../lib/capacidades';
 import type { DadosOrganizacao, EntradaOrganizacao } from '../../lib/empresa';
 import { Aviso, Campo, Marcacao, Secao, Selecao, estiloBotao } from './ui';
 
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
 const digitos = (v: string) => v.replace(/\D/g, '');
 const ouNulo = (v: string) => (v.trim() ? v.trim() : null);
+
+// Empresa nova começa contratando fretes (o que já funciona hoje); dá para mudar depois.
+const CAPACIDADES_INICIAIS: Capacidades = {
+  contrataFrete: true, contrataMotorista: false, contrataAjudante: false, prestaFrete: false, prestaServico: false,
+};
 
 export type EnvioEmpresa = EntradaOrganizacao & { tipoDocumento?: 'CNPJ' | 'CPF'; documento?: string };
 
@@ -38,10 +44,8 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
   const [bairro, setBairro] = useState(inicial?.endereco?.bairro || '');
   const [cidade, setCidade] = useState(inicial?.endereco?.cidade || '');
   const [uf, setUf] = useState(inicial?.endereco?.uf || '');
-  const [contratante, setContratante] = useState(inicial ? inicial.papeis.contratante : true);
-  const [prestadora, setPrestadora] = useState(inicial ? inicial.papeis.prestadora : false);
-  const [fretes, setFretes] = useState(inicial ? inicial.modulos.fretes : true);
-  const [servicos, setServicos] = useState(inicial ? inicial.modulos.servicos : false);
+  const [capacidades, setCapacidades] = useState<Capacidades>(inicial ? { ...inicial.capacidades } : CAPACIDADES_INICIAIS);
+  const marcar = (chave: Capacidade, valor: boolean) => setCapacidades(atual => ({ ...atual, [chave]: valor }));
   const [enviando, setEnviando] = useState(false);
 
   const tamanhoDocumento = tipoDocumento === 'CNPJ' ? 14 : 11;
@@ -50,8 +54,7 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
   if (criacao && digitos(documento).length !== tamanhoDocumento) faltando.push(tipoDocumento);
   if (razaoSocial.trim().length < 2) faltando.push(tipoDocumento === 'CPF' && criacao ? 'nome' : 'razão social');
   if (telefoneDigitos.length < 10 || telefoneDigitos.length > 11) faltando.push('telefone');
-  if (!contratante && !prestadora) faltando.push('como a empresa atua');
-  if (!fretes && !servicos) faltando.push('módulos');
+  if (!CAPACIDADES.some(chave => capacidades[chave])) faltando.push('o que a empresa faz');
 
   const aoSubmeter = async (evento: FormEvent) => {
     evento.preventDefault();
@@ -68,8 +71,7 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
       nomeFantasia: ouNulo(nomeFantasia),
       telefone: telefoneDigitos,
       email: ouNulo(email),
-      papeis: { contratante, prestadora },
-      modulos: { fretes, servicos },
+      capacidades: { ...capacidades },
     };
     if (endereco || !criacao) dados.endereco = endereco;
     if (criacao) {
@@ -142,17 +144,25 @@ export default function FormularioEmpresa({ criacao, inicial, rotuloEnviar, aoEn
         </div>
       </Secao>
 
-      <Secao titulo="Como a empresa atua">
-        <div className="flex flex-col gap-3">
-          <Marcacao nome="contratante" rotulo="Contrata" descricao="Publica fretes e solicita ajudantes." marcado={contratante} aoMudar={setContratante} />
-          <Marcacao nome="prestadora" rotulo="Presta serviços" descricao="Oferece equipes para outras empresas." marcado={prestadora} aoMudar={setPrestadora} />
-        </div>
-      </Secao>
-
-      <Secao titulo="Módulos">
-        <div className="flex flex-col gap-3">
-          <Marcacao nome="fretes" rotulo="Fretes" descricao="Publicar cargas e acompanhar entregas." marcado={fretes} aoMudar={setFretes} />
-          <Marcacao nome="servicos" rotulo="Serviços operacionais" descricao="Ajudantes e equipes. Em implantação: as solicitações chegam nas próximas etapas." marcado={servicos} aoMudar={setServicos} />
+      <Secao titulo="O que a empresa vai fazer no FRETOGO">
+        <div className="flex flex-col gap-5">
+          <p className="text-sm text-slate-400">Marque tudo o que fizer sentido. Dá para ativar ou desativar depois em Configurações.</p>
+          {(['contratar', 'oferecer'] as const).map(grupo => (
+            <fieldset key={grupo} className="flex flex-col gap-3">
+              <legend className="mb-1 text-sm font-semibold text-slate-200">{grupo === 'contratar' ? 'Contratar' : 'Oferecer'}</legend>
+              {CAPACIDADES.filter(chave => INFO_CAPACIDADE[chave].grupo === grupo).map(chave => (
+                <Marcacao
+                  key={chave}
+                  nome={chave}
+                  rotulo={INFO_CAPACIDADE[chave].titulo}
+                  descricao={INFO_CAPACIDADE[chave].descricao}
+                  marcado={capacidades[chave]}
+                  aoMudar={valor => marcar(chave, valor)}
+                />
+              ))}
+            </fieldset>
+          ))}
+          <p className="text-xs text-slate-500">Hoje já funciona a publicação de fretes. Motoristas, ajudantes e frota chegam nas próximas etapas.</p>
         </div>
       </Secao>
 

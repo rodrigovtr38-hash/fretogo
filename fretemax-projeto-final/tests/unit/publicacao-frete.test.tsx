@@ -70,8 +70,13 @@ vi.mock('../../src/context/ContaLayout', async () => {
 });
 
 import AppRoutes from '../../src/routes/AppRoutes';
+import { capacidadesLegadas, capacidadesDaOrganizacao } from '../../src/lib/capacidades';
+// Fase E2: empresa de teste sem `capacidades` é lida como as empresas antigas.
+const comCapacidades = <T extends { papeis: any; modulos: any; capacidades?: any }>(o: T): T & { capacidades: ReturnType<typeof capacidadesLegadas> } =>
+  ({ ...o, capacidades: o.capacidades ?? capacidadesLegadas(o.papeis, o.modulos) });
 
-const dados = (extra: Partial<DadosOrganizacao> = {}): DadosOrganizacao => ({
+
+const dados = (extra: Partial<DadosOrganizacao> = {}): DadosOrganizacao => comCapacidades({
   id: 'org_a',
   razaoSocial: 'Transportes A Ltda',
   nomeFantasia: 'Transportes A',
@@ -116,11 +121,19 @@ describe('regra de quem publica (cópia do servidor)', () => {
     const status = ['ativo', 'suspenso', 'removido'];
     const modulos = [true, false];
     const verificacoes = ['pendente', 'aprovada', 'recusada', 'suspensa'];
-    for (const papel of papeis) for (const st of status) for (const fretes of modulos) for (const v of verificacoes) {
-      const org = { modulos: { fretes, servicos: false }, verificacao: { status: v } };
+    // Empresas antigas (só papeis × modulos) e novas (com capacidades).
+    const formatos = [
+      ...modulos.map(fretes => ({ modulos: { fretes, servicos: false }, papeis: { contratante: true, prestadora: false } })),
+      ...modulos.flatMap(contrataFrete => modulos.map(prestaFrete => ({
+        modulos: { fretes: true, servicos: true },
+        capacidades: { contrataFrete, contrataMotorista: true, contrataAjudante: false, prestaFrete, prestaServico: false },
+      }))),
+    ];
+    for (const papel of papeis) for (const st of status) for (const formato of formatos) for (const v of verificacoes) {
+      const org = { ...formato, verificacao: { status: v } };
       const servidor = regrasServidor.motivoParaNaoPublicar(org, { papel, status: st }) === null;
-      const app = podePublicarFrete({ meuPapel: papel, meuStatus: st, modulos: org.modulos, verificacao: { status: v, motivo: null } });
-      expect(app, `${papel}/${st}/${fretes}/${v}`).toBe(servidor);
+      const app = podePublicarFrete({ meuPapel: papel, meuStatus: st, capacidades: capacidadesDaOrganizacao(org), verificacao: { status: v, motivo: null } });
+      expect(app, `${papel}/${st}/${JSON.stringify(formato)}/${v}`).toBe(servidor);
     }
   });
 

@@ -30,3 +30,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #24 | Consolidação operacional: auditoria das categorias e plano único | aberto |
 | #25 | Modalidades de transporte (E1): diagnóstico, modelo comercial e plano | aberto |
 | #26 | E0/E1: mapa completo do produto (documentação) | aberto |
+| #27 | E2/T2: capacidades da empresa (contratar fretes, motorista e ajudantes; oferecer frota e serviços) | aberto |

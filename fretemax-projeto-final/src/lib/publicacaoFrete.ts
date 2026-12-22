@@ -13,10 +13,10 @@ import { temPermissaoOrganizacao } from './permissoesOrganizacao';
 import { formatarDocumento, formatarTelefone, nomeDaEmpresa, type DadosOrganizacao } from './empresa';
 
 /** Mesmo critério de motivoParaNaoPublicar (servidor). */
-export function podePublicarFrete(org: Pick<DadosOrganizacao, 'meuStatus' | 'meuPapel' | 'modulos' | 'verificacao'>): boolean {
+export function podePublicarFrete(org: Pick<DadosOrganizacao, 'meuStatus' | 'meuPapel' | 'capacidades' | 'verificacao'>): boolean {
   return org.meuStatus === 'ativo'
     && temPermissaoOrganizacao(org.meuPapel, 'operacoes.publicar')
-    && org.modulos.fretes === true
+    && org.capacidades.contrataFrete === true
     && org.verificacao.status !== 'suspensa';
 }
 

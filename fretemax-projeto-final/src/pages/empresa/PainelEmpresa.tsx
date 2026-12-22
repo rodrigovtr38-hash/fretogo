@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { cartoesDoPainel, nomeDaEmpresa, nomePapel, oQuePodeFazer, situacaoVerificacao, type CartaoPainel } from '../../lib/empresa';
 import { EstadoDaLeitura, useOrganizacao } from './useOrganizacao';
 import { Aviso, Pagina, Secao, Selo } from './ui';
+import { selosDasCapacidades } from '../../lib/capacidades';
 
 function Cartao({ cartao }: { cartao: CartaoPainel }) {
   const corpo = (
@@ -50,8 +51,7 @@ export default function PainelEmpresa() {
     <Pagina titulo={nomeDaEmpresa(org)} voltar={{ para: '/empresa', rotulo: 'Minha empresa' }}>
       <div className="flex flex-wrap gap-2">
         <Selo>Você: {nomePapel(org.meuPapel)}</Selo>
-        {org.modulos.fretes && <Selo>Fretes</Selo>}
-        {org.modulos.servicos && <Selo>Serviços</Selo>}
+        {selosDasCapacidades(org.capacidades).map(selo => <Selo key={selo}>{selo}</Selo>)}
         <Selo tom={situacao.tom}>{situacao.rotulo}</Selo>
       </div>
 

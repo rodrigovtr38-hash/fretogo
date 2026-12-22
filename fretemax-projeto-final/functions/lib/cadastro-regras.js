@@ -7,6 +7,8 @@
 
 // Versão dos termos registrada no consentimento. Os textos jurídicos ainda
 // estão pendentes (decisão J6); ao publicá-los, trocar esta versão.
+const { CAPACIDADES, capacidadesLegadas, papeisEModulos } = require('./capacidades');
+
 const VERSAO_TERMOS = '2026-12-v0-pendente-juridico';
 
 const PAPEIS = Object.freeze(['dono', 'gestor', 'operador', 'financeiro']);
@@ -163,7 +165,7 @@ function validarBooleanos(valor, chaves, campo) {
 /** Dados editáveis da organização. `criacao` inclui documento e exige os obrigatórios. */
 function validarDadosOrganizacao(entrada, { criacao = false } = {}) {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) falhar('Dados da organização inválidos.', 'organizacao');
-  const permitidos = ['razaoSocial', 'nomeFantasia', 'telefone', 'email', 'endereco', 'papeis', 'modulos'];
+  const permitidos = ['razaoSocial', 'nomeFantasia', 'telefone', 'email', 'endereco', 'papeis', 'modulos', 'capacidades'];
   if (criacao) permitidos.push('tipoDocumento', 'documento');
   for (const chave of Object.keys(entrada)) {
     if (!permitidos.includes(chave)) falhar(`Campo não permitido: ${chave}.`, chave);
@@ -175,13 +177,25 @@ function validarDadosOrganizacao(entrada, { criacao = false } = {}) {
   if (criacao || entrada.telefone !== undefined) dados.telefone = validarTelefone(entrada.telefone);
   if (entrada.email !== undefined) dados.email = validarEmail(entrada.email);
   if (entrada.endereco !== undefined) dados.endereco = validarEndereco(entrada.endereco);
-  if (criacao || entrada.papeis !== undefined) {
-    dados.papeis = validarBooleanos(entrada.papeis ?? {}, ['contratante', 'prestadora'], 'papeis');
-    if (!dados.papeis.contratante && !dados.papeis.prestadora) falhar('Marque contratante, prestadora ou os dois.', 'papeis');
-  }
-  if (criacao || entrada.modulos !== undefined) {
-    dados.modulos = validarBooleanos(entrada.modulos ?? {}, ['fretes', 'servicos'], 'modulos');
-    if (!dados.modulos.fretes && !dados.modulos.servicos) falhar('Ative Fretes, Serviços ou os dois.', 'modulos');
+  if (entrada.capacidades !== undefined) {
+    // Fase E2: o app novo manda o que a empresa faz; papeis e modulos são derivados.
+    if (entrada.papeis !== undefined || entrada.modulos !== undefined) {
+      falhar('Envie as atividades da empresa ou papéis e módulos, não os dois.', 'capacidades');
+    }
+    dados.capacidades = validarBooleanos(entrada.capacidades, CAPACIDADES, 'capacidades');
+    if (!CAPACIDADES.some(chave => dados.capacidades[chave])) falhar('Escolha ao menos uma atividade da empresa.', 'capacidades');
+    Object.assign(dados, papeisEModulos(dados.capacidades));
+  } else {
+    // App antigo (PWA ainda não atualizado): continua aceito como antes.
+    if (criacao || entrada.papeis !== undefined) {
+      dados.papeis = validarBooleanos(entrada.papeis ?? {}, ['contratante', 'prestadora'], 'papeis');
+      if (!dados.papeis.contratante && !dados.papeis.prestadora) falhar('Marque contratante, prestadora ou os dois.', 'papeis');
+    }
+    if (criacao || entrada.modulos !== undefined) {
+      dados.modulos = validarBooleanos(entrada.modulos ?? {}, ['fretes', 'servicos'], 'modulos');
+      if (!dados.modulos.fretes && !dados.modulos.servicos) falhar('Ative Fretes, Serviços ou os dois.', 'modulos');
+    }
+    if (criacao) dados.capacidades = capacidadesLegadas(dados.papeis, dados.modulos);
   }
   if (criacao) {
     dados.tipoDocumento = entrada.tipoDocumento;

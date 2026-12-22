@@ -15,6 +15,7 @@ import {
   temPermissaoOrganizacao,
   type PapelOrganizacao,
 } from './permissoesOrganizacao';
+import { capacidadesDaOrganizacao, type Capacidades } from './capacidades';
 
 export interface EnderecoOrganizacao {
   cep: string | null;
@@ -37,6 +38,8 @@ export interface DadosOrganizacao {
   endereco: EnderecoOrganizacao | null;
   papeis: { contratante: boolean; prestadora: boolean };
   modulos: { fretes: boolean; servicos: boolean };
+  /** Fase E2: o que a empresa faz (empresas antigas: lido de papeis × modulos). */
+  capacidades: Capacidades;
   /** emAnalise: há pedido de verificação aguardando a Torre (etapa 1.4). */
   verificacao: { status: string; motivo: string | null; emAnalise?: boolean };
   meuPapel: string;
@@ -58,8 +61,8 @@ export interface EntradaOrganizacao {
   telefone: string;
   email?: string | null;
   endereco?: Partial<EnderecoOrganizacao> | null;
-  papeis: { contratante: boolean; prestadora: boolean };
-  modulos: { fretes: boolean; servicos: boolean };
+  /** Fase E2: o servidor deriva papeis e modulos a partir daqui. */
+  capacidades: Capacidades;
   tipoDocumento?: 'CNPJ' | 'CPF';
   documento?: string;
 }
@@ -94,6 +97,7 @@ export function lerDadosOrganizacao(
       : null,
     papeis: { contratante: org.papeis?.contratante === true, prestadora: org.papeis?.prestadora === true },
     modulos: { fretes: org.modulos?.fretes === true, servicos: org.modulos?.servicos === true },
+    capacidades: capacidadesDaOrganizacao(org),
     verificacao: {
       status: texto(org.verificacao?.status) || 'pendente',
       motivo: texto(org.verificacao?.motivo),
@@ -166,7 +170,7 @@ export function formatarTelefone(telefone: string | null): string {
 // Painel
 // ---------------------------------------------------------
 export interface CartaoPainel {
-  id: 'publicar_frete' | 'solicitar_ajudantes' | 'oportunidades' | 'prestar_servicos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
+  id: 'publicar_frete' | 'contratar_motorista' | 'solicitar_ajudantes' | 'oportunidades' | 'minha_frota' | 'fretes_frota' | 'prestar_servicos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
   titulo: string;
   descricao: string;
   /** Rota interna; null quando ainda não existe (em breve). */
@@ -174,18 +178,19 @@ export interface CartaoPainel {
 }
 
 /**
- * Cartões do painel conforme módulos, papéis da empresa e papel da pessoa.
+ * Cartões do painel conforme as capacidades da empresa e o papel da pessoa.
  * Nada que a pessoa não possa usar aparece; o que ainda não existe vem com
- * destino null e a tela mostra "Em breve".
+ * destino null e a tela mostra "Em breve". Empresa sem frota não vê "Minha frota".
  */
-export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'modulos' | 'papeis' | 'meuPapel' | 'meuStatus'>): CartaoPainel[] {
+export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'capacidades' | 'meuPapel' | 'meuStatus'>): CartaoPainel[] {
   if (org.meuStatus !== 'ativo') return [];
   const papel = org.meuPapel;
   const pode = (p: Parameters<typeof temPermissaoOrganizacao>[1]) => temPermissaoOrganizacao(papel, p);
-  const contrata = org.papeis.contratante && pode('operacoes.publicar');
+  const publica = pode('operacoes.publicar');
+  const c = org.capacidades;
   const cartoes: CartaoPainel[] = [];
 
-  if (contrata && org.modulos.fretes) {
+  if (publica && c.contrataFrete) {
     cartoes.push({
       id: 'publicar_frete',
       titulo: 'Publicar frete',
@@ -193,7 +198,15 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'modulos' | '
       destino: `/cliente?org=${org.id}`,
     });
   }
-  if (contrata && org.modulos.servicos) {
+  if (publica && c.contrataMotorista) {
+    cartoes.push({
+      id: 'contratar_motorista',
+      titulo: 'Contratar motorista',
+      descricao: 'Motorista com a CNH certa para dirigir o veículo da empresa, por dia, viagem ou período.',
+      destino: null,
+    });
+  }
+  if (publica && c.contrataAjudante) {
     cartoes.push({
       id: 'solicitar_ajudantes',
       titulo: 'Solicitar ajudantes',
@@ -203,22 +216,26 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'modulos' | '
   }
   // Etapa 1.5: os fretes da empresa contratante têm lista própria; qualquer
   // membro ativo consulta (as regras liberam a leitura para membro ativo).
-  if (org.papeis.contratante && org.modulos.fretes) {
+  if (c.contrataFrete) {
     cartoes.push({
       id: 'oportunidades',
       titulo: 'Minhas oportunidades',
-      descricao: 'Fretes publicados em nome da empresa por toda a equipe. As solicitações de ajudantes entram aqui quando o módulo Serviços abrir.',
+      descricao: 'Fretes publicados em nome da empresa por toda a equipe. Vagas de motorista e de ajudantes entram aqui quando abrirem.',
       destino: `/empresa/${org.id}/fretes`,
     });
-  } else if (contrata && org.modulos.servicos) {
+  } else if (publica && (c.contrataMotorista || c.contrataAjudante)) {
     cartoes.push({
       id: 'oportunidades',
       titulo: 'Minhas oportunidades',
-      descricao: 'Solicitações de ajudantes da equipe em um só lugar.',
+      descricao: 'Vagas de motorista e de ajudantes da equipe em um só lugar.',
       destino: null,
     });
   }
-  if (org.papeis.prestadora && org.modulos.servicos) {
+  if (c.prestaFrete) {
+    cartoes.push({ id: 'minha_frota', titulo: 'Minha frota', descricao: 'Veículos e motoristas da empresa.', destino: null });
+    cartoes.push({ id: 'fretes_frota', titulo: 'Fretes para minha frota', descricao: 'Fretes compatíveis com os seus veículos.', destino: null });
+  }
+  if (c.prestaServico) {
     cartoes.push({
       id: 'prestar_servicos',
       titulo: 'Prestar serviços',
@@ -236,7 +253,7 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'modulos' | '
     cartoes.push({ id: 'minha_empresa', titulo: 'Minha empresa', descricao: 'Dados de cadastro e situação da verificação.', destino: `/empresa/${org.id}/dados` });
   }
   if (pode('org.editar')) {
-    cartoes.push({ id: 'configuracoes', titulo: 'Configurações', descricao: 'Editar dados, módulos e como a empresa atua.', destino: `/empresa/${org.id}/configuracoes` });
+    cartoes.push({ id: 'configuracoes', titulo: 'Configurações', descricao: 'Editar dados e o que a empresa faz na plataforma.', destino: `/empresa/${org.id}/configuracoes` });
   }
   return cartoes;
 }

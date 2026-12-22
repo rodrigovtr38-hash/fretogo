@@ -8,6 +8,7 @@
 // =========================================================
 
 import { temPermissaoOrganizacao } from './permissoesOrganizacao';
+import { capacidadesDaOrganizacao, type Capacidades } from './capacidades';
 
 /**
  * carregando   → ainda lendo o login ou os dados.
@@ -34,6 +35,8 @@ export interface OrganizacaoResumo {
   statusMembro: string;
   modulos: { fretes: boolean; servicos: boolean };
   papeis: { contratante: boolean; prestadora: boolean };
+  /** Fase E2: o que a empresa faz (empresas antigas: lido de papeis × modulos). */
+  capacidades: Capacidades;
   verificacao: string;
 }
 
@@ -102,6 +105,7 @@ export function resumirOrganizacao(
     statusMembro: texto(membro.status) || '',
     modulos: { fretes: org.modulos?.fretes === true, servicos: org.modulos?.servicos === true },
     papeis: { contratante: org.papeis?.contratante === true, prestadora: org.papeis?.prestadora === true },
+    capacidades: capacidadesDaOrganizacao(org),
     verificacao: texto(org.verificacao?.status) || 'pendente',
   };
 }
@@ -204,12 +208,19 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
     if (org.statusMembro !== 'ativo') continue;
     const podePublicar = temPermissaoOrganizacao(org.papel, 'operacoes.publicar');
     const acoes: AcaoInicio[] = [];
-    if (org.modulos.fretes && podePublicar) {
+    const c = org.capacidades;
+    if (c.contrataFrete && podePublicar) {
       // Etapa 1.5: o link já leva a empresa escolhida no formulário.
       acoes.push({ id: `publicar_frete:${org.id}`, rotulo: 'Publicar frete', destino: `/cliente?org=${org.id}`, situacao: 'disponivel' });
     }
-    if (org.modulos.servicos && podePublicar) {
+    if (c.contrataMotorista && podePublicar) {
+      acoes.push({ id: `contratar_motorista:${org.id}`, rotulo: 'Contratar motorista', destino: null, situacao: 'em_breve' });
+    }
+    if (c.contrataAjudante && podePublicar) {
       acoes.push({ id: `solicitar_servicos:${org.id}`, rotulo: 'Solicitar ajudantes', destino: null, situacao: 'em_breve' });
+    }
+    if (c.prestaFrete) {
+      acoes.push({ id: `fretes_frota:${org.id}`, rotulo: 'Fretes para minha frota', destino: null, situacao: 'em_breve' });
     }
     acoes.push({ id: `area_empresa:${org.id}`, rotulo: 'Área da empresa', destino: `/empresa/${org.id}`, situacao: 'disponivel' });
     grupos.push({

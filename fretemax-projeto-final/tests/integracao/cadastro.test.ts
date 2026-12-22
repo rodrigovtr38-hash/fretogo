@@ -244,6 +244,74 @@ describe('organizações e membros', () => {
   });
 });
 
+describe('capacidades da empresa (fase E2)', () => {
+  const nenhuma = { contrataFrete: false, contrataMotorista: false, contrataAjudante: false, prestaFrete: false, prestaServico: false };
+  const semPapeisModulos = () => {
+    const { papeis, modulos, ...resto } = orgEntrada();
+    return resto;
+  };
+
+  it('empresa nova escolhe as três contratações e a frota; papeis e modulos são derivados pelo servidor', async () => {
+    await registrar('dono_a');
+    const capacidades = { ...nenhuma, contrataFrete: true, contrataMotorista: true, contrataAjudante: true, prestaFrete: true };
+    const r = await fns.criarOrganizacao.run({ organizacao: { ...semPapeisModulos(), capacidades } }, ctx('dono_a'));
+    const org = (await db.doc(`organizacoes/${r.organizacaoId}`).get()).data();
+    expect(org.capacidades).toEqual(capacidades);
+    expect(org.papeis).toEqual({ contratante: true, prestadora: true });
+    expect(org.modulos).toEqual({ fretes: true, servicos: true });
+  });
+
+  it('recusa nenhuma capacidade, chave desconhecida e mistura com papeis/modulos', async () => {
+    await registrar('dono_a');
+    const enviar = (organizacao: Record<string, unknown>) => erroDe(fns.criarOrganizacao.run({ organizacao }, ctx('dono_a')));
+    expect((await enviar({ ...semPapeisModulos(), capacidades: nenhuma })).code).toBe('invalid-argument');
+    expect((await enviar({ ...semPapeisModulos(), capacidades: { ...nenhuma, contrataFrete: true, admin: true } })).code).toBe('invalid-argument');
+    expect((await enviar({ ...semPapeisModulos(), capacidades: { ...nenhuma, contrataFrete: 'sim' } })).code).toBe('invalid-argument');
+    expect((await enviar({ ...orgEntrada(), capacidades: { ...nenhuma, contrataFrete: true } })).code).toBe('invalid-argument');
+  });
+
+  it('app antigo: cria com papeis/modulos e o servidor grava as capacidades equivalentes', async () => {
+    await registrar('dono_a');
+    const orgId = await criarOrg('dono_a');
+    const org = (await db.doc(`organizacoes/${orgId}`).get()).data();
+    expect(org.capacidades).toEqual({ ...nenhuma, contrataFrete: true, contrataAjudante: true, prestaServico: true });
+  });
+
+  it('app antigo editando papeis/modulos não apaga motorista nem frota ativados no app novo', async () => {
+    await registrar('dono_a');
+    const capacidades = { ...nenhuma, contrataFrete: true, contrataMotorista: true, prestaFrete: true };
+    const r = await fns.criarOrganizacao.run({ organizacao: { ...semPapeisModulos(), capacidades } }, ctx('dono_a'));
+    await fns.atualizarOrganizacao.run({
+      organizacaoId: r.organizacaoId,
+      dados: { papeis: { contratante: true, prestadora: false }, modulos: { fretes: true, servicos: true } },
+    }, ctx('dono_a'));
+    const org = (await db.doc(`organizacoes/${r.organizacaoId}`).get()).data();
+    expect(org.capacidades).toEqual({ ...nenhuma, contrataFrete: true, contrataMotorista: true, contrataAjudante: true, prestaFrete: true });
+  });
+
+  it('empresa antiga sem o campo continua igual até alguém editar; vínculo de prestador segue o mesmo critério', async () => {
+    await registrar('dono_a');
+    await registrar('prest_1');
+    const orgId = await criarOrg('dono_a');
+    // Simula empresa criada antes da E2: sem capacidades, só papeis × modulos.
+    await db.doc(`organizacoes/${orgId}`).update({ capacidades: admin.firestore.FieldValue.delete() });
+    await fns.adicionarMembroOrganizacao.run({ organizacaoId: orgId, email: 'prest_1@exemplo.test', papel: 'operador' }, ctx('dono_a'));
+    await fns.salvarPerfilPrestador.run({ perfil: perfil({ vinculo: { tipo: 'organizacao', organizacaoId: orgId } }) }, ctx('prest_1'));
+    expect((await db.doc('prestadores/prest_1').get()).data().vinculo).toEqual({ tipo: 'organizacao', organizacaoId: orgId });
+    await fns.atualizarOrganizacao.run({ organizacaoId: orgId, dados: { nomeFantasia: 'Marca' } }, ctx('dono_a'));
+    expect((await db.doc(`organizacoes/${orgId}`).get()).data().capacidades).toBeUndefined();
+  });
+
+  it('só quem tem org.editar muda as capacidades', async () => {
+    await registrar('dono_a');
+    await registrar('op_1');
+    const orgId = await criarOrg('dono_a');
+    await fns.adicionarMembroOrganizacao.run({ organizacaoId: orgId, email: 'op_1@exemplo.test', papel: 'operador' }, ctx('dono_a'));
+    const e = await erroDe(fns.atualizarOrganizacao.run({ organizacaoId: orgId, dados: { capacidades: { ...nenhuma, prestaFrete: true } } }, ctx('op_1')));
+    expect(e.code).toBe('permission-denied');
+  });
+});
+
 describe('listarMembrosOrganizacao (etapa 1.3)', () => {
   it('dono e gestor veem a equipe com nome e e-mail, em ordem de papel', async () => {
     for (const uid of ['dono_a', 'gestor_a', 'operador_a']) await registrar(uid);
