@@ -3,7 +3,7 @@
 // Etapa 1.4: aba "Frota" da Torre de Controle (antes, um botão sem conteúdo).
 // - Motoristas aguardando análise (cadastro legado, documentos como já estão).
 // - Frota aprovada por categoria.
-// - Prestadores e empresas aguardando análise, com os documentos privados
+// - Prestadores, empresas e veículos da frota (fase E3) aguardando análise, com os documentos privados
 //   abertos pelo servidor (consulta auditada).
 // - Histórico das decisões: quem decidiu e quando.
 // Aprovar e recusar passam pelas Cloud Functions; recusa exige motivo.
@@ -38,7 +38,8 @@ const CATEGORIAS = [
   { id: 'bitrem', rotulo: 'Bitrem' },
 ];
 
-const NOME_TIPO = { motorista: 'Motorista', prestador: 'Prestador', organizacao: 'Empresa' } as const;
+const NOME_TIPO = { motorista: 'Motorista', prestador: 'Prestador', organizacao: 'Empresa', veiculo: 'Veículo da frota' } as const;
+const ROTULO_DECISAO = { prestador: 'prestador', organizacao: 'empresa', veiculo: 'veículo' } as const;
 
 const dataHora = (d: Date | null | undefined) => (d ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const nomeCategoria = (c?: string) => CATEGORIAS.find(x => x.id === (c || '').toLowerCase())?.rotulo || c || '—';
@@ -213,7 +214,7 @@ export default function FilaCadastros({ motoristasPendentes, contagemFrota }: {
       <section aria-labelledby="fila-verificacoes">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 id="fila-verificacoes" className="text-lg font-black uppercase text-white">
-            Prestadores e empresas aguardando análise{verificacoes ? ` (${verificacoes.length})` : ''}
+            Prestadores, empresas e veículos aguardando análise{verificacoes ? ` (${verificacoes.length})` : ''}
           </h2>
           <button type="button" onClick={recarregar} className={`${BOTAO} border border-white/10 text-slate-300`}>Atualizar</button>
         </div>
@@ -238,7 +239,7 @@ export default function FilaCadastros({ motoristasPendentes, contagemFrota }: {
                     </button>
                   ))}
                 </div>
-                <Decisao rotulo={v.alvo.tipo === 'organizacao' ? 'empresa' : 'prestador'} aoDecidir={decidirVerificacao(v.id)} />
+                <Decisao rotulo={ROTULO_DECISAO[v.alvo.tipo]} aoDecidir={decidirVerificacao(v.id)} />
               </article>
             ))}
           </div>

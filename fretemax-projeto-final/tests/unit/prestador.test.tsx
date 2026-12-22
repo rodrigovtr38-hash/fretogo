@@ -444,6 +444,21 @@ describe('Torre: fila de cadastros (aba Frota)', () => {
     abrirJanela.mockRestore();
   });
 
+  it('fase E3: veículo da frota entra na mesma fila, com o CRLV e a decisão da Torre', async () => {
+    const s = servicosTorre();
+    s.listarVerificacoesPendentes.mockResolvedValue([{
+      id: 'vv1', alvo: { tipo: 'veiculo', id: 'v1', organizacaoId: 'org_a' }, nome: 'Truck ABC1D23',
+      detalhes: [{ rotulo: 'CNH exigida (servidor)', valor: 'C' }], documentos: [{ tipo: 'crlv', indice: 0 }], criadoEm: null,
+    }]);
+    abrirFila(s);
+    const cartao = await screen.findByRole('article', { name: 'Veículo da frota Truck ABC1D23' });
+    expect(within(cartao).getByRole('button', { name: 'Ver CRLV do veículo' })).toBeTruthy();
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Recusar veículo' }));
+    fireEvent.change(within(cartao).getByLabelText(/Motivo da recusa \(veículo\)/), { target: { value: 'CRLV vencido' } });
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Confirmar recusa' }));
+    await waitFor(() => expect(s.decidirVerificacao).toHaveBeenCalledWith('vv1', 'recusada', 'CRLV vencido'));
+  });
+
   it('erro do servidor aparece na tela', async () => {
     const s = servicosTorre();
     s.decidirMotorista.mockRejectedValue(Object.assign(new Error('Este cadastro não está aguardando análise.'), { code: 'functions/failed-precondition' }));

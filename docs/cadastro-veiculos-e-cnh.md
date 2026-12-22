@@ -2,6 +2,8 @@
 
 Legenda: CONFIRMADO · PROPOSTA · NÃO CONFIRMADO · DEPENDE DE VALIDAÇÃO JURÍDICA.
 
+> **Implementado na T4 (PR #31)** para a frota da empresa: `functions/lib/habilitacao.js` (CNH exigida, quem atende quem, toxicológico) e `functions/lib/frota.js` (categorias, composições, eixos, placas, carrocerias, validação). Os veículos ficam em `organizacoes/{id}/veiculos` (não em `veiculos/{id}` na raiz, como proposto abaixo); o veículo do transportador autônomo continua no cadastro atual de `/motorista`. A hierarquia D × C continua DEPENDE DE VALIDAÇÃO JURÍDICA: hoje D não atende C.
+
 ## 1. Regra de ouro
 
 O usuário escolhe **nomes simples** (as 7 categorias que já existem). O banco guarda **campos técnicos separados**. Nunca usar a letra da CNH como nome de categoria de frete.

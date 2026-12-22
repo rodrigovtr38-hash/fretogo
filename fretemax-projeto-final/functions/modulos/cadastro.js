@@ -458,7 +458,10 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
       if (verificacao.status !== 'pendente') throw new HttpsError('failed-precondition', 'Esta verificação já foi decidida.');
 
       const { tipo, id } = verificacao.alvo;
-      const alvoRef = tipo === 'organizacao' ? col.organizacoes().doc(id) : col.prestadores().doc(id);
+      // Fase E3 (T4): veículo da frota (organizacoes/{orgId}/veiculos/{id}).
+      const alvoRef = tipo === 'veiculo'
+        ? col.organizacoes().doc(exigirId(verificacao.alvo.organizacaoId, 'alvo.organizacaoId')).collection('veiculos').doc(id)
+        : tipo === 'organizacao' ? col.organizacoes().doc(id) : col.prestadores().doc(id);
       const [alvoSnap, usuarioSnap] = await Promise.all([
         transaction.get(alvoRef),
         tipo === 'prestador' ? transaction.get(col.usuarios().doc(id)) : Promise.resolve(null),
@@ -467,7 +470,16 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
 
       const agora = FieldValue.serverTimestamp();
       transaction.update(verificacaoRef, { status: decisao, decididoPor: context.auth.uid, decididoEm: agora, motivo });
-      transaction.update(alvoRef, { verificacao: { status: decisao, motivo, atualizadaEm: agora } });
+      if (tipo === 'veiculo') {
+        // O veículo usa o status no masculino (pendente, aprovado, recusado).
+        transaction.update(alvoRef, {
+          status: decisao === 'aprovada' ? 'aprovado' : 'recusado',
+          verificacao: { status: decisao, verificacaoId, motivo, atualizadaEm: agora },
+          atualizadoEm: agora,
+        });
+      } else {
+        transaction.update(alvoRef, { verificacao: { status: decisao, motivo, atualizadaEm: agora } });
+      }
       if (tipo === 'prestador' && usuarioSnap?.exists) {
         const atividades = { ...(usuarioSnap.data().atividades || {}) };
         atividades.prestador = { habilitada: true, status: STATUS_ATIVIDADE_POR_VERIFICACAO[decisao] };

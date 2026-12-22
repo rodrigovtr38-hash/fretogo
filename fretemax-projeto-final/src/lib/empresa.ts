@@ -170,7 +170,7 @@ export function formatarTelefone(telefone: string | null): string {
 // Painel
 // ---------------------------------------------------------
 export interface CartaoPainel {
-  id: 'publicar_frete' | 'contratar_motorista' | 'solicitar_ajudantes' | 'oportunidades' | 'minha_frota' | 'fretes_frota' | 'prestar_servicos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
+  id: 'publicar_frete' | 'contratar_motorista' | 'solicitar_ajudantes' | 'oportunidades' | 'minha_frota' | 'motoristas_frota' | 'fretes_frota' | 'prestar_servicos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
   titulo: string;
   descricao: string;
   /** Rota interna; null quando ainda não existe (em breve). */
@@ -232,7 +232,10 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'capacidades'
     });
   }
   if (c.prestaFrete) {
-    cartoes.push({ id: 'minha_frota', titulo: 'Minha frota', descricao: 'Veículos e motoristas da empresa.', destino: null });
+    // Fase E3 (T4): frota e motoristas vinculados (consulta para todo membro ativo;
+    // cadastro só para dono e gestor, conferido no servidor).
+    cartoes.push({ id: 'minha_frota', titulo: 'Minha frota', descricao: 'Veículos da empresa, com a CNH exigida e a análise da Torre.', destino: `/empresa/${org.id}/frota` });
+    cartoes.push({ id: 'motoristas_frota', titulo: 'Motoristas da frota', descricao: 'Convide motoristas e veja quais veículos cada um pode dirigir.', destino: `/empresa/${org.id}/motoristas` });
     cartoes.push({ id: 'fretes_frota', titulo: 'Fretes para minha frota', descricao: 'Fretes compatíveis com os seus veículos.', destino: null });
   }
   if (c.prestaServico) {

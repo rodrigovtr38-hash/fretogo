@@ -15,6 +15,7 @@ import { app, db } from '../firebase';
 import { formatarDocumento } from '../lib/empresa';
 import { NOME_ALIMENTACAO, NOME_FUNCAO, NOME_TRANSPORTE } from '../lib/prestador';
 import { capacidadesDaOrganizacao, selosDasCapacidades } from '../lib/capacidades';
+import { NOME_CARROCERIA, NOME_CATEGORIA, NOME_COMPOSICAO } from '../lib/frota';
 import type { DecisaoNoHistorico, ServicosTorre, VerificacaoNaFila } from '../context/torreContexto';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
@@ -39,7 +40,27 @@ async function nomeDoUsuario(uid: string): Promise<string> {
   return nome;
 }
 
-async function descreverAlvo(alvo: { tipo: string; id: string }): Promise<{ nome: string; detalhes: VerificacaoNaFila['detalhes'] }> {
+async function descreverAlvo(alvo: { tipo: string; id: string; organizacaoId?: string }): Promise<{ nome: string; detalhes: VerificacaoNaFila['detalhes'] }> {
+  // Fase E3 (T4): veículo da frota (a Torre lê organizacoes/{id}/veiculos pelas regras).
+  if (alvo.tipo === 'veiculo' && alvo.organizacaoId) {
+    const [v, org] = await Promise.all([
+      getDoc(doc(db, 'organizacoes', alvo.organizacaoId, 'veiculos', alvo.id)).then(s => s.data() || {}),
+      getDoc(doc(db, 'organizacoes', alvo.organizacaoId)).then(s => s.data() || {}),
+    ]);
+    const placas = Array.isArray(v.placas) ? v.placas.join(', ') : '—';
+    const kg = (n: unknown) => (typeof n === 'number' ? `${n.toLocaleString('pt-BR')} kg` : '—');
+    return {
+      nome: `${(NOME_CATEGORIA as Record<string, string>)[v.categoria] || 'Veículo'} ${placas}`,
+      detalhes: [
+        { rotulo: 'Empresa', valor: texto(org.nomeFantasia) || texto(org.razaoSocial) || '—' },
+        { rotulo: 'Composição', valor: `${(NOME_COMPOSICAO as Record<string, string>)[v.composicao] || '—'} · ${v.eixos || '—'} eixos` },
+        { rotulo: 'Carroceria', valor: (NOME_CARROCERIA as Record<string, string>)[v.carroceria] || '—' },
+        { rotulo: 'PBT / capacidade', valor: `${kg(v.pbtKg)} / ${kg(v.capacidadeKg)}` },
+        { rotulo: 'CNH exigida (servidor)', valor: texto(v.cnhExigida) || '—' },
+        { rotulo: 'RNTRC', valor: texto(v.rntrc) || 'Não informado' },
+      ],
+    };
+  }
   if (alvo.tipo === 'organizacao') {
     const org = (await getDoc(doc(db, 'organizacoes', alvo.id))).data() || {};
     const papeis = selosDasCapacidades(capacidadesDaOrganizacao(org)).join(', ');

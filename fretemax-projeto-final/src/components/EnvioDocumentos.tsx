@@ -22,6 +22,7 @@ import {
 import { Aviso, Selecao, estiloBotao } from '../pages/empresa/ui';
 
 const LIMITE_POR_PEDIDO = 10;
+const DOCUMENTOS_SO_DO_VEICULO: readonly TipoDocumento[] = ['crlv', 'rntrc'];
 
 export default function EnvioDocumentos({ alvo, aoEnviar }: {
   alvo: AlvoVerificacao;
@@ -30,7 +31,8 @@ export default function EnvioDocumentos({ alvo, aoEnviar }: {
 }) {
   const servicos = useServicosCadastro();
   const sugeridos = DOCUMENTOS_SUGERIDOS[alvo.tipo];
-  const ordem = [...sugeridos, ...TIPOS_DOCUMENTO_VERIFICACAO.filter(t => !sugeridos.includes(t))];
+  // CRLV e RNTRC são documentos do veículo (tela da frota), não da pessoa ou da empresa.
+  const ordem = [...sugeridos, ...TIPOS_DOCUMENTO_VERIFICACAO.filter(t => !sugeridos.includes(t) && !DOCUMENTOS_SO_DO_VEICULO.includes(t))];
   const [tipo, setTipo] = useState<TipoDocumento>(sugeridos[0]);
   const [enviados, setEnviados] = useState<DocumentoEnviado[]>([]);
   const [ocupado, setOcupado] = useState<'arquivo' | 'pedido' | null>(null);

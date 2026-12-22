@@ -44,7 +44,7 @@ Campos novos em coleções existentes: `organizacoes.capacidades` (T2, **impleme
 |---|---|---|
 | `functions/index.js` (fretes, despacho, PIN, GPS), `api/pagamento.js`, `api/webhook.js`, `api/reembolso.js`, `Cliente.tsx`, `Motorista.tsx`, `DriverActiveTrip.tsx`, `src/pwa/*`, rotas protegidas | `functions/lib/cadastro-regras.js` e `src/lib/permissoesOrganizacao.ts` (capacidades), `functions/modulos/cadastro.js`, `firestore.rules`, `src/pages/empresa/*` (menu por capacidade), `src/pages/perfil/PerfilPrestador.tsx` (passos), `src/pages/Inicio.tsx`, `src/routes/AppRoutes.tsx` | `functions/lib/habilitacao.js`, `functions/lib/contratacoes.js` (estados e valores), `functions/modulos/frota.js`, `functions/modulos/contratacoes.js`, `src/pages/profissional/*`, `src/pages/empresa/vagas/*`, `src/lib/contratacoes.ts` (cópia comparada por teste) |
 
-Cada Function nova muda a lista fixada em `tests/unit/functions-exports.test.ts` (hoje 46); a mudança é consciente, porque o deploy usa `--force`.
+Cada Function nova muda a lista fixada em `tests/unit/functions-exports.test.ts` (hoje 51); a mudança é consciente, porque o deploy usa `--force`.
 
 ## Implementado na T3 (PR #30)
 Modelo em `functions/lib/contratacoes.js`; leitura em `firestore.rules` (o app não grava):
@@ -58,3 +58,15 @@ Modelo em `functions/lib/contratacoes.js`; leitura em `firestore.rules` (o app n
 | `candidaturas/{vagaId}_{uid}` | o candidato; membro ativo da empresa da vaga |
 
 Campos obrigatórios gravados pelo servidor: `vagas.organizacaoId`, `.tipo`, `.atividadeExigida`, `.status`; `candidaturas.vagaId`, `.organizacaoId`, `.profissionalUid`, `.status`.
+
+## Implementado na T4 (PR #31)
+Tudo gravado só pelas Functions de `functions/modulos/frota.js`.
+
+| Caminho | Campos principais |
+|---|---|
+| `organizacoes/{id}/veiculos/{veiculoId}` | `categoria` (7), `composicao`, `eixos`, `carroceria`, `pbtKg`, `pbtAcopladoKg`, `capacidadeKg`, `volumeM3`, `placas[]`, `identificacao`, `modelo`, `rntrc`, `cnhExigida` e `exigeToxicologico` (calculados pelo servidor), `status` (`pendente`, `aprovado`, `recusado`), `ativo`, `verificacao {status, verificacaoId, motivo}`, `organizacaoId`, autor e datas |
+| `organizacoes/{id}/motoristas/{uid}` | `uid`, `nome`, `email`, `organizacaoNome` (fotografia, porque o motorista não lê a empresa), `status` (`convidado`, `ativo`, `suspenso`, `recusado`, `removido`), `cnh {categoria, validade, declarada, conferida}` |
+| `usuarios/{uid}.frotasIds` | empresas que convidaram ou vincularam a pessoa (uma conta, várias frotas) |
+| `frota_placas/{placa}` | índice do servidor: `organizacaoId`, `veiculoId` (regras: tudo negado) |
+| `verificacoes/{id}` com `alvo {tipo: 'veiculo', id, organizacaoId}` | análise do veículo pela Torre, com o CRLV como caminho interno |
+

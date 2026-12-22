@@ -273,7 +273,7 @@ Visual: cores, tipografia, componentes e animações conforme `ux-arquitetura.md
 | **Adaptar** | `Home.tsx` (substituída na COM-2); `AppRoutes.tsx` (rotas públicas novas, sob demanda); `NovaEmpresa` (passos, CAD-1); `DriverCadastro` (passos sem mudar o que grava, CAD-2); `platformLinks.ts` (o suporte sai do código na UX-6) |
 | **Criar** | `src/ui` (UX-2); `src/publico` (páginas, seções, consentimento); `src/lib/consentimento.ts`; Fase 2: `src/features/fretes/mural` + `propostas` + Functions `enviarPropostaFrete`, `escolherPropostaFrete` + `veiculos` da organização; Fase 3: `src/features/servicos` + coleção `servicos` (com `candidaturas` e `alocacoes`) + Functions de publicar, candidatar, selecionar, check-in, validar e nota fiscal |
 | **Regras novas** | Cada coleção nova só é gravada pelo servidor; leitura por membro ativo da organização, pelo interessado ou pela Torre (padrão da 1.1) |
-| **Exports das Functions** | Cada Function nova muda `functions-exports.test.ts` (hoje 46) de forma consciente; o deploy usa `--force` |
+| **Exports das Functions** | Cada Function nova muda `functions-exports.test.ts` (hoje 51) de forma consciente; o deploy usa `--force` |
 
 **Dependências entre partes:**
 - Fase 2 depende da projeção pública do frete sem dados pessoais (achado antigo: o motorista ainda vê o telefone do cliente).

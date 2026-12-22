@@ -751,6 +751,19 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
     await assertFails(setDoc(doc(db(MOTORISTA_FROTA), `organizacoes/org_e3_a/motoristas/${MOTORISTA_FROTA}`), { status: 'ativo' }));
   });
 
+  it('fase E3 (T4): índice de placas fechado para todos, inclusive a Torre; motorista da frota não lê os veículos', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'frota_placas/ABC1D23'), { organizacaoId: 'org_e3_a', veiculoId: 'v1' });
+    });
+    await assertFails(getDoc(doc(db(DONO_A), 'frota_placas/ABC1D23')));
+    await assertFails(getDoc(doc(torre(), 'frota_placas/ABC1D23')));
+    await assertFails(setDoc(doc(db(DONO_B), 'frota_placas/XYZ9A87'), { organizacaoId: 'org_e3_b', veiculoId: 'v9' }));
+    await assertFails(deleteDoc(doc(db(DONO_A), 'frota_placas/ABC1D23')));
+    await assertFails(getDoc(doc(db(MOTORISTA_FROTA), 'organizacoes/org_e3_a/veiculos/v1')));
+    // A lista de frotas da pessoa fica em usuarios/{uid}.frotasIds, que só o servidor grava.
+    await assertFails(updateDoc(doc(db(MOTORISTA_FROTA), `usuarios/${MOTORISTA_FROTA}`), { frotasIds: ['org_e3_b'] }));
+  });
+
   it('feeds separados: ajudante vê vaga de ajudante, não de motorista; e vice-versa', async () => {
     await assertSucceeds(getDoc(doc(db(AJUDANTE), 'vagas/vaga_ajudante')));
     await assertFails(getDoc(doc(db(AJUDANTE), 'vagas/vaga_motorista')));
