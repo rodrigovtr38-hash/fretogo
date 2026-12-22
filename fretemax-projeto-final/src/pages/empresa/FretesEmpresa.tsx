@@ -87,10 +87,10 @@ export default function FretesEmpresa() {
   const { org } = leitura;
   const voltar = { para: `/empresa/${orgId}`, rotulo: nomeDaEmpresa(org) };
 
-  if (!org.modulos.fretes) {
+  if (!org.capacidades.contrataFrete) {
     return (
       <Pagina titulo="Minhas oportunidades" voltar={voltar}>
-        <p className="text-sm text-slate-300">O módulo Fretes não está ativo para esta empresa.</p>
+        <p className="text-sm text-slate-300">Esta empresa não está contratando fretes. Dá para ativar em Configurações.</p>
       </Pagina>
     );
   }

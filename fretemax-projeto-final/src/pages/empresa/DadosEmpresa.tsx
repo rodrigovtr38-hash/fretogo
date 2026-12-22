@@ -26,6 +26,7 @@ import EnvioDocumentos from '../../components/EnvioDocumentos';
 import FormularioEmpresa, { type EnvioEmpresa } from './FormularioEmpresa';
 import { EstadoDaLeitura, useOrganizacao } from './useOrganizacao';
 import { Aviso, Pagina, Secao, Selo, estiloBotao } from './ui';
+import { CAPACIDADES, INFO_CAPACIDADE } from '../../lib/capacidades';
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string | null }) {
   return (
@@ -116,12 +117,13 @@ export default function DadosEmpresa({ modo }: { modo: 'ver' | 'editar' }) {
         </dl>
       </Secao>
 
-      <Secao titulo="Módulos e atuação">
+      <Secao titulo="O que a empresa faz">
         <div className="flex flex-wrap gap-2">
-          <Selo tom={org.modulos.fretes ? 'ok' : 'neutro'}>Fretes: {org.modulos.fretes ? 'ativo' : 'desativado'}</Selo>
-          <Selo tom={org.modulos.servicos ? 'ok' : 'neutro'}>Serviços: {org.modulos.servicos ? 'ativo' : 'desativado'}</Selo>
-          {org.papeis.contratante && <Selo>Contrata</Selo>}
-          {org.papeis.prestadora && <Selo>Presta serviços</Selo>}
+          {CAPACIDADES.map(chave => (
+            <Selo key={chave} tom={org.capacidades[chave] ? 'ok' : 'neutro'}>
+              {INFO_CAPACIDADE[chave].titulo}: {org.capacidades[chave] ? 'ativo' : 'desativado'}
+            </Selo>
+          ))}
         </div>
       </Secao>
 

@@ -89,7 +89,7 @@ export default function PerfilPrestador() {
 
   const { situacao } = leitura as Extract<Leitura, { estado: 'ok' }>;
   const textos = textoSituacao(situacao);
-  const prestadoras = conta.organizacoes.filter(o => o.statusMembro === 'ativo' && o.papeis.prestadora);
+  const prestadoras = conta.organizacoes.filter(o => o.statusMembro === 'ativo' && o.capacidades.prestaServico);
   const mudar = (parcial: Partial<Perfil>) => {
     setSalvo(false);
     setPerfil(atual => ({ ...(atual as Perfil), ...parcial }));

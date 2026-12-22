@@ -188,6 +188,16 @@ describe('criarFreteB2B com organizacaoId', () => {
     expect(erro.details?.motivo).toBe('sem_modulo_fretes');
   });
 
+  it('fase E2: empresa só com frota própria não publica; com contrataFrete publica', async () => {
+    const soFrota = { contrataFrete: false, contrataMotorista: false, contrataAjudante: false, prestaFrete: true, prestaServico: false };
+    await db.collection('organizacoes').doc(ORG_A).update({ capacidades: soFrota, modulos: { fretes: true, servicos: false } });
+    const erro = await esperarErro(fns.criarFreteB2B.run(novoFrete({ organizacaoId: ORG_A }), ctx(DONO)), 'failed-precondition');
+    expect(erro.details?.motivo).toBe('sem_modulo_fretes');
+    await db.collection('organizacoes').doc(ORG_A).update({ 'capacidades.contrataFrete': true });
+    const r = await fns.criarFreteB2B.run(novoFrete({ organizacaoId: ORG_A }), ctx(DONO));
+    expect((await lerFrete(r.freteId)).organizacaoId).toBe(ORG_A);
+  });
+
   it('empresa suspensa pela Torre não publica', async () => {
     await db.collection('organizacoes').doc(ORG_A).update({ verificacao: { status: 'suspensa' } });
     await esperarErro(fns.criarFreteB2B.run(novoFrete({ organizacaoId: ORG_A }), ctx(DONO)), 'failed-precondition');

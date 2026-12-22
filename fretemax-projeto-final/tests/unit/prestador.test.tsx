@@ -70,6 +70,11 @@ vi.mock('../../src/context/ContaLayout', async () => {
 });
 
 import AppRoutes from '../../src/routes/AppRoutes';
+import { capacidadesLegadas, capacidadesDaOrganizacao } from '../../src/lib/capacidades';
+// Fase E2: empresa de teste sem `capacidades` é lida como as empresas antigas.
+const comCapacidades = <T extends { papeis: any; modulos: any; capacidades?: any }>(o: T): T & { capacidades: ReturnType<typeof capacidadesLegadas> } =>
+  ({ ...o, capacidades: o.capacidades ?? capacidadesLegadas(o.papeis, o.modulos) });
+
 
 let caminhoAtual = '';
 function EspiaoDeRota() {
@@ -85,7 +90,7 @@ const abrir = (caminho: string) => render(
   </MemoryRouter>,
 );
 
-const prestadora = (extra: Partial<OrganizacaoResumo> = {}): OrganizacaoResumo => ({
+const prestadora = (extra: Partial<OrganizacaoResumo> = {}): OrganizacaoResumo => comCapacidades({
   id: 'org_rr', nome: 'RR Operações', papel: 'operador', statusMembro: 'ativo',
   modulos: { fretes: false, servicos: true }, papeis: { contratante: false, prestadora: true }, verificacao: 'aprovada', ...extra,
 });
@@ -324,7 +329,7 @@ describe('perfil do prestador (/perfil/prestador)', () => {
 // Documentos da empresa (/empresa/:orgId/dados)
 // ---------------------------------------------------------
 describe('documentos da empresa', () => {
-  const org = (extra: Partial<DadosOrganizacao> = {}): DadosOrganizacao => ({
+  const org = (extra: Partial<DadosOrganizacao> = {}): DadosOrganizacao => comCapacidades({
     id: 'org_a', razaoSocial: 'Transportes A Ltda', nomeFantasia: 'Transportes A', tipoDocumento: 'CNPJ', documento: '11222333000181',
     telefone: '1133334444', email: null, endereco: null, papeis: { contratante: true, prestadora: false },
     modulos: { fretes: true, servicos: true }, verificacao: { status: 'pendente', motivo: null, emAnalise: false },
