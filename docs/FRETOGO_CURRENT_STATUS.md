@@ -4,6 +4,13 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 23/12/2026, fase E3 (T9 concluída; E3 completa)
 
+**Diagnóstico do domínio oficial (23/12/2026, antes da E4; detalhes em `docs/integracao.md`, seção 0)**
+- `www.fretogo.com.br` mostra a versão antiga porque nenhum dos 34 PRs foi mesclado. A produção da Vercel é a `main`, no commit `2fb04e7` (12/10/2026).
+- O domínio está no projeto certo (`fretogo`, Root Directory `fretemax-projeto-final`) e `fretogo.com.br` redireciona para `www`. O repositório tem uma aplicação só.
+- A versão nova é a `28201b2` (PR #34), com Preview pronto. O processo para no merge para a `main`, que depende da autorização do responsável, na ordem dos grupos da `integracao.md`, seção 5 (agora com os Grupos 6 e 7 para os PRs #24 a #34).
+- As 32 Functions da produção continuam entre as 64 da versão nova.
+- A E4 não começou.
+
 **T9 (PR #34, empilhado sobre o #33)**: vagas de ajudante (mercado de Serviços) de ponta a ponta até a seleção e a tela "Publicar oportunidade" com as três modalidades (I6 resolvida).
 - Cadastro do ajudante: o perfil de prestador da etapa 1.4 (`/perfil/prestador`: atividades, região com coordenada, raio, disponibilidade por dia e horário, transporte, alimentação, autônomo ou por empresa prestadora, documentos e análise da Torre). Nada novo no cadastro; nada de motorista nem de frota foi tocado.
 - Servidor:

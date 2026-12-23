@@ -1,8 +1,56 @@
 # FRETOGO: plano de integração e publicação (CONSOLIDAÇÃO-1)
 
-Levantamento de 21/12/2026. Nada foi mesclado, publicado ou alterado em painel.
+## 0. Diagnóstico de 23/12/2026: por que www.fretogo.com.br mostra a versão antiga
 
-## 1. Fatos verificados
+Feito antes da E4. Só leitura: nada foi mesclado, publicado ou alterado em painel, DNS, Firebase, Mercado Pago ou Google Maps.
+
+**Conclusão**
+- O domínio está ligado ao projeto certo e funcionando. Ele mostra a interface antiga porque **nenhum dos 34 PRs foi mesclado na `main`**.
+- A Vercel só publica em produção o que entra na `main`.
+- Tudo o que foi feito desde a etapa 0.1 existe só nas branches e nos Previews.
+
+**Evidências**
+
+| Item | Resultado | Como foi verificado |
+|---|---|---|
+| Branch de produção | `main` (padrão do repositório) | Os 100 deploys `Production` registrados pela Vercel no GitHub (19/09 a 12/10/2026) são todos commits da `main`; nenhum de outra branch |
+| Commit em produção | `2fb04e7` ("Delete fretemax-projeto-final/functions/.env", 12/10/2026) | Último deploy `Production` da Vercel (sucesso) e último `deploy.yml` das Functions (sucesso) |
+| O que o domínio entrega | O build da `main` | O HTML de `www.fretogo.com.br` é o `index.html` da `main` (AdSense no `<head>`, zoom bloqueado, título "Plataforma Inteligente de Fretes"); o pacote JS tem as 12 rotas da `main` (`/cargas`, `/radar`, `/simular`...) e nenhuma rota nova (`/inicio`, `/entrar`, `/empresa`, `/fretes`, `/servicos`, `/vagas`); o manifesto tem `start_url: /motorista` |
+| `fretogo.com.br` × `www` | Mesmo destino: `fretogo.com.br` responde 307 para `https://www.fretogo.com.br/` | Cabeçalhos HTTP (`server: Vercel` nos dois) |
+| Projeto Vercel | `fretogo` (equipe `rodrigovtr38-9391s-projects`) | Endereço do deploy de produção (`fretogo-…-rodrigovtr38-9391s-projects.vercel.app`) e bot da Vercel nos PRs. A tela de domínios do painel não é visível desta sessão: confirmar lá (Project → Settings → Domains) |
+| Root Directory | `fretemax-projeto-final` | Bot da Vercel nos PRs (`rootDirectory`) |
+| Aplicações no repositório | Uma só (`fretemax-projeto-final/`, com `functions/` dentro) | Busca de `package.json`, `vite.config`, `vercel.json` |
+| `v0-frete-max-national-expansion` | Sem código neste repositório; não serve o domínio | Nenhum deploy dele no GitHub do repositório; o HTML do domínio é o da `main` |
+| Versão nova | `28201b2` (T9, PR #34), Preview "Ready" | Bot da Vercel no PR #34 (o Preview não abre desta sessão: a rede só permite os domínios oficiais) |
+| PRs mesclados | 0 de 34 | API do GitHub |
+| Diferença `main` → T9 | 38 commits, 222 arquivos | `git diff --shortstat` |
+| Functions | As 32 da produção continuam entre as 64 da T9 (nenhuma é apagada pelo `--force`) | Carregando o `index.js` da T9 e comparando com os `exports.` da `main` |
+
+**O caminho e onde ele para**
+1. Código.
+2. Commit.
+3. Branch `claude/...`.
+4. Pull Request (CI e Preview da Vercel): ✅ chega até aqui.
+5. Merge na `main`: ⛔ **para aqui** (falta a sua autorização, por PR, na ordem da seção 5).
+6. Depois do merge, sozinhos: o build e o deploy `Production` da Vercel (o domínio passa a mostrar o commit novo) e o `deploy.yml` (Functions).
+7. Publicação manual das regras do Firestore (seção 3).
+
+**Páginas: hoje no domínio × versão nova**
+- **No ar (antigas)**:
+  - `/` (Home antiga com AdSense sem consentimento);
+  - `/cliente`, `/motorista` e `/admin` com login próprio;
+  - os 7 endereços antigos `/cargas`, `/radar`, `/simular`, `/contratar`, `/frete`, `/motoristas` e `/parceiros`.
+  - Qualquer outro endereço (`/fretes`, `/entrar`...) cai na Home antiga, porque o `vercel.json` manda tudo para o `index.html`.
+- **Só nas branches (novas)**:
+  - páginas públicas `/fretes`, `/fretes/motoristas`, `/servicos`, `/servicos/prestadores`, `/empresas`, `/ajuda` e `/cookies`;
+  - conta única `/entrar` e `/inicio`;
+  - empresa: `/empresa`, `/empresa/nova` e `/empresa/:id`, com equipe, dados, configurações, fretes, frota, motoristas, vagas, fretes da frota, ajudantes e publicar;
+  - perfis: `/perfil/prestador`, `/perfil/frotas` e `/perfil/motorista-sem-veiculo`;
+  - feeds: `/vagas/motorista` e `/vagas/ajudante`;
+  - também PWA único, cookies, `robots.txt` e `sitemap.xml`.
+- **Preservadas na versão nova**: `/cliente` (retorno `?order=` do Mercado Pago), `/motorista`, `/admin` e os 7 redirecionamentos antigos. Coberto por `tests/unit/navegacao.test.tsx`.
+
+## 0.1 Fatos de 21/12/2026
 
 - **`main`** está em `2fb04e7` (12/10/2026). É o último deploy de produção na Vercel (environment `Production`) e o último deploy das Functions (`deploy.yml`, sucesso).
 - **Os PRs #1 a #23 formam uma cadeia linear**: cada branch contém a anterior, e a #1 parte exatamente da `main`. Todos sem conflito (`clean`), com CI e Vercel verdes, exceto o #20 (rascunho).
@@ -42,6 +90,14 @@ Risco de publicação: o que acontece em produção quando o PR entra na `main`.
 | #21 | COM-4 | `/servicos`, `/servicos/prestadores` | #19 | — | — | — | CI verde | Baixo |
 | #22 | COM-5 | `/empresas`, `/ajuda` | #21 | — | — | — | CI verde | Baixo |
 | #23 | COM-6 | Ilustrações e demonstrações | #22 | — | — | — | CI verde | Baixo |
+| #24–#26 | Consolidação, modalidades, mapa | Documentação | #23.. | — | — | — | CI verde | Nenhum (mas dispara deploy) |
+| #27 | E2/T2 | Capacidades da empresa | #26 | Muda cadastro | — | — | CI verde | Baixo (empresas antigas lidas por `papeis × modulos`) |
+| #28–#29 | CAD-1, CAD-2 | Cadastro em passos, três atividades | #27.. | — | — | — | CI verde | Baixo |
+| #30 | E3/T3 | Modelo de vagas e candidaturas | #29 | +2 | Muda | — | CI verde | Baixo |
+| #31 | E3/T4 | Frota e motoristas vinculados | #30 | +5 | Muda | — | CI verde | Baixo (coleções novas) |
+| #32 | E3/T5 | Motorista sem veículo e vagas | #31 | +6 | Muda | — | CI verde | Baixo (coleções novas) |
+| #33 | E3/T6 | Fretes para a frota | #32 | +2 (aceite pela frota) | Muda | — | CI verde | Médio: grava o aceite do frete pela frota (mesmos campos do aceite atual) |
+| #34 | E3/T9 | Vagas de ajudante e "Publicar oportunidade" | #33 | +5 | — | — | CI verde | Baixo |
 | #20 | — | Renomear pasta (rascunho) | #19 | — | — | — | Vercel falha (esperado) | **Não mesclar**: ver seção 4 |
 
 ## 3. Regras do Firestore
@@ -50,7 +106,8 @@ O `firestore.rules` muda em #2, #4, #5, #9, #10 e #11. A versão a publicar é s
 
 1. Depois do Grupo 1 (#1–#4): publicar as regras da `main` (correções F1, F4, F5 e Torre por claim).
 2. Depois do Grupo 2 (#5–#11): publicar de novo (coleções do cadastro único, decisão da Torre, fretes da empresa, pagamentos).
-3. Os Grupos 3 e 4 não mudam regras.
+3. Os Grupos 3, 4 e 6 não mudam regras.
+4. Depois do Grupo 7 (#27–#34): publicar de novo (frota, vagas, candidaturas, motorista sem veículo, fretes da frota).
 
 ## 4. PR #20 (renomear a pasta)
 
@@ -67,7 +124,9 @@ Regra para cada PR: na página do PR seguinte, "Edit" → base `main`; mesclar c
 | 2. Cadastro, PWA, empresa, pagamentos | #5 → #6 → #7 → #8 → #9 → #10 → #11 | Domínios autorizados no Firebase Auth; `VITE_FIREBASE_VAPID_KEY` na Vercel | Publicar as regras (passo 3.2); testes do Grupo 2 |
 | 3. Documentação | #12 → #13 → #14 | — | Deploy das Functions sem mudança |
 | 4. Site público | #15 → #16 → #17 → #18 → #19 → #21 → #22 → #23 | — | Critérios da seção 7 |
-| 5. Nome da pasta | PR novo (substitui o #20) | Trocar o Root Directory na mesma hora | Build da Vercel verde |
+| 6. Documentação | #24 → #25 → #26 | — | Deploy das Functions sem mudança |
+| 7. Contas, frota e vagas (E2 e E3) | #27 → #28 → #29 → #30 → #31 → #32 → #33 → #34 | Grupos 1 a 4 no ar e testados | Publicar as regras (passo 3.3); testes do Grupo 7 |
+| 5. Nome da pasta | PR novo (substitui o #20), por último | Trocar o Root Directory na mesma hora | Build da Vercel verde |
 
 ## 6. Testes obrigatórios depois de cada grupo
 
@@ -96,6 +155,19 @@ Regra para cada PR: na página do PR seguinte, "Edit" → base `main`; mesclar c
 - O código da página traz `<link rel="canonical" href="https://www.fretogo.com.br/">`.
 - Sem aceitar cookies, nenhuma requisição ao AdSense (DevTools → Rede).
 - Em janela anônima e no celular (o service worker antigo pode mostrar a versão anterior uma vez; recarregar).
+
+**Grupo 7**
+- Empresa: criar com as atividades, "Publicar oportunidade" com as três opções.
+- Frota: cadastrar veículo, Torre aprovar, vincular motorista; "Fretes para minha frota" com um frete de teste do QA.
+- Vagas de motorista e de ajudante: publicar, candidatar com conta de teste, selecionar, confirmar; cada feed mostra só a sua modalidade.
+
+**Antes de cada merge que publica a interface (Grupos 2 e 4)**
+- Abrir o Preview do PR no celular e no computador: Home, `/entrar` com Google (o endereço do Preview precisa estar nos domínios autorizados do Firebase), `/cliente`, `/motorista`.
+- Conferir no painel da Vercel que as variáveis `VITE_*` de **Production** são as mesmas usadas pelo Preview (nomes em `docs/FRETOGO_INTEGRATIONS.md`).
+
+**Como desfazer, se algo quebrar no domínio**
+- Vercel: Deployments → deploy anterior de produção → "Promote to Production" (volta a interface sem mexer no código nem no DNS).
+- Functions: reverter o merge na `main` com um PR de "revert" (o `deploy.yml` republica a versão anterior). Os dados não são apagados por nenhum dos dois.
 
 ## 7. Riscos que continuam
 
