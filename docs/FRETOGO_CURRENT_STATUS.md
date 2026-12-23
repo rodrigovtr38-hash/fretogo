@@ -2,7 +2,23 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 23/12/2026, fase E3 (T6 concluída)
+## Última atualização: 23/12/2026, fase E3 (T9 concluída; E3 completa)
+
+**T9 (PR #34, empilhado sobre o #33)**: vagas de ajudante (mercado de Serviços) de ponta a ponta até a seleção e a tela "Publicar oportunidade" com as três modalidades (I6 resolvida).
+- Cadastro do ajudante: o perfil de prestador da etapa 1.4 (`/perfil/prestador`: atividades, região com coordenada, raio, disponibilidade por dia e horário, transporte, alimentação, autônomo ou por empresa prestadora, documentos e análise da Torre). Nada novo no cadastro; nada de motorista nem de frota foi tocado.
+- Servidor:
+  - `functions/lib/vagas-ajudante.js`: validação da vaga (título, atividades da lista de `FUNCOES_PRESTADOR`, 1 a 50 ajudantes, cidade/UF com coordenada, endereço e contato só no privado, datas até 1 ano, dias da semana, turno no mesmo dia, alimentação, transporte, EPIs e se a empresa fornece, requisitos, diária de R$ 30 a R$ 3.000) e `motivoDeInelegibilidadeAjudante` (cadastro aprovado pela Torre, alguma atividade em comum, dentro do raio declarado e disponível no turno em todos os dias da semana da vaga).
+  - Remuneração por diária só informativa: `remuneracao {forma 'diaria', valorDiaria, porProfissional, totalEstimado, cobranca 'nenhuma'}`. Sem taxa, cobrança nem pagamento (E5, CM3 a CM5); qualquer campo de taxa no pedido é recusado.
+  - `functions/modulos/vagas-ajudante.js` (5 Functions novas, exports de 59 para 64): `publicarVagaAjudante`, `cancelarVagaAjudante`, `candidatarVagaAjudante`, `decidirCandidaturaAjudante`, `responderCandidaturaAjudante`. Mesmo modelo da T5 (`vagas` com `tipo 'ajudante'` e `atividadeExigida 'prestador'`, `candidaturas/{vagaId}_{uid}`, estados de `contratacoes.js`), com `contrataAjudante` e `operacoes.publicar`. No público só a coordenada com 2 casas; a exata fica em `privado/local`. A empresa vê só o resumo do candidato (nome, atividades, cidade, distância, preferências, autônomo ou por empresa), nunca CPF nem documentos.
+  - As Functions de motorista não reconhecem vaga de ajudante e vice-versa (teste). `firestore.rules` não mudou: o feed já exige a atividade da pessoa.
+- Telas:
+  - `/empresa/:orgId/publicar` ("Publicar oportunidade"): três cartões (Publicar frete → `/cliente?org=`, Contratar motorista sem veículo → `/empresa/:id/vagas`, Solicitar ajudantes → `/empresa/:id/ajudantes`), cada um dizendo quem vê; sem a opção ou sem papel, aparece o motivo e, para quem edita a empresa, "Ativar nos dados da empresa". Regra em `opcoesDePublicacao` (`src/lib/empresa.ts`).
+  - `/empresa/:orgId/ajudantes` ("Solicitar ajudantes"): formulário próprio (atividades, quantidade, local com "Confirmar localização da cidade", datas, dias da semana, turno, alimentação, transporte, EPIs, requisitos, diária com resumo de dias, valor por ajudante e total da equipe, aviso de que a taxa vem depois), lista de serviços, candidatos, selecionar, não selecionar, cancelar com confirmação; financeiro só consulta.
+  - `/vagas/ajudante` (feed exclusivo do ajudante): diária, quanto recebe no período, distância, turno e dias, alimentação, transporte, EPIs; filtro por atividade e "só os que posso"; motivo quando não pode; "Tenho interesse"; minhas candidaturas; confirmar; desistir com confirmação; endereço depois da seleção.
+  - Painel: cartão novo "Publicar oportunidade" e "Solicitar ajudantes" deixou de ser "Em breve". `/inicio`: "Encontrar serviços" (prestador) e "Solicitar ajudantes" (empresa) passaram a funcionar.
+  - App: `src/lib/vagasAjudante.ts` (cópia das regras), `src/context/ajudantesContexto.ts` e `src/services/ajudantesService.ts`, separados dos de motorista.
+- Testes: integração 4 novos (110/110), unitários 15 novos (364/364; 9 antigos atualizados porque "Em breve" virou disponível e entrou o cartão novo), regras 1 novo (80/80), Functions 59/59, PWA 11/11, build ok, type-check sem erro novo. Controle negativo: desligar a conferência do raio faz 1 teste unitário e 1 de integração falharem.
+- Limitações: sem cobrança, taxa e pagamento (E5); sem contrato, check-in, conclusão e avaliação (E4); empresa prestadora ainda não indica a equipe dela para um serviço (`prestaServico`, "Prestar serviços" continua "Em breve"); a coordenada da cidade usa o Google Maps (mesma busca do perfil do prestador); push só se houver aparelho. As 5 Functions só chegam à produção depois do merge.
 
 **T6 (PR #33, empilhado sobre o #32)**: "Fretes para minha frota" (empresa com frota própria no mercado de Fretes) e conferência da arquitetura contra a visão completa (`arquitetura-mercados.md`, seção 5: incompatibilidades I1 a I7 e correções propostas).
 - Servidor:
@@ -76,7 +92,5 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 5. **Homologação**: criar o projeto Firebase de homologação e a credencial de teste do Mercado Pago (`FRETOGO_TEST_PLAN.md`), quando chegar a fase E5.
 
 ## Próximo passo exato
-Fase E3, tarefa T9: vagas de ajudante e "Publicar oportunidade". Branch nova a partir de `claude/e3-t6-fretes-frota`.
-- Vagas de ajudante reaproveitando `vagas`/`candidaturas` (tipo `ajudante`, `atividadeExigida = prestador`, capacidade `contrataAjudante`) e o perfil do prestador da etapa 1.4: publicar (funções, quantidade, datas, turno, local protegido), feed do ajudante filtrado por região, função e dias, candidatura e seleção. Sem valores nem taxas (E5).
-- Tela "Publicar oportunidade" com a escolha entre as três modalidades (frete, motorista, ajudantes), levando às rotas existentes (I6).
-- Depois da T9 a E3 fecha; segue a E4 (contrato, check-in, conclusão, avaliação; T6b para o motorista da frota executar com a CNH conferida).
+A E3 está completa (T3, T4, T5, T6, T9). Segue a **E4, ambiente profissional**, com branch nova a partir de `claude/e3-t9-vagas-ajudante`. Primeiro item: **contratação por período** para as vagas de motorista sem veículo e de ajudante: depois da confirmação, contrato com o resumo do que foi combinado, check-in e check-out com horário e local, conclusão confirmada pela empresa e avaliação dos dois lados (I7). Sem valores cobrados nem pagamento: isso fica na E5 e depende de CM3 a CM5.
+- Na mesma fase: T6b (o motorista da frota executa o frete com a CNH conferida, sem depender de `motoristas_cadastros`, I1) e a área `/profissional`, que junta as atividades da pessoa.

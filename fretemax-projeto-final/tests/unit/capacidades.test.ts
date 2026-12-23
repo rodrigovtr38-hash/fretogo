@@ -112,10 +112,13 @@ describe('o que a empresa vê', () => {
   it('as três contratações e a frota ao mesmo tempo, na mesma conta', () => {
     const cartoes = cartoesDoPainel(org({ contrataFrete: true, contrataMotorista: true, contrataAjudante: true, prestaFrete: true }));
     expect(cartoes.map(c => [c.id, c.destino])).toEqual([
+      // Fase E3 (T9): entrada única para as três modalidades.
+      ['publicar_oportunidade', '/empresa/org_a/publicar'],
       ['publicar_frete', '/cliente?org=org_a'],
       // Fase E3 (T5): vagas de motorista sem veículo já funcionam.
       ['contratar_motorista', '/empresa/org_a/vagas'],
-      ['solicitar_ajudantes', null],
+      // Fase E3 (T9): vagas de ajudante já funcionam.
+      ['solicitar_ajudantes', '/empresa/org_a/ajudantes'],
       ['oportunidades', '/empresa/org_a/fretes'],
       // Fase E3 (T4): frota e motoristas da frota já funcionam.
       ['minha_frota', '/empresa/org_a/frota'],

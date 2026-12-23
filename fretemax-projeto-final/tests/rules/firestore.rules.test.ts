@@ -779,6 +779,23 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
     await assertFails(getDocs(query(collection(db(AJUDANTE), 'candidaturas'), where('profissionalUid', '==', AJUDANTE_2))));
   });
 
+  it('fase E3 (T9): consultas das telas de ajudante: serviços da empresa, feed, perfil do prestador; nada gravado pelo app', async () => {
+    // /empresa/:orgId/ajudantes
+    await assertSucceeds(getDocs(query(collection(db(OPERADOR_A), 'vagas'), where('organizacaoId', '==', 'org_e3_a'), where('tipo', '==', 'ajudante'))));
+    await assertFails(getDocs(query(collection(db(DONO_B), 'vagas'), where('organizacaoId', '==', 'org_e3_a'), where('tipo', '==', 'ajudante'))));
+    // /vagas/ajudante: só quem tem a atividade prestador
+    const feed = (uid: string) => query(collection(db(uid), 'vagas'), where('status', '==', 'aberta'), where('atividadeExigida', '==', 'prestador'));
+    await assertSucceeds(getDocs(feed(AJUDANTE)));
+    await assertFails(getDocs(feed(MOTORISTA_SV)));
+    await assertFails(getDocs(feed(SEM_ATIVIDADE)));
+    // A vaga e a candidatura só nascem pelas Functions.
+    await assertFails(setDoc(doc(db(DONO_A), 'vagas/vaga_forjada'), { tipo: 'ajudante', atividadeExigida: 'prestador', organizacaoId: 'org_e3_a', status: 'aberta' }));
+    await assertFails(setDoc(doc(db(AJUDANTE_2), `candidaturas/vaga_ajudante_${AJUDANTE_2}`), { vagaId: 'vaga_ajudante', organizacaoId: 'org_e3_a', profissionalUid: AJUDANTE_2, status: 'selecionada' }));
+    await assertFails(updateDoc(doc(db(AJUDANTE), 'vagas/vaga_ajudante'), { selecionados: 0 }));
+    // O perfil do prestador (cadastro do ajudante) continua só da pessoa e da Torre.
+    await assertFails(getDoc(doc(db(DONO_A), `prestadores/${AJUDANTE}`)));
+  });
+
   it('fase E3 (T6): a empresa da frota acompanha o frete que atende; PINs continuam fechados', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const f = ctx.firestore();
