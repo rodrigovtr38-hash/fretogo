@@ -52,6 +52,10 @@ const MinhasFrotas = lazy(() => import('../pages/perfil/MinhasFrotas'));
 const PerfilMotoristaSemVeiculo = lazy(() => import('../pages/perfil/PerfilMotoristaSemVeiculo'));
 const VagasMotorista = lazy(() => import('../pages/vagas/VagasMotorista'));
 const VagasEmpresa = lazy(() => import('../pages/empresa/VagasEmpresa'));
+// Fase E3 (T9): vagas de ajudante (feed e empresa) e a escolha "Publicar oportunidade".
+const VagasAjudante = lazy(() => import('../pages/vagas/VagasAjudante'));
+const AjudantesEmpresa = lazy(() => import('../pages/empresa/AjudantesEmpresa'));
+const PublicarOportunidade = lazy(() => import('../pages/empresa/PublicarOportunidade'));
 const PaginaCookies = lazy(() => import('../publico/paginas/Cookies'));
 const FretesEmpresas = lazy(() => import('../publico/paginas/FretesEmpresas'));
 const FretesMotoristas = lazy(() => import('../publico/paginas/FretesMotoristas'));
@@ -143,11 +147,14 @@ export default function AppRoutes() {
           {/* Fase E3 (T6): fretes para a frota da empresa */}
           <Route path="/empresa/:orgId/fretes-frota" element={comRegistro(<FretesFrota />)} />
           <Route path="/empresa/:orgId/vagas" element={comRegistro(<VagasEmpresa />)} />
+          <Route path="/empresa/:orgId/ajudantes" element={comRegistro(<AjudantesEmpresa />)} />
+          <Route path="/empresa/:orgId/publicar" element={comRegistro(<PublicarOportunidade />)} />
           {/* Perfil do prestador de serviços operacionais (etapa 1.4) */}
           <Route path="/perfil/prestador" element={comRegistro(<PerfilPrestador />)} />
           <Route path="/perfil/frotas" element={comRegistro(<MinhasFrotas />)} />
           <Route path="/perfil/motorista-sem-veiculo" element={comRegistro(<PerfilMotoristaSemVeiculo />)} />
           <Route path="/vagas/motorista" element={comRegistro(<VagasMotorista />)} />
+          <Route path="/vagas/ajudante" element={comRegistro(<VagasAjudante />)} />
         </Route>
 
         {/* Links antigos */}

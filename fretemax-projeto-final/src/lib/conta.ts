@@ -200,7 +200,7 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
     });
   }
 
-  // Prestador de serviços operacionais: feed na Fase 3.
+  // Prestador de serviços operacionais. Fase E3 (T9): feed em /vagas/ajudante.
   if (conta.usuario?.prestador) {
     const { aviso } = situacaoDoStatus(conta.usuario.prestador.status);
     grupos.push({
@@ -209,7 +209,7 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
       descricao: 'Carga, descarga e outras operações perto de você, conforme sua região, função e disponibilidade.',
       aviso,
       acoes: [
-        { id: 'encontrar_servicos', rotulo: 'Encontrar serviços', destino: null, situacao: 'em_breve' },
+        { id: 'encontrar_servicos', rotulo: 'Encontrar serviços', destino: '/vagas/ajudante', situacao: 'disponivel' },
         // Etapa 1.4: perfil e documentos do prestador.
         { id: 'perfil_prestador', rotulo: 'Meu perfil de prestador', destino: '/perfil/prestador', situacao: 'disponivel' },
       ],
@@ -256,7 +256,7 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
       acoes.push({ id: `contratar_motorista:${org.id}`, rotulo: 'Contratar motorista', destino: `/empresa/${org.id}/vagas`, situacao: 'disponivel' });
     }
     if (c.contrataAjudante && podePublicar) {
-      acoes.push({ id: `solicitar_servicos:${org.id}`, rotulo: 'Solicitar ajudantes', destino: null, situacao: 'em_breve' });
+      acoes.push({ id: `solicitar_servicos:${org.id}`, rotulo: 'Solicitar ajudantes', destino: `/empresa/${org.id}/ajudantes`, situacao: 'disponivel' });
     }
     if (c.prestaFrete) {
       acoes.push({ id: `fretes_frota:${org.id}`, rotulo: 'Fretes para minha frota', destino: `/empresa/${org.id}/fretes-frota`, situacao: 'disponivel' });
