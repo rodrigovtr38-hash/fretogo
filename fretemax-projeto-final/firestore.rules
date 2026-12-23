@@ -115,6 +115,9 @@ service cloud.firestore {
         // ETAPA 1.5: membro ativo da empresa responsável lê os fretes dela.
         // O servidor (criarFreteB2B) grava organizacaoId só depois de conferir o vínculo.
         (resource.data.get('organizacaoId', null) is string && membroAtivo(resource.data.organizacaoId)) ||
+        // FASE E3 (T6): a empresa da frota que atende o frete acompanha a viagem
+        // (o mesmo que o motorista designado já lê; os PINs seguem em secrets).
+        (resource.data.get('frota', null) != null && membroAtivo(resource.data.frota.organizacaoId)) ||
         isAdmin() || isQATester()
       );
 

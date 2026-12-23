@@ -247,3 +247,33 @@ export const NOME_STATUS_VEICULO: Record<StatusVeiculo, string> = { pendente: 'E
 export const NOME_STATUS_VINCULO: Record<StatusVinculo, string> = {
   convidado: 'Convite enviado', ativo: 'Ativo', suspenso: 'Suspenso', recusado: 'Recusou o convite', removido: 'Desvinculado',
 };
+
+// ---------------------------------------------------------
+// Fase E3 (T6): fretes para a frota (resumo devolvido por listarFretesParaFrota).
+// Sem contato, documento ou PIN do cliente. O valor é o mesmo que o
+// transportador autônomo vê hoje (preço e comissão não mudaram).
+// ---------------------------------------------------------
+export interface FreteParaFrota {
+  id: string;
+  categoria: string;
+  pesoKg: number | null;
+  tipoCarga: string | null;
+  tipoMaterial: string | null;
+  qtdVolumes: number | null;
+  cidadeOrigem: string | null;
+  cidadeDestino: string | null;
+  distanciaKm: number | null;
+  quantidadeEntregas: number;
+  valorTransportador: number | null;
+  tipoFrete: 'imediato' | 'agendado';
+  agendadoPara: string | null;
+  veiculosCompativeis: string[];
+}
+
+/** Motoristas ativos da frota que podem dirigir o veículo (CNH declarada e não vencida). */
+export function motoristasParaVeiculo(motoristas: MotoristaDaFrota[], veiculo: VeiculoFrota, hoje = new Date().toISOString().slice(0, 10)): MotoristaDaFrota[] {
+  return motoristas.filter(m => m.status === 'ativo' && m.cnh && m.cnh.validade >= hoje && cnhAtende(m.cnh.categoria, veiculo.cnhExigida));
+}
+
+export const reais = (valor: number | null) =>
+  valor === null ? 'A combinar' : valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

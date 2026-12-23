@@ -75,3 +75,5 @@ Simulações completas em `modelo-financeiro.md`.
 | CM5 | Prazo de confirmação tácita da conclusão | 48 h |
 | CM6 | Plano mensal opcional | Só depois de ter volume |
 | CM7 | Exigir CNPJ/MEI do motorista sem veículo, como a PX | DEPENDE DE VALIDAÇÃO JURÍDICA (C2, J3) |
+| CM8 | Frete atendido pela frota de uma empresa (T6): o repasse vai para a empresa (conta da organização) ou para o motorista designado? | Para a empresa, com chave de recebimento cadastrada no perfil da organização; até a decisão, a Torre confere `frota.repasse = 'a_definir'` antes de pagar |
+| CM9 | Piso mínimo da ANTT: só aviso ou bloqueio da publicação abaixo do piso? | Aviso no início; bloqueio depois da revisão jurídica (`classificacao-antt.md`) |

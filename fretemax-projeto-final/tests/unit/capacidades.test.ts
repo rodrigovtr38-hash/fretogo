@@ -120,7 +120,8 @@ describe('o que a empresa vê', () => {
       // Fase E3 (T4): frota e motoristas da frota já funcionam.
       ['minha_frota', '/empresa/org_a/frota'],
       ['motoristas_frota', '/empresa/org_a/motoristas'],
-      ['fretes_frota', null],
+      // Fase E3 (T6): fretes para a frota já funcionam.
+      ['fretes_frota', '/empresa/org_a/fretes-frota'],
       ['equipe', '/empresa/org_a/equipe'],
       ['financeiro', null],
       ['minha_empresa', '/empresa/org_a/dados'],
@@ -156,7 +157,7 @@ describe('o que a empresa vê', () => {
     const grupo = opcoesDoInicio(conta).find(g => g.id === 'empresa:org_a')!;
     expect(grupo.acoes.map(a => [a.id, a.situacao])).toEqual([
       ['contratar_motorista:org_a', 'disponivel'],
-      ['fretes_frota:org_a', 'em_breve'],
+      ['fretes_frota:org_a', 'disponivel'],
       ['area_empresa:org_a', 'disponivel'],
     ]);
   });

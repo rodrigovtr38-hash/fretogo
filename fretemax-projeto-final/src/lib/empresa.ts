@@ -236,7 +236,7 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'capacidades'
     // cadastro só para dono e gestor, conferido no servidor).
     cartoes.push({ id: 'minha_frota', titulo: 'Minha frota', descricao: 'Veículos da empresa, com a CNH exigida e a análise da Torre.', destino: `/empresa/${org.id}/frota` });
     cartoes.push({ id: 'motoristas_frota', titulo: 'Motoristas da frota', descricao: 'Convide motoristas e veja quais veículos cada um pode dirigir.', destino: `/empresa/${org.id}/motoristas` });
-    cartoes.push({ id: 'fretes_frota', titulo: 'Fretes para minha frota', descricao: 'Fretes compatíveis com os seus veículos.', destino: null });
+    cartoes.push({ id: 'fretes_frota', titulo: 'Fretes para minha frota', descricao: 'Fretes pagos compatíveis com os seus veículos aprovados.', destino: `/empresa/${org.id}/fretes-frota` });
   }
   if (c.prestaServico) {
     cartoes.push({

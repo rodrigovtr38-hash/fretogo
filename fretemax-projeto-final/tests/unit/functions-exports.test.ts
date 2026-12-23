@@ -88,7 +88,13 @@ const EXPORTS_VAGAS = [
   'salvarPerfilMotoristaSemVeiculo',
 ];
 
-const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA, ...EXPORTS_VAGAS].sort();
+// Fase E3 (T6): fretes para a frota da empresa (functions/modulos/fretes-frota.js).
+const EXPORTS_FRETES_FROTA = [
+  'atenderFreteComFrota',
+  'listarFretesParaFrota',
+];
+
+const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA, ...EXPORTS_VAGAS, ...EXPORTS_FRETES_FROTA].sort();
 
 describe('Cloud Functions: contrato de exports', () => {
   let modulo: Record<string, unknown>;
@@ -104,7 +110,7 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 57 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas)', () => {
+  it('exporta exatamente as 59 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota)', () => {
     expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
   });

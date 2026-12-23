@@ -10,6 +10,7 @@
 // Etapa 1.4: perfil do prestador em /perfil/prestador.
 // Etapa 1.5: fretes da empresa em /empresa/:orgId/fretes.
 // Fase E3 (T4): /empresa/:orgId/frota, /empresa/:orgId/motoristas e /perfil/frotas.
+// Fase E3 (T6): /empresa/:orgId/fretes-frota.
 // Etapa COM-3: /fretes e /fretes/motoristas (páginas comerciais).
 // Etapa COM-4: /servicos e /servicos/prestadores (páginas comerciais).
 // Etapa COM-5: /empresas (conta única) e /ajuda (central de ajuda).
@@ -45,6 +46,7 @@ const FretesEmpresa = lazy(() => import('../pages/empresa/FretesEmpresa'));
 const PerfilPrestador = lazy(() => import('../pages/perfil/PerfilPrestador'));
 const FrotaEmpresa = lazy(() => import('../pages/empresa/FrotaEmpresa'));
 const MotoristasFrota = lazy(() => import('../pages/empresa/MotoristasFrota'));
+const FretesFrota = lazy(() => import('../pages/empresa/FretesFrota'));
 const MinhasFrotas = lazy(() => import('../pages/perfil/MinhasFrotas'));
 // Fase E3 (T5): motorista sem veículo, feed de vagas de motorista e vagas da empresa.
 const PerfilMotoristaSemVeiculo = lazy(() => import('../pages/perfil/PerfilMotoristaSemVeiculo'));
@@ -138,6 +140,8 @@ export default function AppRoutes() {
           {/* Fase E3 (T4): frota e motoristas vinculados */}
           <Route path="/empresa/:orgId/frota" element={comRegistro(<FrotaEmpresa />)} />
           <Route path="/empresa/:orgId/motoristas" element={comRegistro(<MotoristasFrota />)} />
+          {/* Fase E3 (T6): fretes para a frota da empresa */}
+          <Route path="/empresa/:orgId/fretes-frota" element={comRegistro(<FretesFrota />)} />
           <Route path="/empresa/:orgId/vagas" element={comRegistro(<VagasEmpresa />)} />
           {/* Perfil do prestador de serviços operacionais (etapa 1.4) */}
           <Route path="/perfil/prestador" element={comRegistro(<PerfilPrestador />)} />

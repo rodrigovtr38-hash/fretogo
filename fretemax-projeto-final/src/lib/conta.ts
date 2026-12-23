@@ -259,7 +259,7 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
       acoes.push({ id: `solicitar_servicos:${org.id}`, rotulo: 'Solicitar ajudantes', destino: null, situacao: 'em_breve' });
     }
     if (c.prestaFrete) {
-      acoes.push({ id: `fretes_frota:${org.id}`, rotulo: 'Fretes para minha frota', destino: null, situacao: 'em_breve' });
+      acoes.push({ id: `fretes_frota:${org.id}`, rotulo: 'Fretes para minha frota', destino: `/empresa/${org.id}/fretes-frota`, situacao: 'disponivel' });
     }
     acoes.push({ id: `area_empresa:${org.id}`, rotulo: 'Área da empresa', destino: `/empresa/${org.id}`, situacao: 'disponivel' });
     grupos.push({
