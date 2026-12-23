@@ -4,7 +4,7 @@
 
 | Coleção | Para que serve | Quem grava |
 |---|---|---|
-| `fretes` (+ `secrets` com PINs) | Frete, preço, pagamento, despacho, viagem | Functions e `/api` (e campos limitados pelo app) |
+| `fretes` (+ `secrets` com PINs) | Frete, preço, pagamento, despacho, viagem. Desde a T6, frete aceito pela frota leva `frota` {organizacaoId, organizacaoNome, veiculoId, placa, categoriaVeiculo, cnhExigida, motoristaUid, designadoPor, designadoEm, repasse: 'a_definir'}; membro ativo dessa empresa lê o frete (não os PINs) | Functions e `/api` (e campos limitados pelo app) |
 | `ofertas`, `motoristas_online` | Despacho e presença | Functions e motorista |
 | `chat` | Conversa do frete | Participantes |
 | `motoristas_cadastros` | Cadastro e aprovação do motorista (fonte da aprovação) | Motorista (sem status) e Torre |

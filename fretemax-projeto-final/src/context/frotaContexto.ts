@@ -7,7 +7,7 @@
 // =========================================================
 
 import { createContext, useContext } from 'react';
-import type { MinhaFrota, MotoristaDaFrota, VeiculoFrota } from '../lib/frota';
+import type { FreteParaFrota, MinhaFrota, MotoristaDaFrota, VeiculoFrota } from '../lib/frota';
 import type { TipoDocumento } from '../lib/prestador';
 
 export type AcaoVeiculo = 'inativar' | 'reativar';
@@ -27,6 +27,10 @@ export interface ServicosFrota {
   /** Frotas da própria pessoa (usuarios/{uid}.frotasIds). */
   minhasFrotas: () => Promise<MinhaFrota[]>;
   responderVinculo: (organizacaoId: string, resposta: RespostaVinculo, cnh?: { categoria: string; validade: string }) => Promise<void>;
+  /** Fase E3 (T6): fretes abertos compatíveis com a frota (listarFretesParaFrota). */
+  listarFretesParaFrota: (organizacaoId: string) => Promise<{ fretes: FreteParaFrota[]; veiculosAprovados: number }>;
+  /** Fase E3 (T6): aceita o frete com um veículo e um motorista da frota (atenderFreteComFrota). */
+  atenderFreteComFrota: (organizacaoId: string, freteId: string, veiculoId: string, motoristaUid: string) => Promise<void>;
 }
 
 const semProvedor = async (): Promise<never> => {
@@ -42,6 +46,8 @@ export const FrotaContexto = createContext<ServicosFrota>({
   alterarVinculo: semProvedor,
   minhasFrotas: semProvedor,
   responderVinculo: semProvedor,
+  listarFretesParaFrota: semProvedor,
+  atenderFreteComFrota: semProvedor,
 });
 
 export const useServicosFrota = () => useContext(FrotaContexto);

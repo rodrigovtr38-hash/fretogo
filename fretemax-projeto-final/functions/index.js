@@ -3193,3 +3193,12 @@ Object.assign(exports, require('./modulos/vagas')({
   // Seleção e cancelamento: aviso no aparelho do motorista (melhor esforço).
   enviarPush: sendPushInternal,
 }));
+
+// Fase E3 (T6): "Fretes para minha frota" (empresa com frota atendendo fretes).
+// Mesmo aceite do transportador autônomo; preço, comissão e pagamento iguais.
+Object.assign(exports, require('./modulos/fretes-frota')({
+  functions, db, FieldValue, runtimeOpts,
+  limitesPesoKg: VEHICLE_WEIGHT_LIMITS,
+  // Designação da viagem: aviso no aparelho do motorista (melhor esforço).
+  enviarPush: sendPushInternal,
+}));

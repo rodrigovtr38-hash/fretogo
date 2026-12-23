@@ -4,6 +4,7 @@
 // - Leituras: organizacoes/{id}/veiculos e /motoristas (regras: membro ativo;
 //   o próprio motorista lê o seu vínculo) e usuarios/{uid}.frotasIds.
 // - Gravações: SEMPRE pelas Cloud Functions de functions/modulos/frota.js.
+// - Fase E3 (T6): fretes para a frota por functions/modulos/fretes-frota.js.
 // =========================================================
 
 import { collection, doc, getDoc, getDocs, limit, query } from 'firebase/firestore';
@@ -11,7 +12,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { app, auth, db } from '../firebase';
 import type { ServicosFrota } from '../context/frotaContexto';
-import type { MinhaFrota, MotoristaDaFrota, StatusVinculo, VeiculoFrota } from '../lib/frota';
+import type { FreteParaFrota, MinhaFrota, MotoristaDaFrota, StatusVinculo, VeiculoFrota } from '../lib/frota';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
   const resultado = await httpsCallable(getFunctions(app), nome)(dados);
@@ -107,5 +108,14 @@ export const servicosFrotaFirebase: ServicosFrota = {
 
   async responderVinculo(organizacaoId, resposta, cnh) {
     await chamar('responderVinculoFrota', { organizacaoId, resposta, cnh: cnh || null });
+  },
+  // Fase E3 (T6): a empresa não lê o feed de fretes pelas regras; o servidor
+  // filtra e devolve só o resumo (sem contato, documento ou PIN do cliente).
+  async listarFretesParaFrota(organizacaoId) {
+    const r = await chamar<{ fretes: FreteParaFrota[]; veiculosAprovados: number }>('listarFretesParaFrota', { organizacaoId });
+    return { fretes: Array.isArray(r?.fretes) ? r.fretes : [], veiculosAprovados: Number(r?.veiculosAprovados) || 0 };
+  },
+  async atenderFreteComFrota(organizacaoId, freteId, veiculoId, motoristaUid) {
+    await chamar('atenderFreteComFrota', { organizacaoId, freteId, veiculoId, motoristaUid });
   },
 };

@@ -779,6 +779,22 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
     await assertFails(getDocs(query(collection(db(AJUDANTE), 'candidaturas'), where('profissionalUid', '==', AJUDANTE_2))));
   });
 
+  it('fase E3 (T6): a empresa da frota acompanha o frete que atende; PINs continuam fechados', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const f = ctx.firestore();
+      await setDoc(doc(f, 'fretes/frete_frota'), { clienteId: 'cliente_x', motoristaId: 'mot_frota', status: 'aceito', pagamentoStatus: 'aprovado', frota: { organizacaoId: 'org_e3_a', veiculoId: 'v1' } });
+      await setDoc(doc(f, 'fretes/frete_frota/secrets/pins'), { pinColeta: '1234' });
+      await setDoc(doc(f, 'fretes/frete_sem_frota'), { clienteId: 'cliente_x', motoristaId: 'mot_x', status: 'aceito', pagamentoStatus: 'aprovado' });
+    });
+    await assertSucceeds(getDoc(doc(db(DONO_A), 'fretes/frete_frota')));
+    await assertSucceeds(getDoc(doc(db(OPERADOR_A), 'fretes/frete_frota')));
+    await assertFails(getDoc(doc(db(SUSPENSO_A), 'fretes/frete_frota')));
+    await assertFails(getDoc(doc(db(DONO_B), 'fretes/frete_frota')));
+    await assertFails(getDoc(doc(db(DONO_A), 'fretes/frete_sem_frota')));
+    await assertFails(getDoc(doc(db(DONO_A), 'fretes/frete_frota/secrets/pins')));
+    await assertFails(updateDoc(doc(db(DONO_A), 'fretes/frete_frota'), { motoristaId: 'outro' }));
+  });
+
   it('fase E3 (T4): índice de placas fechado para todos, inclusive a Torre; motorista da frota não lê os veículos', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'frota_placas/ABC1D23'), { organizacaoId: 'org_e3_a', veiculoId: 'v1' });

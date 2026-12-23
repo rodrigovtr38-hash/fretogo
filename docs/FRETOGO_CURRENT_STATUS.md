@@ -2,7 +2,17 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 22/12/2026, fase E3 (T5 concluída)
+## Última atualização: 23/12/2026, fase E3 (T6 concluída)
+
+**T6 (PR #33, empilhado sobre o #32)**: "Fretes para minha frota" (empresa com frota própria no mercado de Fretes) e conferência da arquitetura contra a visão completa (`arquitetura-mercados.md`, seção 5: incompatibilidades I1 a I7 e correções propostas).
+- Servidor:
+  - `functions/lib/fretes-frota.js`: frete aberto (as mesmas condições do aceite atual: disponível, pago, sem reembolso, sem motorista, oferta válida), veículo compatível (aprovado, em uso, tabela do aceite `regras-operacionais.js` e capacidade cadastrada), motorista apto (vínculo ativo, CNH declarada que atende a exigida e não vencida) e o resumo do frete sem contato, documento nem PIN do cliente.
+  - `functions/modulos/fretes-frota.js` (2 Functions novas, exports de 57 para 59): `listarFretesParaFrota` (qualquer membro ativo de empresa com `prestaFrete`; ignora QA, fretes da própria empresa e incompatíveis) e `atenderFreteComFrota` (dono, gestor e operador; empresa aprovada pela Torre e não suspensa). O aceite roda numa transação e grava os **mesmos campos** do aceite do autônomo (`alterarStatusOperacionalMotorista`), com veículo e placa da frota, mais `frota` (empresa, veículo, motorista, quem designou, `repasse: 'a_definir'`). Idempotente; quem aceita primeiro leva (frota ou autônomo).
+  - A viagem segue no app atual do motorista (`/motorista`: PIN, GPS, entrega), por isso ele precisa ter o cadastro de motorista aprovado (`motoristas_cadastros`, incompatibilidade I1, correção na E4). Preço, comissão, pagamento, despacho e liquidação não mudaram.
+  - Regras: membro ativo da empresa da frota lê o frete que atende (`frete.frota.organizacaoId`); os PINs continuam fechados.
+- Tela: `/empresa/:orgId/fretes-frota` (lista com rota, categoria, peso, distância, carga, coleta e valor do transportador; escolher veículo compatível e motorista com CNH válida para ele; aceitar com confirmação; estados vazio, erro, empresa não aprovada, financeiro só consulta). Painel e `/inicio`: "Fretes para minha frota" deixou de ser "Em breve".
+- Testes: integração 6 novos (106/106), unitários 7 novos (349/349), regras 1 novo (79/79), Functions 59/59, PWA 11/11, build ok, type-check sem erro novo. Controle negativo: desligar a conferência da CNH do motorista faz 1 teste unitário e 1 de integração falharem.
+- Limitações: quem recebe o repasse do frete da frota é a decisão CM8 (até lá a Torre confere antes de pagar); o motorista da frota ainda precisa do cadastro de transportador (I1, E4); sem proposta nem contraoferta (mural, fase 2); sem piso ANTT (I4, CM9). As 2 Functions e a regra nova só chegam à produção depois do merge e da publicação manual das regras.
 
 **T5 (PR #32, empilhado sobre o #31)**: motorista sem veículo, vagas de motorista, feed exclusivo, candidaturas e seleção. Sem valores nem taxas (fase E5).
 - Servidor:
@@ -60,13 +70,13 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Esperando o responsável
 1. **Revisar e mesclar** os PRs empilhados, na ordem de `docs/integracao.md` (nada foi mesclado).
-2. **Decisões comerciais** CM1 a CM7 (`modelo-comercial-fretogo.md`), principalmente CM1: taxa de Fretes por fora.
+2. **Decisões comerciais** CM1 a CM9 (`modelo-comercial-fretogo.md`), principalmente CM1 (taxa de Fretes por fora) e CM8 (repasse do frete atendido pela frota).
 3. **Grupo 1 de merges**: resultado dos dois scripts de leitura (`auditar-categorias-motoristas.mjs` e `permissoes-admin.mjs consultar`) para liberar os PRs #3 e #4.
 4. **Google Cloud**: as cinco respostas de `FRETOGO_INTEGRATIONS.md` (APIs ativas, restrições, cotas, faturamento, contestação).
 5. **Homologação**: criar o projeto Firebase de homologação e a credencial de teste do Mercado Pago (`FRETOGO_TEST_PLAN.md`), quando chegar a fase E5.
 
 ## Próximo passo exato
-Fase E3, tarefa T6: "Fretes para minha frota". Branch nova a partir de `claude/e3-t5-vagas-motorista`.
-- A empresa com `prestaFrete` vê os fretes abertos compatíveis com os veículos aprovados da frota (categoria e capacidade) e manifesta interesse em nome da organização, escolhendo veículo e motorista vinculado que atenda a CNH exigida.
-- Reaproveitar o fluxo de aceite atual do frete sem mudar preço, comissão, pagamento ou despacho; o que depender de proposta/negociação (mural, F2) fica para a fase 2.
-- Depois: T9 (vagas de ajudante, reaproveitando `vagas`/`candidaturas` e o perfil do prestador).
+Fase E3, tarefa T9: vagas de ajudante e "Publicar oportunidade". Branch nova a partir de `claude/e3-t6-fretes-frota`.
+- Vagas de ajudante reaproveitando `vagas`/`candidaturas` (tipo `ajudante`, `atividadeExigida = prestador`, capacidade `contrataAjudante`) e o perfil do prestador da etapa 1.4: publicar (funções, quantidade, datas, turno, local protegido), feed do ajudante filtrado por região, função e dias, candidatura e seleção. Sem valores nem taxas (E5).
+- Tela "Publicar oportunidade" com a escolha entre as três modalidades (frete, motorista, ajudantes), levando às rotas existentes (I6).
+- Depois da T9 a E3 fecha; segue a E4 (contrato, check-in, conclusão, avaliação; T6b para o motorista da frota executar com a CNH conferida).

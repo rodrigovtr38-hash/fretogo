@@ -36,3 +36,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #30 | E3/T3: modelo e regras de frota, vagas e candidaturas | aberto |
 | #31 | E3/T4: frota, veículos e motoristas vinculados | aberto |
 | #32 | E3/T5: motorista sem veículo, vagas de motorista e candidaturas | aberto |
+| #33 | E3/T6: fretes para a frota da empresa e conferência da visão completa | aberto |
