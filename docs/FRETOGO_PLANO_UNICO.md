@@ -49,6 +49,61 @@ Nada foi mesclado, publicado ou alterado em painel para produzir este documento.
 - **Firebase**: esta sessão não tem login do Google (`gcloud` e `firebase` sem conta). O login oficial do `gcloud` aqui exigiria colar no chat um código de autorização, o que não é seguro. As duas consultas do Grupo 1 continuam para rodar no seu computador (`integracao.md`) ou numa sessão do Claude Code aberta nele.
 - **F-REGRAS, sinal a conferir no painel**: uma leitura sem login de uma coleção inexistente do Firestore de produção respondeu 200, e não "permissão negada". O `firestore.rules` da `main` nega tudo o que não está listado. **Isso sugere que as regras publicadas no painel são diferentes das do repositório.** Não fiz nenhuma outra chamada. Conferir em Console do Firebase → Firestore → Regras, antes de publicar as regras do Grupo 1.
 
+## 1.2 Verificações do Grupo 1 (feitas pelo responsável em 26/12/2026)
+
+| Verificação | Resultado | Conclusão |
+|---|---|---|
+| Categorias dos motoristas (`auditar-categorias-motoristas.mjs`) | 17 cadastros: 16 aprovados, 1 rejeitado; nenhum aprovado impedido de aceitar depois do PR #3 | ✅ Libera o #3 |
+| Permissão da Torre (`permissoes-admin.mjs consultar`) | A conta consultada não tem `admin` nem `isQA` | ✅ Não bloqueia: o PR #4 continua aceitando o identificador antigo da Torre (o mesmo que a `main` usa hoje). Conceder o `admin` fica para antes de retirar o acesso antigo, com sua aprovação |
+| Regras publicadas | Console mostra regras que bloqueiam leitura e gravação | ⚠ Falta conferir o texto completo contra o `firestore.rules` da `main` **antes de publicar as regras do Grupo 1** (o sinal F-REGRAS da §1.1 segue sem explicação) |
+| Índice do watchdog | Os dois índices de `fretes` estão ativos; o principal tem `status`, `dispatchStatus` e `ofertaExpiraEm` | ✅ Libera o #3 |
+
+**Grupo 1 tecnicamente liberado para os merges.** Eles não publicam regras. A publicação das regras continua condicionada à conferência do texto publicado e à sua autorização.
+
+## 1.3 Visão por perfil (CONFIRMADO no código da branch do PR #34)
+
+**Base comum a todos**
+- Uma conta Google.
+- `/entrar` faz o login e chama `registrarUsuario`, que cria ou atualiza `usuarios/{uid}`.
+- `/inicio` mostra as atividades da pessoa.
+- Um PWA só; push por aparelho (`dispositivos`).
+- Documentos privados: o envio passa por `enviarDocumentoVerificacao` e grava em `verificacoes/{uid}/`. Só a Torre lê, por `lerDocumentoVerificacao`, que fica auditado.
+
+| | Empresa | Transportador com veículo próprio (M1) | Motorista sem veículo (M2) | Ajudante |
+|---|---|---|---|---|
+| **Conta e cadastro** | `/empresa/nova` em 4 passos (dados, CNPJ ou CPF com dígito conferido, endereço, capacidades); `organizacoes/{id}` + `membros` | `/motorista` com login próprio e cadastro antigo `DriverCadastro.tsx` → `motoristas_cadastros/{uid}` (preservado) | `/perfil/motorista-sem-veiculo` → `motoristas_sem_veiculo/{uid}` (CNH, validade, EAR, experiência, região, dias) | `/perfil/prestador` → `prestadores/{uid}` (atividades, região, raio, dias e horários, transporte, alimentação, autônomo ou por empresa) |
+| **Documentos** | Cartão CNPJ, contrato social, comprovante (sugeridos) | Foto da CNH, CRLV, selfie (URLs antigas, não migradas) | Foto da CNH, obrigatória para valer | Documento com foto, comprovante, certificados (sugeridos) |
+| **Quem aprova** | Torre (`decidirVerificacao`) | Torre (`decidirCadastroMotorista`) | Torre aprova a CNH | Torre aprova o cadastro |
+| **Permissões** | Dono: tudo. Gestor: editar e publicar. Operador: publicar. Financeiro: só consulta | Aprovado + categoria compatível | CNH conferida e válida; categoria e EAR que o veículo exige | Aprovado + atividade + raio + turno |
+| **Painel ou feed** | `/empresa/:id`: Publicar oportunidade, Minhas oportunidades, Minha frota, Meus motoristas, Fretes para minha frota, Vagas de motorista, Ajudantes, Equipe, Dados, Configurações | `/motorista`: feed por categoria, aceite, PIN, GPS, chat, entrega | `/vagas/motorista` | `/vagas/ajudante` |
+| **Fluxo** | Publica, recebe e decide, acompanha | Aceita o frete → coleta (PIN) → viagem (GPS) → entrega (PIN) → liquidação pela Torre | Candidata-se → selecionado → confirma → vê o endereço | Candidata-se → selecionado → confirma → vê o endereço |
+| **Modelo comercial** | Paga o frete antes (A); nas vagas, nada ainda (B, E5) | **A: por viagem.** Taxa 20%/15% descontada (hoje) | **B: por período.** Sem valor nem taxa (E5) | **B: por período.** Diária informativa, sem taxa (E5) |
+| **Falta** | Contrato, presença, conclusão, avaliação, financeiro por mercado | Feed sem dados pessoais do cliente (F2.1), filtros (F2.2), mural com propostas, RNTRC (jurídico) | Contrato, check-in e check-out, conclusão, avaliação, pagamento | O mesmo do M2 + equipe da empresa prestadora |
+
+A frota da empresa (M3) usa as telas de Minha frota, Meus motoristas e Fretes para minha frota, sempre no motor A. O motorista da frota executa o frete no `/motorista` e ainda precisa do cadastro de transportador (I1).
+
+**Torre (`/admin`)**: abas antigas (mapa, fretes, PIN, exceções, liquidação). A aba "Frota" mostra a fila única de cadastros: motoristas, prestadores, empresas, veículos e CNH do motorista sem veículo, com aprovação, recusa com motivo e histórico.
+
+**Páginas públicas** (Grupo 4): `/`, `/fretes`, `/fretes/motoristas`, `/servicos`, `/servicos/prestadores`, `/empresas`, `/ajuda` e `/cookies`, com `sitemap.xml` e `robots.txt`.
+
+## 1.4 Plano até o lançamento, com critério de validação de cada etapa
+
+| # | Etapa | Entrega | Validação (pronto quando) |
+|---|---|---|---|
+| 1 | Grupo 1 (#1→#4) | Base, segurança das regras (no código), Functions corrigidas, Torre por permissão | CI verde na `main`; deploy das Functions sem exclusão; Torre entra no `/admin`; motorista aprovado aceita frete compatível; frete de teste do QA com PIN na coleta e na entrega |
+| 1b | Regras do Grupo 1 | Publicar o `firestore.rules` da `main` | Texto publicado conferido antes; depois, `/cliente`, `/motorista` e `/admin` funcionam e uma leitura sem login é negada |
+| 2 | Grupo 2 (#5→#11) | Cadastro único, `/entrar`, `/inicio`, PWA, empresa, prestador, frete da empresa, pagamentos A1–A5 | Login Google no domínio; `/inicio` com atividades; criar empresa; publicar frete como empresa; pagamento de teste aprovado e recusado com nova tentativa; webhook 200; push em Android e iPhone; regras publicadas |
+| 3 | Grupos 3 e 4 (#12→#23) | Nova Home e páginas públicas no domínio | Título novo em `www.fretogo.com.br`; cookies; páginas com título próprio; AdSense só com consentimento; sitemap com 8 páginas |
+| 4 | Grupos 6 e 7 (#24→#34) | Capacidades, frota, vagas de motorista e de ajudante, Publicar oportunidade | Empresa de teste publica nas três modalidades; cada conta de teste vê só o seu feed; Torre aprova veículo e CNH; regras publicadas |
+| 5 | Pasta (substitui o #20) | Nome `fretogo-app` e Root Directory | Build de produção verde no mesmo minuto da troca |
+| 6 | E4 (branches) | `/profissional`; contrato sobre a candidatura confirmada; check-in e check-out com local e foto; conclusão; avaliação; F2.1; F2.2; T6b (I1) | Emulador: ciclo vaga → contrato → presença → conclusão → avaliação para M2 e ajudante; o motorista não lê o telefone do cliente antes do aceite (teste de regras) |
+| 7 | E5 (depende de CM1–CM9) ⚠ | Valor e taxa por fora nas vagas, cobrança da empresa, liberação, cancelamento, estorno, extrato por mercado, piso ANTT, repasse da frota | Mercado Pago de teste: valor do profissional e taxa em lançamentos separados; fretes antigos intactos; nenhum valor real movimentado |
+| 8 | E6 | Telas antigas no tema novo, notificações, suporte configurável com atendimento humano, desempenho | Nenhuma tela no tema escuro antigo; Lighthouse ≥ 90 em desempenho e acessibilidade nas páginas públicas; telefone de suporte fora do código |
+| 9 | E7 homologação | Projeto Firebase de teste com variáveis de Preview próprias (V1); contas simuladas dos 4 perfis + Torre; os 23 cenários do `FRETOGO_TEST_PLAN.md`; aparelhos reais | Os 23 cenários aprovados no celular e no computador; nenhum problema crítico ou alto aberto; relatório de segurança |
+| 10 | Lançamento | Últimos merges, regras, variáveis de produção e comunicação | Critério final do `FRETOGO_MASTER_PLAN.md` §5 |
+
+As etapas 6 a 8 podem andar nas branches enquanto os merges 1 a 5 acontecem.
+
 ## 2. O que existe, onde está e como foi testado
 
 | Área | Onde está | Situação |

@@ -4,6 +4,8 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Verificações do Grupo 1 (responsável, 26/12/2026)**: categorias OK (16 aprovados, nenhum impedido), Torre sem `admin` mas coberta pelo acesso antigo do PR #4, índice do watchdog ativo, regras publicadas bloqueando, com o texto ainda a comparar. **O Grupo 1 está liberado tecnicamente; os merges esperam a sua ordem.** Visão por perfil e plano com validações: `FRETOGO_PLANO_UNICO.md` §1.2 a §1.4.
+
 **Auditoria da Vercel pela API (26/12/2026)**: projeto `fretogo`, produção = `main`, último deploy de produção `2fb04e7` (12/10), domínios verificados, 34 Previews (33 READY). Achados V1 a V4 e o sinal F-REGRAS em `FRETOGO_PLANO_UNICO.md` §1.1. As consultas do Grupo 1 continuam pendentes (sem login do Google nesta sessão); nenhum merge foi feito.
 
 **Leia primeiro `docs/FRETOGO_PLANO_UNICO.md`.** Situação conferida: a `main` continua em `2fb04e7`, os 34 PRs seguem abertos, sem conflito, com CI verde (o #20 falha na Vercel de propósito), e o domínio ainda serve o build antigo. Termos da PX reconferidos sem mudança; a Fretebras bloqueou a leitura automatizada. A E4 não começou. **Próximo passo exato**: sua autorização para o Grupo 1 (#1 a #4) ou para iniciar a E4 nas branches.
