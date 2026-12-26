@@ -2,7 +2,11 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 23/12/2026, fase E3 (T9 concluída; E3 completa)
+## Última atualização: 26/12/2026, diagnóstico e plano único
+
+**Leia primeiro `docs/FRETOGO_PLANO_UNICO.md`.** Situação conferida: a `main` continua em `2fb04e7`, os 34 PRs seguem abertos, sem conflito, com CI verde (o #20 falha na Vercel de propósito), e o domínio ainda serve o build antigo. Termos da PX reconferidos sem mudança; a Fretebras bloqueou a leitura automatizada. A E4 não começou. **Próximo passo exato**: sua autorização para o Grupo 1 (#1 a #4) ou para iniciar a E4 nas branches.
+
+## 23/12/2026, fase E3 (T9 concluída; E3 completa)
 
 **Diagnóstico do domínio oficial (23/12/2026, antes da E4; detalhes em `docs/integracao.md`, seção 0)**
 - `www.fretogo.com.br` mostra a versão antiga porque nenhum dos 34 PRs foi mesclado. A produção da Vercel é a `main`, no commit `2fb04e7` (12/10/2026).

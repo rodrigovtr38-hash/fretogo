@@ -1,6 +1,6 @@
 # FRETOGO: plano mestre
 
-**Retomar o trabalho**: ler `CLAUDE.md`, depois `FRETOGO_CURRENT_STATUS.md` (último passo concluído e o próximo exato), conferir o GitHub (PRs abertos e CI) e continuar dali.
+**Retomar o trabalho**: ler `CLAUDE.md`, depois `FRETOGO_PLANO_UNICO.md` (diagnóstico e plano consolidados de 26/12/2026), `FRETOGO_CURRENT_STATUS.md` (último passo concluído e o próximo exato), conferir o GitHub (PRs abertos e CI) e continuar dali.
 
 ## 1. Produto
 Um PWA, uma conta por pessoa, dois ambientes (Empresa e Profissional) e quatro formas de contratar, sobre dois motores:

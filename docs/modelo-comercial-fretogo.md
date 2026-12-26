@@ -21,6 +21,8 @@ CONFIRMADO:
 - Motorista: CNH B, C, D ou E **com EAR**, cursos válidos, **CNPJ (MEI ou outro)**.
 - Página da empresa: "até 30% de economia em relação ao CLT" (afirmação da própria PX, sem metodologia publicada).
 
+Reconferido em 26/12/2026: os termos publicados não mudaram. A página para empresas da Ajudante PX acrescenta "contratação em até 72 horas" e os 5 passos (créditos, publicar, escolher, executar, avaliar e autorizar o pagamento).
+
 ### Fretebras (registrado em `consolidacao-mercados.md`)
 CONFIRMADO (observado): assinatura da empresa; preços **não públicos**; um banner "Encontre caminhoneiros por apenas R$ 10 ao dia"; plano pago opcional para o motorista; destaque patrocinado. O motorista não paga para ver fretes.
 

@@ -1,7 +1,7 @@
 # FRETOGO: guia para agentes
 
 ## Retomar o trabalho (ler primeiro)
-1. Ler `docs/FRETOGO_CURRENT_STATUS.md`: último passo concluído, pendências do responsável e o **próximo passo exato**.
+1. Ler `docs/FRETOGO_PLANO_UNICO.md` (estado real, modalidades, modelo comercial, ordem dos PRs e publicação) e `docs/FRETOGO_CURRENT_STATUS.md` (último passo concluído, pendências do responsável e o **próximo passo exato**).
 2. Ler `docs/FRETOGO_MASTER_PLAN.md` (fases E0 a E7, pontos de aprovação) e, conforme a tarefa, `FRETOGO_PRODUCT_MAP.md`, `FRETOGO_SCREEN_MAP.md`, `FRETOGO_DATA_ARCHITECTURE.md`, `FRETOGO_INTEGRATIONS.md`, `FRETOGO_COMMERCIAL_MODEL.md`, `FRETOGO_TEST_PLAN.md`.
 3. Conferir no GitHub os PRs abertos, a base de cada um e o CI (`gh api repos/rodrigovtr38-hash/fretogo/pulls?state=open`). Nunca depender só do histórico da conversa.
 4. Ao terminar cada etapa: atualizar `FRETOGO_CURRENT_STATUS.md` (feito, arquivos, testes, decisões, pendências, próximo passo) e `FRETOGO_CHANGELOG.md`.

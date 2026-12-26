@@ -1,0 +1,174 @@
+# FRETOGO: diagnóstico e plano único (26/12/2026)
+
+Ponto de entrada para retomar o projeto. Junta num lugar só o estado real, a arquitetura, o modelo comercial, as três modalidades, o que falta e o caminho até o domínio oficial. Os detalhes continuam nos documentos citados.
+
+Legenda: **CONFIRMADO** (visto no código, no GitHub, no domínio ou em página pública nesta data) · **PROPOSTA** (ainda não aprovado) · **DEPENDE DE DECISÃO** (sua, do jurídico ou do contador).
+
+Nada foi mesclado, publicado ou alterado em painel para produzir este documento.
+
+## 1. Estado atual (CONFIRMADO em 26/12/2026)
+
+| Item | Situação |
+|---|---|
+| `main` | `2fb04e7` (12/10/2026). Sem mudança desde o diagnóstico de 23/12 |
+| Produção (Vercel) | Último deploy `Production`: `2fb04e7`. O domínio entrega esse build (título "Plataforma Inteligente de Fretes", pacote `index-Db3XmX6l.js`, só as 12 rotas antigas) |
+| Domínio | `fretogo.com.br` redireciona (307) para `www.fretogo.com.br`; os dois na Vercel |
+| Projeto Vercel | `fretogo`, Root Directory `fretemax-projeto-final`, produção = `main` (os 100 deploys `Production` registrados são todos commits da `main`) |
+| Aplicações no repositório | Uma só: `fretemax-projeto-final/` (app, `api/` da Vercel e `functions/`) |
+| PRs | 34 abertos, 0 mesclados, 0 fechados. Cadeia linear: cada branch contém a anterior; o #1 parte da `main` |
+| CI | Verde nos 34 PRs |
+| Vercel Preview | Pronto em 33 PRs. O #20 (renomear pasta, rascunho) falha de propósito |
+| Versão mais nova | `70ddf4d` (PR #34): 39 commits e cerca de 220 arquivos à frente da `main` |
+| Cloud Functions | Produção: 32. Versão nova: 64, com as 32 de produção entre elas (nenhuma é apagada pelo `--force` do `deploy.yml`) |
+| Regras do Firestore | As de produção são as da `main`. As novas só valem depois de publicadas à mão (o CI nunca publica regras) |
+
+**Por que o domínio mostra a versão antiga**
+- O processo é: código → commit → branch → PR (CI e Preview) → **merge na `main`** → deploy de produção da Vercel e `deploy.yml` das Functions → publicação manual das regras.
+- Todo o trabalho parou no merge, que depende da sua autorização. Não é erro de configuração da Vercel nem do DNS.
+
+## 2. O que existe, onde está e como foi testado
+
+| Área | Onde está | Situação |
+|---|---|---|
+| Frete rápido: publicar, pagar antecipado no Mercado Pago, despacho, aceite, PIN, GPS, chat, entrega, liquidação manual pela Torre | `main`, no ar | Funciona em produção (fluxo antigo) |
+| Cadastro de motorista transportador (`motoristas_cadastros`) | `main`, no ar | Funciona; aprovação pela Torre |
+| Segurança das regras e Functions (F1, F4, F5; PIN, askFTI, watchdog, aceite por categoria) | PRs #2 e #3 | Pronto; testado no emulador |
+| Torre por permissão (claim `admin`) e auditoria | PR #4 | Pronto; testado no emulador. Antes do merge, conferir o claim da conta da Torre |
+| Correções financeiras A1–A5 (recusa, link antigo, reembolso × aceite, assinatura do webhook, frete inexistente) | PR #11 | Pronto; testado sem Mercado Pago real. Falta teste no sandbox |
+| Cadastro único, conta com várias atividades, `/entrar`, `/inicio` | PRs #5 e #6 | Pronto; testado no emulador |
+| PWA único (manifesto, service worker, push) | PR #7 | Pronto; testado no Chromium. Falta aparelho real |
+| Empresa, equipe e papéis; frete publicado pela empresa; push por aparelho | PRs #8 e #10 | Pronto; emulador |
+| Perfil do prestador (ajudante), documentos privados, fila da Torre | PR #9 | Pronto; emulador |
+| Design system, cookies, Home e 7 páginas públicas | PRs #15 a #23 | Pronto; Preview verde |
+| Capacidades da empresa e cadastro em passos | PRs #27 a #29 | Pronto; emulador |
+| Frota, veículos e motoristas vinculados (Torre aprova veículo) | PR #31 | Pronto; emulador |
+| Motorista sem veículo: cadastro, CNH conferida pela Torre, vagas, feed, candidatura, seleção | PR #32 | Pronto; emulador |
+| Fretes para a frota da empresa | PR #33 | Pronto; emulador |
+| Ajudantes: vagas, feed, candidatura, seleção; "Publicar oportunidade" com as três modalidades | PR #34 | Pronto; emulador |
+| Contrato, check-in e check-out, evidências, conclusão, avaliação | — | **Não existe** (E4) |
+| Valor e taxa das vagas, créditos, liberação, extrato por mercado | — | **Não existe** (E5). As vagas de ajudante mostram a diária só como informação; as de motorista ainda não têm valor |
+| Mural de fretes com propostas e negociação | — | **Não existe** (fase 2 de Fretes) |
+| Piso mínimo da ANTT | — | **Não existe** (I4, CM9) |
+| Central de notificações, suporte com atendimento humano configurável, telas antigas no tema novo | — | **Não existe** (E6) |
+
+"Pronto" quer dizer código, testes automáticos e Preview verdes. **Nada das branches foi testado com o Firebase, o Mercado Pago e o Google Maps reais**, nem em celular de verdade. Isso é a homologação (E7).
+
+## 3. Arquitetura (resumo; detalhes em `arquitetura-mercados.md` e `FRETOGO_DATA_ARCHITECTURE.md`)
+- **Um app, uma conta**: um PWA e uma conta por pessoa (`usuarios/{uid}.atividades`). A pessoa pode ser transportador, motorista sem veículo e ajudante, cada atividade com cadastro, documentos e feed próprios.
+- **Uma empresa** (`organizacoes`) com capacidades: `contrataFrete`, `contrataMotorista`, `contrataAjudante`, `prestaFrete`, `prestaServico`, várias ao mesmo tempo. Papéis: dono, gestor, operador e financeiro.
+- **Dois motores de negócio que não se misturam**:
+  - **Frete** (por viagem): coleção `fretes`, fluxo atual, PIN, GPS. Atende o transportador com veículo próprio (M1) e a frota da empresa (M3).
+  - **Contratação por período**: `vagas` e `candidaturas`. Atende o motorista sem veículo (M2) e os ajudantes. Cada `tipo` tem as suas Functions e o seu feed.
+- **Infraestrutura comum**: autenticação, organizações, documentos privados (`verificacoes`, caminho interno, sem URL pública), Torre, push por aparelho e design system.
+- **Regra de ouro**: só o servidor grava. O navegador nunca define preço, organização, permissões nem aprovação.
+
+## 4. As três modalidades (CONFIRMADO no código das branches)
+
+| | Transportador com veículo (M1) | Motorista sem veículo (M2) | Ajudante |
+|---|---|---|---|
+| Cadastro | `motoristas_cadastros` (antigo, preservado) | `motoristas_sem_veiculo/{uid}` + CNH aprovada pela Torre | `prestadores/{uid}` (perfil de prestador) |
+| Empresa publica em | `/cliente?org=` (frete) | `/empresa/:id/vagas` | `/empresa/:id/ajudantes` |
+| Feed | `/motorista` (fretes da categoria do veículo) | `/vagas/motorista` | `/vagas/ajudante` |
+| Quem pode | Aprovado, categoria compatível | CNH conferida, válida, categoria e EAR exigidos pelo veículo | Aprovado, atividade, raio, livre no turno |
+| Contratação | Aceite do frete (quem aceita primeiro) | Candidatura → seleção → confirmação | Candidatura → seleção → confirmação |
+| Endereço exato | Depois do aceite | Só depois da seleção | Só depois da seleção |
+
+A empresa com frota (M3) atende fretes pelos seus veículos e motoristas vinculados (`/empresa/:id/fretes-frota`), no mesmo motor de Fretes.
+
+## 5. Modelo comercial dos dois mercados
+
+**Hoje (CONFIRMADO no código)**
+- **Fretes**: taxa de 20% (leves) ou 15% (pesados) sobre `bruto − pedágio`, descontada do motorista. A cliente paga antes pelo Mercado Pago (Checkout Pro). O repasse ao motorista é manual pela Torre (Pix).
+- **Serviços**: não há cobrança nenhuma.
+
+**Referências (CONFIRMADO em página pública, 26/12/2026)**
+- **PX**: os termos de uso publicados em `ajudantepx.com.br/legal` e `motoristapx.com.br/legal` não mudaram desde 22/12.
+  - A PX atua como agenciadora: a empresa paga o valor do serviço **mais** uma taxa percentual "previamente ajustada entre as partes". **O percentual não é público.**
+  - Depósito prévio em créditos, que valem 90 dias.
+  - Avaliação em até 48 h, senão vale a nota máxima; o pagamento é liberado depois da avaliação e o repasse ao prestador sai em até 48 h úteis.
+  - Diária adicional não aprovada a tempo gera multa de 50%. O prestador emite nota contra a PX.
+  - A página para empresas da Ajudante PX tem 5 passos: cadastrar e adicionar créditos, publicar, escolher, serviço realizado, avaliar e autorizar o pagamento. Promete "até 30% de economia em relação ao CLT", "contratação em até 72 horas" e "ajudantes avaliados" (afirmações da própria PX, sem metodologia publicada).
+  - A página da Motorista PX diz "você paga apenas pelo período de uso".
+- **Fretebras**: em 26/12 o site recusou o acesso automatizado ("Access Denied" do servidor deles) em todas as páginas. Vale o que foi observado na UX-1C (`consolidacao-mercados.md`):
+  - assinatura da empresa, com preços não públicos;
+  - motorista não paga para ver fretes;
+  - plano opcional para o motorista e destaque patrocinado.
+  - Atualizar exige navegar com um navegador comum.
+- **Conta da PX**: não há sessão autorizada nesta máquina. A análise da conta usa as capturas que você enviou (registradas em `FRETOGO_PRODUCT_MAP.md`, sem dados pessoais).
+
+**Proposta (DEPENDE DE DECISÃO: CM1 a CM9 em `modelo-comercial-fretogo.md`)**
+- **Princípio**: a empresa vê o valor do profissional, a taxa do FRETOGO separada e o total, antes de confirmar. O profissional vê o que recebe, sem desconto oculto.
+- **Serviços (M2 e ajudantes)**: taxa por fora de 15% (10% promocional), cobrada da empresa (CM3). Pagamento por operação no início; créditos depois do jurídico (CM4). Conclusão tácita em 48 h (CM5).
+- **Fretes**: passar a taxa para "por fora" com tabela regressiva só nos fretes novos (CM1, CM2). Piso da ANTT como aviso (CM9). Repasse do frete da frota para a empresa (CM8). Mural gratuito com cota limitada no início.
+- Nada disso está implementado. Implementar só depois da sua aprovação, na E5.
+
+## 6. Etapas
+
+**Concluídas** (todas em PR aberto): 0.1 a 0.5, 1.1 a 1.5, PWA-1, UX-1, UX-1B, UX-1C, UX-2, COM-1 a COM-6, E0 e E1, E2 (T2, CAD-1, CAD-2) e E3 (T3, T4, T5, T6, T9).
+
+**Pendentes**
+
+| Fase | Entrega | Depende de |
+|---|---|---|
+| Publicação | Merges e regras na ordem da seção 8 | Sua autorização, por grupo |
+| E4 | `/profissional`; contrato sobre a candidatura confirmada; check-in e check-out com local e foto; conclusão; avaliação; motorista da frota executa sem o cadastro de transportador (I1, T6b); feed do motorista sem o telefone do cliente (F2.1) | Aprovação para iniciar |
+| E5 ⚠ | Valor e taxa das vagas, cobrança da empresa, liberação, cancelamento, estorno, extrato por mercado; piso da ANTT; repasse da frota | CM1 a CM9; credenciais de teste do Mercado Pago |
+| E6 | Telas antigas no tema novo, central de notificações, suporte configurável com atendimento humano, desempenho | — |
+| E7 | Homologação: projeto Firebase de teste, contas simuladas, 23 cenários, celulares reais, publicação final | Projeto de homologação; aparelhos |
+
+## 7. Problemas identificados
+
+| # | Problema | Gravidade | Onde se resolve |
+|---|---|---|---|
+| P1 | Nada do trabalho novo está no ar (0 de 34 PRs mesclados) | Alta (produto) | Seção 8 |
+| P2 | Em produção, o motorista aprovado vê dados pessoais do cliente no feed (F2.1) | Alta (privacidade) | E4; depende de os PRs de segurança estarem no ar |
+| P3 | Em produção estão abertas as falhas F1, F4 e F5 das regras e os problemas do PIN, do watchdog e do aceite | Alta | Grupo 1 + publicação das regras |
+| P4 | Em produção estão os problemas financeiros A1 a A5 | Alta (financeiro) | Grupo 2 (PR #11) + teste no sandbox |
+| P5 | Cada merge na `main` dispara um deploy das Functions com `--force`, sem `concurrency` e sem filtro de pastas | Média | Proposta: ajustar o `deploy.yml` (precisa de aprovação, mexe na publicação) |
+| P6 | Os índices do Firestore ficam só no painel (não há `firestore.indexes.json`); o watchdog novo precisa de um índice composto | Média | Criar pelo link do log depois do Grupo 1 |
+| P7 | O login nos Previews depende de cada endereço `*.vercel.app` estar nos domínios autorizados do Firebase | Média (homologação) | Painel do Firebase Authentication |
+| P8 | `VITE_GEMINI_API_KEY` vai para o navegador | Média | Revisar com a decisão de IA |
+| P9 | Taxa de Fretes descontada do motorista; sem piso da ANTT | Comercial | CM1, CM2, CM9 |
+| P10 | O motorista da frota precisa do cadastro de transportador para executar (I1) | Média | E4 (T6b) |
+| P11 | Nada foi testado com os serviços reais nem em celular real | Alta (lançamento) | E7 |
+| P12 | A Fretebras bloqueia leitura automatizada | Baixa | Pesquisa manual pelo navegador, se precisar |
+
+## 8. Ordem dos PRs e publicação no domínio (detalhe e testes em `integracao.md`, seções 0, 3, 5 e 6)
+
+Para cada PR: trocar a base para `main` ("Edit"), mesclar com **"Create a merge commit"** e **esperar** o deploy das Functions (aba Actions) e o deploy de produção da Vercel antes do próximo.
+
+| Grupo | PRs | O que entra | Antes | Depois |
+|---|---|---|---|---|
+| 1 | #1 → #2 → #3 → #4 | Base, segurança, Functions, Torre | Scripts só de leitura (`permissoes-admin.mjs consultar`, `auditar-categorias-motoristas.mjs`) | Publicar as regras; índice do watchdog; testes do Grupo 1 |
+| 2 | #5 → #11 | Cadastro único, `/entrar`, `/inicio`, PWA, empresa, prestador, frete da empresa, pagamentos A1–A5 | Domínios autorizados no Firebase; `VITE_FIREBASE_VAPID_KEY` na Vercel; testar o Preview do #11 no celular | Publicar as regras; pagamento no sandbox; push em aparelho |
+| 3 | #12 → #14 | Documentação | — | — |
+| 4 | #15 → #19, #21 → #23 | **Nova Home e páginas públicas aparecem no domínio** | Preview no celular e no computador | Critérios da `integracao.md` §6 (título novo, cookies, sitemap, AdSense só com consentimento) |
+| 6 | #24 → #26 | Documentação | — | — |
+| 7 | #27 → #34 | Capacidades, cadastro em passos, frota, vagas de motorista e de ajudante, "Publicar oportunidade" | Grupos 1 a 4 testados | Publicar as regras; testes do Grupo 7 |
+| 5 | PR novo no lugar do #20 | Nome da pasta | Trocar o Root Directory na mesma hora | Build verde |
+
+Alternativa (não recomendada): trocar a base do #34 para `main` e mesclar tudo de uma vez. É um deploy só, mas sem ponto de verificação entre segurança, pagamentos e interface, e mais difícil de desfazer em parte.
+
+**Como desfazer**
+- Vercel: "Promote to Production" no deploy anterior (sem tocar no DNS nem no código).
+- Functions: PR de "revert" na `main`.
+- Nenhum dos dois apaga dados.
+
+## 9. Validação na Vercel (antes de cada grupo que muda a interface)
+1. Abrir o Preview do último PR do grupo no celular (Android e iPhone) e no computador.
+2. Home e páginas públicas: textos, links (nenhum leva a página inexistente) e aviso de cookies.
+3. `/entrar` com Google, se o endereço do Preview estiver autorizado no Firebase. `/inicio` mostra as atividades.
+4. `/cliente`, `/cliente?order=<id de teste>`, `/motorista` e `/admin` abrem.
+5. Depois do Grupo 7: empresa de teste publica as três modalidades, e cada conta de teste vê só o seu feed.
+6. Conferir que as variáveis `VITE_*` de Production e de Preview têm os mesmos nomes (lista em `FRETOGO_INTEGRATIONS.md`).
+
+Não consigo ver no painel se o Preview usa o Firebase e o Mercado Pago de produção. Pelo código, usa as variáveis da Vercel do ambiente Preview; se forem as mesmas de produção, os Previews gravam no banco real. Até conferir, use nos Previews só contas de teste e nenhum pagamento real.
+
+## 10. Plano seguro de publicação
+1. Você autoriza o Grupo 1. Eu acompanho o deploy de cada PR, confiro o log das Functions (nenhuma exclusão) e o deploy da Vercel. As regras você publica (ou me autoriza a preparar o comando).
+2. Testes do Grupo 1 em produção com a conta da Torre e um frete de teste do QA.
+3. Repetir por grupo, na ordem da seção 8, sempre com os testes da `integracao.md` §6 antes de seguir.
+4. A nova Home aparece no domínio no fim do Grupo 4. A área de empresa, frota e vagas, no fim do Grupo 7.
+5. Em paralelo, sem esperar os merges: iniciar a E4 nas branches, empilhada sobre o #34, e preparar a homologação (E7) com um projeto Firebase de teste.
+
+**O que não muda em nenhum passo**: dados existentes, `motoristas_cadastros`, as 32 Functions atuais, o retorno do Mercado Pago (`/cliente?order=`), `/motorista` dos PWAs instalados, Google Maps, tarifas e comissões.

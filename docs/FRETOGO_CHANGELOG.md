@@ -39,3 +39,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #33 | E3/T6: fretes para a frota da empresa e conferência da visão completa | aberto |
 | #34 | E3/T9: vagas de ajudante e "Publicar oportunidade" (três modalidades) | aberto |
 | #34 | Diagnóstico do domínio oficial × Previews e plano de publicação (só documentação, `docs/integracao.md` seção 0) | aberto |
+| #34 | Diagnóstico e plano único de 26/12/2026 (`FRETOGO_PLANO_UNICO.md`), só documentação | aberto |
