@@ -1,0 +1,40 @@
+# Dependências
+node_modules/
+
+# Builds
+fretemax-projeto-final/dist/
+dist/
+
+# Variáveis de ambiente e segredos (nunca versionar)
+.env
+.env.*
+!.env.example
+**/functions/.env
+**/functions/.env.*
+*.pem
+*serviceAccount*.json
+gcp_key.json
+
+# Firebase / emuladores
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+database-debug.log*
+pubsub-debug.log*
+emulator-data/
+
+# Vercel
+.vercel/
+
+# Testes e cobertura
+coverage/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log
+npm-debug.log*
