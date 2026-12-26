@@ -26,6 +26,29 @@ Nada foi mesclado, publicado ou alterado em painel para produzir este documento.
 - O processo é: código → commit → branch → PR (CI e Preview) → **merge na `main`** → deploy de produção da Vercel e `deploy.yml` das Functions → publicação manual das regras.
 - Todo o trabalho parou no merge, que depende da sua autorização. Não é erro de configuração da Vercel nem do DNS.
 
+## 1.1 Auditoria da Vercel pela API (26/12/2026, só leitura)
+- **Acesso**: token salvo no ambiente desta sessão, limitado ao time `rodrigovtr38-9391s-projects`. Lê o projeto, os domínios e os deploys; a conta e a lista de times respondem "não encontrado" ou "recusado" (token de time).
+- **Projeto `fretogo`**: framework Vite, Root Directory `fretemax-projeto-final`, Node 24, build `CI=false vite build`, ligado a `rodrigovtr38-hash/fretogo` com **branch de produção `main`**.
+- **Domínios**:
+  - `www.fretogo.com.br` (principal);
+  - `fretogo.com.br` (redireciona para `www`);
+  - `fretemax-snowy.vercel.app`.
+  - Os três estão verificados e no mesmo projeto.
+- **Último deploy de produção**: 12/10/2026, `main`, `2fb04e7`, READY. Nenhum depois disso.
+- **Previews**: 34 branches com Preview; 33 READY e 1 ERROR (o #20, esperado). O mais novo é o `6d2ceb2` (PR #34).
+- **Variáveis** (só nomes):
+  - Firebase (`VITE_FB_*`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_VAPID_KEY`, `FIREBASE_ADMIN_CREDENTIAL`);
+  - Mercado Pago (`MERCADO_PAGO_ACCESS_TOKEN`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`);
+  - `VITE_GEMINI_API_KEY`;
+  - `VITE_GOOGLE_MAPS_KEY`.
+- **Achados**:
+  - **V1, Previews ligados à produção**: as variáveis do Firebase e do Mercado Pago valem para Production **e** Preview. Todo Preview grava no Firestore real e usa o token real do Mercado Pago. Nos Previews: só contas de teste e nenhum pagamento. Para a homologação (E7), criar variáveis de Preview apontando para um projeto de teste (exige sua aprovação).
+  - **V2, segredo do webhook com outro nome**: o código do PR #11 lê `MERCADO_PAGO_WEBHOOK_SECRET`; na Vercel existe `MP_WEBHOOK_SECRET`. Depois do merge do #11, a conferência da assinatura fica desligada, como é hoje (nada quebra). Para ligar, criar `MERCADO_PAGO_WEBHOOK_SECRET` com o mesmo valor (ação sua, no painel).
+  - **V3, Maps sem chave nos Previews**: `VITE_GOOGLE_MAPS_KEY` só existe em Production. Nos Previews o mapa e a busca de cidade (perfil do prestador, vagas de ajudante) não funcionam; em produção, sim.
+  - **V4, VAPID presente**: `VITE_FIREBASE_VAPID_KEY` já existe nos dois ambientes (pendência do Grupo 2 resolvida).
+- **Firebase**: esta sessão não tem login do Google (`gcloud` e `firebase` sem conta). O login oficial do `gcloud` aqui exigiria colar no chat um código de autorização, o que não é seguro. As duas consultas do Grupo 1 continuam para rodar no seu computador (`integracao.md`) ou numa sessão do Claude Code aberta nele.
+- **F-REGRAS, sinal a conferir no painel**: uma leitura sem login de uma coleção inexistente do Firestore de produção respondeu 200, e não "permissão negada". O `firestore.rules` da `main` nega tudo o que não está listado. **Isso sugere que as regras publicadas no painel são diferentes das do repositório.** Não fiz nenhuma outra chamada. Conferir em Console do Firebase → Firestore → Regras, antes de publicar as regras do Grupo 1.
+
 ## 2. O que existe, onde está e como foi testado
 
 | Área | Onde está | Situação |
