@@ -1,5 +1,10 @@
 # FRETOGO: plano de integração e publicação (CONSOLIDAÇÃO-1)
 
+## Andamento dos merges
+| PR | Merge | Vercel | Functions |
+|---|---|---|---|
+| #1 | 26/12, `c3477a2` | READY | ❌ "Node.js 20 decommissioned"; nada enviado. Corrigir com o #35 antes do #3 |
+
 ## 0. Diagnóstico de 23/12/2026: por que www.fretogo.com.br mostra a versão antiga
 
 Feito antes da E4. Só leitura: nada foi mesclado, publicado ou alterado em painel, DNS, Firebase, Mercado Pago ou Google Maps.

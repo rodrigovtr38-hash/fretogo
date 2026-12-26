@@ -4,6 +4,12 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Merge do PR #1 (26/12/2026)**: mesclado na `main` com merge commit, `c3477a2`.
+- **Vercel:** produção READY, com as páginas `/`, `/cliente`, `/motorista` e `/admin` funcionando.
+- **Cloud Functions:** o deploy **falhou antes de enviar qualquer função**, com o erro "Runtime Node.js 20 was decommissioned on 2026-10-30". Produção segue com as funções de 12/10.
+- **Correção:** PR #35 (Node 22), a mesclar antes do #3. Até lá, nenhum deploy de funções passa, nem de mudanças na `main` antiga.
+- **Próximo:** PR #2 (só regras no código e o selo do chat; não depende das funções) ou PR #35, conforme a sua autorização.
+
 **Verificações do Grupo 1 (responsável, 26/12/2026)**: categorias OK (16 aprovados, nenhum impedido), Torre sem `admin` mas coberta pelo acesso antigo do PR #4, índice do watchdog ativo, regras publicadas bloqueando, com o texto ainda a comparar. **O Grupo 1 está liberado tecnicamente; os merges esperam a sua ordem.** Visão por perfil e plano com validações: `FRETOGO_PLANO_UNICO.md` §1.2 a §1.4.
 
 **Auditoria da Vercel pela API (26/12/2026)**: projeto `fretogo`, produção = `main`, último deploy de produção `2fb04e7` (12/10), domínios verificados, 34 Previews (33 READY). Achados V1 a V4 e o sinal F-REGRAS em `FRETOGO_PLANO_UNICO.md` §1.1. As consultas do Grupo 1 continuam pendentes (sem login do Google nesta sessão); nenhum merge foi feito.
