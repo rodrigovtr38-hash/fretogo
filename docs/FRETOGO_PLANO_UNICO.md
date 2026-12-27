@@ -169,6 +169,39 @@ Fonte: capturas da conta de ajudante do responsável. Dados pessoais das captura
 
 Critério de cada passo: CI verde, Functions publicadas sem exclusão, Vercel READY, regras do passo publicadas e testadas, smoke test das rotas antigas (`/cliente`, `/motorista`, `/admin`) e roteiro do passo executado por você no celular.
 
+
+## 1.8 Auditoria visual dos perfis (27/12/2026, ambiente de demonstração)
+
+Feita com `npm run demo` + `scripts/demo-tour.mjs` no fim da cadeia (#34 + E4-0): 20 telas em 5 perfis, todas abrindo com dados reais gerados pelas funções.
+
+**Funciona de ponta a ponta (com dados):**
+- `/inicio` por atividade;
+- área da empresa (painel, publicar oportunidade, vagas de motorista, ajudantes, frota, motoristas da frota, oportunidades, equipe);
+- `/cliente` com "Publicar como" a empresa;
+- perfil e feed do motorista sem veículo (candidatura enviada);
+- perfil e feed do ajudante (candidatura enviada, distância calculada);
+- painel do transportador;
+- Torre.
+
+**Problemas encontrados (prioridade):**
+
+| # | Problema | Evidência | Correção |
+|---|---|---|---|
+| X1 | Três estilos visuais nas áreas logadas: escuro com ciano (novas telas), claro "Painel Embarcador" (`/cliente`) e o design system marinho e amarelo só nas páginas públicas | capturas `empresa-*`, `empresa-11-cliente` | UX-3: aplicar `src/ui` às áreas logadas, uma área por PR |
+| X2 | O botão flutuante "FTI Online" cobre botões e textos em todas as telas | todas as capturas | Mover para o menu ou ocultar nas áreas de cadastro e feed; reservar espaço inferior |
+| X3 | `/inicio` do profissional mostra "Contratar frete" e "Cadastrar minha empresa" no mesmo peso da atividade dele | `ajudante-01`, `motorista-sem-veiculo-01` | Atividade principal primeiro; "Contratar" e "Outras atividades" recolhidos |
+| X4 | Sem menu inferior por atividade (a PX usa Contratos / Meu contrato / Perfil) | todas | Menu inferior por atividade (E4) |
+| X5 | `/motorista` ficava em "Iniciando cockpit de voo..." para sempre se a leitura do cadastro falhasse (hoje acontece em produção, com o bloqueio total) | `Motorista.tsx`, `onSnapshot` sem tratamento de erro | **Corrigido no E4-0**: tela "Não conseguimos carregar seu cadastro" com "Tentar de novo" |
+| X6 | Previews da Vercel não mostram os fluxos novos (Firebase de produção) | §1.1 V1, regras publicadas | Projeto Firebase de homologação para Preview (decisão do responsável) |
+
+## 1.9 Caminho revisado (27/12/2026)
+
+1. **E4-0 (este PR):** ambiente de demonstração, tour visual e correção do X5. Sem efeito em produção.
+2. **Integração na `main`:** continua um PR por vez, com a sua autorização (cada merge publica na Vercel e nas Functions). O Grupo 2 segue em #6 a #11. Em cada merge, o tour visual mostra o que muda.
+3. **UX-3 (em branches, em paralelo):** X1 a X4. Começa pelo profissional (ajudante e motorista sem veículo: menu inferior, cartões e detalhe da vaga no nível da PX, preferências ampliadas, completude do perfil) e pela área da empresa.
+4. **E4 operacional:** "Meu contrato" (confirmação, check-in e check-out com foto e localização, conclusão), avaliação e exclusão de conta (LGPD).
+5. **E5 financeiro** (só depois das decisões CM1 a CM9), **E6 suporte e notificações**, **E7 homologação e lançamento**.
+
 ## 2. O que existe, onde está e como foi testado
 
 | Área | Onde está | Situação |

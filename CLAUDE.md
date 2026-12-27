@@ -174,3 +174,13 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Acompanhar, pagar e cancelar um frete da empresa continua só na conta de quem publicou (`clienteId`); a equipe só consulta a lista.
 - `liquidarViagemMotorista` não confere `reembolsado`/`statusReembolso`: um frete que caiu em `manual_review` (etapa 0.5) depende da Torre antes da liquidação.
 - Pagamento com `metadata.cliente_id` divergente continua respondendo 500 no webhook (comportamento anterior, coberto por teste).
+
+## Ambiente de demonstração local (E4-0)
+- Guia completo (requisitos, contas, roteiro por perfil, capturas): `docs/demo-local.md`.
+- `npm run demo` (em `fretemax-projeto-final/`): sobe os emuladores de Auth, Firestore, Functions e Storage (`firebase.demo.json`, projeto `demo-fretogo`), cria contas e dados fictícios com as **próprias Cloud Functions** (`scripts/demo-semente.mjs`) e serve o **build de produção** em `http://127.0.0.1:5173` (o modo dev do Vite roda efeitos duas vezes e não representa as telas antigas).
+- Contas (senha `fretogo-demo`): `empresa-demo`, `transportador-demo`, `motorista-demo`, `ajudante-demo`, `torre-demo` (`@exemplo.test`). A tela `/entrar` mostra o acesso rápido só no modo demo.
+- O modo liga só com `VITE_USE_EMULATORS=true` **e** `localhost` (`src/lib/ambienteDemo.ts`, coberto por `tests/unit/ambiente-demo.test.ts`). Nunca definir essa variável na Vercel. `EntradaDemo` é carregada sob demanda para a tela de login não importar o Firebase nos testes.
+- `node scripts/demo-tour.mjs <pasta>` (com o demo rodando) entra em cada perfil e salva capturas de celular de cada área: é a evidência visual de cada etapa.
+- Limitações: sem Realtime Database emulado (presença antiga) e sem chave do Google Maps (mapas mostram aviso). O `firebase.json` continua sem `storage`.
+- Por que existe: os previews da Vercel usam o Firebase de produção (regras de bloqueio total publicadas e só as funções já mescladas), então não mostram os fluxos novos. Recomendação registrada: projeto Firebase de homologação para os previews (decisão do responsável).
+

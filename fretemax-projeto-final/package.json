@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "demo": "node scripts/demo.mjs",
     "clean": "rm -rf dist",
     "type-check": "node scripts/check-types.mjs",
     "type-check:update": "node scripts/check-types.mjs --update",

@@ -4,6 +4,13 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**E4-0, ambiente de demonstração (27/12/2026)**: branch `claude/e4-demo-local` (base: PR #34).
+- `npm run demo` sobe os emuladores com os dados fictícios dos 5 perfis; `scripts/demo-tour.mjs` gera as capturas.
+- Corrigido o X5 (`/motorista` carregando para sempre quando a leitura do cadastro falha).
+- Testes: unitários 368, regras 80, funções 59, integração 110, PWA 11, type-check e build ok.
+- Achados de experiência X1 a X6 e caminho revisado: `FRETOGO_PLANO_UNICO.md` §1.8 e §1.9.
+- **Próximo passo exato:** com autorização, merge do PR #6. Em paralelo, UX-3 começando pelo profissional.
+
 **Merge do PR #5, etapa 1.1, primeiro do Grupo 2 (27/12/2026)**: `main` em `fe63d59`.
 - **Functions:** 40 publicadas (8 novas: `registrarUsuario`, `criarOrganizacao`, `atualizarOrganizacao`, `adicionarMembroOrganizacao`, `alterarMembroOrganizacao`, `salvarPerfilPrestador`, `solicitarVerificacao`, `decidirVerificacao`), nenhuma excluída.
 - **Vercel:** READY.

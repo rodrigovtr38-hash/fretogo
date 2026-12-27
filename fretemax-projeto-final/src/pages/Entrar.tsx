@@ -4,12 +4,17 @@
 // caminho pedido (?voltar=), sempre interno ao app (destinoSeguro).
 // =========================================================
 
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 
 import { useConta } from '../context/contaContexto';
 import { destinoSeguro } from '../lib/conta';
 import { TelaCarregando } from '../components/RotaProtegida';
+import { modoDemoAtivo } from '../lib/ambienteDemo';
+
+// Carregado só no modo de demonstração (npm run demo): fora dele, a tela de
+// login não importa o Firebase por aqui.
+const EntradaDemo = lazy(() => import('../components/EntradaDemo').then((m) => ({ default: m.EntradaDemo })));
 
 /**
  * Mensagem para cada erro do login com Google. O código do Firebase
@@ -75,6 +80,12 @@ export default function Entrar() {
         >
           {enviando ? 'Abrindo o Google...' : 'Entrar com Google'}
         </button>
+
+        {modoDemoAtivo() && (
+          <Suspense fallback={null}>
+            <EntradaDemo aoErro={(texto, codigo) => setErro({ texto, codigo })} />
+          </Suspense>
+        )}
 
         {erro && (
           <p role="alert" className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">

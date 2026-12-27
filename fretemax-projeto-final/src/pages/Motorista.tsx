@@ -104,6 +104,7 @@ export default function Motorista() {
   const [loading, setLoading] = useState(true);
   const [checkingDriver, setCheckingDriver] = useState(true);
   const [runtimeReady, setRuntimeReady] = useState(false);
+  const [erroCadastro, setErroCadastro] = useState(false);
   const [driverData, setDriverData] = useState<DriverData | null>(null);
   const [activeFreight, setActiveFreight] = useState<OperationalFreight | null>(null);
   const [availableFreights, setAvailableFreights] = useState<OperationalFreight[]>([]);
@@ -292,6 +293,15 @@ export default function Motorista() {
         if (!mountedRef.current) return;
         if (snapshot.exists()) { setDriverData({ id: snapshot.id, ...snapshot.data() } as DriverData); } 
         else { setDriverData(null); }
+        setErroCadastro(false);
+        setCheckingDriver(false); setLoading(false);
+      }, (error) => {
+        // Sem este tratamento, uma leitura recusada (regras, rede) deixava a tela
+        // em "Iniciando cockpit de voo..." para sempre. Não mostra o formulário
+        // de cadastro: o motorista pode já ter cadastro e só a leitura falhou.
+        console.error('[motorista] falha ao ler o cadastro:', error?.code, error);
+        if (!mountedRef.current) return;
+        setErroCadastro(true);
         setCheckingDriver(false); setLoading(false);
       });
       
@@ -536,6 +546,17 @@ export default function Motorista() {
   }
 
   if (!user) return <div className="min-h-[100dvh] bg-[#020617]"><DriverAuth /></div>;
+  if (erroCadastro) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[#020617] px-6 text-white">
+        <div role="alert" className="max-w-sm text-center">
+          <h1 className="text-2xl font-black">Não conseguimos carregar seu cadastro</h1>
+          <p className="mt-3 text-sm text-slate-300">Verifique a internet e tente de novo. Se continuar, fale com o suporte.</p>
+          <button type="button" onClick={() => window.location.reload()} className="mt-6 min-h-12 w-full rounded-xl bg-cyan-500 px-5 font-bold text-slate-950">Tentar de novo</button>
+        </div>
+      </div>
+    );
+  }
   if (!driverData) return <div className="min-h-[100dvh] bg-[#020617]"><DriverCadastro onFinish={() => setCheckingDriver(true)} /></div>;
   if (driverData.status !== 'aprovado') {
     // Etapa 1.4: a Torre pode recusar com motivo (decidirCadastroMotorista).
