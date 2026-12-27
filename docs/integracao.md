@@ -5,6 +5,7 @@
 |---|---|---|---|
 | #1 | 26/12, `c3477a2` | READY | ❌ "Node.js 20 decommissioned"; nada enviado. Corrigir com o #35 antes do #3 |
 | #35 | 27/12, `9aa6171` | READY | ✅ 32 funções atualizadas no Node 22 (`Successful update` ×32), nenhuma criada ou apagada |
+| #2 | 27/12, `8116b25` | READY | ✅ "Skipping the deploy of unchanged functions" (nenhuma função mudou). Regras **não** publicadas; Firestore sem login responde 403 em `fretes`, `motoristas_cadastros` e coleção inexistente |
 
 Avisos do deploy de 27/12 (não impedem nada; já existiam antes):
 - `firebase-functions` desatualizado: atualizar é mudança com quebra de compatibilidade e fica para uma etapa própria, com testes.

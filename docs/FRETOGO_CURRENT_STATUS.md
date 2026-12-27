@@ -4,6 +4,14 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Merge do PR #2 (27/12/2026)**: `main` em `8116b25`.
+- **Vercel:** produção READY.
+- **Functions:** nenhuma mudou.
+- **Regras do Firestore:** **não publicadas**. As regras novas (F1, F4, F5) estão só no código, e a publicação espera aprovação específica.
+- **Firestore em produção:** sem login, recusa leitura (403). O sinal F-REGRAS da auditoria de 26/12 não se repetiu numa leitura de lista.
+- **Testes na `main`:** type-check sem erro novo, build ok, unitários 2/2, regras 46/46.
+- **Próximo:** PR #3, com a sua autorização.
+
 **Merge do PR #35 (27/12/2026)**: `main` em `9aa6171`.
 - **Cloud Functions:** publicadas pela primeira vez desde 12/10, com as 32 funções no Node 22 e nenhuma exclusão.
 - **Vercel:** produção READY.
