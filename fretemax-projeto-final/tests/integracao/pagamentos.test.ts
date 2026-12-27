@@ -166,6 +166,10 @@ describe('/api/pagamento (Checkout Pro)', () => {
     expect(enviado.items[0].unit_price).toBe(321.46);
     expect(enviado.external_reference).toBe('f-pref');
     expect(enviado.notification_url).toBe('https://www.fretogo.com.br/api/webhook');
+    // Etapa 1.2: o retorno do pagamento continua em /cliente?order=<frete> (rota preservada).
+    for (const tipo of ['success', 'failure', 'pending']) {
+      expect(new URL(enviado.back_urls[tipo]).pathname + new URL(enviado.back_urls[tipo]).search).toBe('/cliente?order=f-pref');
+    }
     expect(chamadas[0].init.headers['X-Idempotency-Key']).toMatch(/^[a-f0-9]{64}$/);
     expect(await lerFrete('f-pref')).toMatchObject({ pagamentoStatus: 'processando', checkoutPreferenceId: 'pref-1', checkoutLock: false });
   });
@@ -193,6 +197,7 @@ describe('/api/pagamento (Checkout Pro)', () => {
     const frete = await lerFrete('f-qa');
     expect(frete).toMatchObject({ status: 'disponivel', pagamentoStatus: 'aprovado', isQA: true });
     expect(frete.pagamentoId).toMatch(/^QA_BYPASS_/);
+    expect(new URL(res.body.url).pathname + new URL(res.body.url).search).toBe('/cliente?order=f-qa');
   });
 
   it('e-mail legado de QA verificado continua valendo (transição); não verificado, não', async () => {

@@ -51,9 +51,10 @@ interface NavHandlers {
   onDriverPath: () => void;
   onSupport: () => void;
   onConnection: () => void;
+  onEntrar: () => void;
 }
 
-function HomeNavbar({ onCompanyPath, onDriverPath, onSupport, onConnection }: NavHandlers) {
+function HomeNavbar({ onCompanyPath, onDriverPath, onSupport, onConnection, onEntrar }: NavHandlers) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -121,6 +122,13 @@ function HomeNavbar({ onCompanyPath, onDriverPath, onSupport, onConnection }: Na
         <div className="hidden items-center gap-3 md:flex">
           <button
             type="button"
+            onClick={onEntrar}
+            className="inline-flex h-10 items-center justify-center rounded-xl px-4 text-xs font-black uppercase tracking-[0.12em] text-cyan-200 transition hover:text-white active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+          >
+            Entrar
+          </button>
+          <button
+            type="button"
             onClick={onDriverPath}
             className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 px-4 text-xs font-black uppercase tracking-[0.12em] text-white transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
           >
@@ -170,6 +178,13 @@ function HomeNavbar({ onCompanyPath, onDriverPath, onSupport, onConnection }: Na
               className="rounded-xl px-4 py-3 text-left text-base font-bold text-white transition hover:bg-slate-900"
             >
               Suporte WhatsApp
+            </button>
+            <button
+              type="button"
+              onClick={() => closeAndRun(onEntrar)}
+              className="rounded-xl px-4 py-3 text-left text-base font-bold text-cyan-200 transition hover:bg-slate-900"
+            >
+              Entrar
             </button>
             <div className="my-3 h-px bg-slate-800" />
             <button
@@ -1090,8 +1105,26 @@ function FloatingWhatsApp({ onSupport }: { onSupport: () => void }) {
 // =========================================================
 // PÁGINA PRINCIPAL
 // =========================================================
+// Etapa 1.2 (D6): AdSense só na página pública. Carregado aqui, e não no
+// index.html, para não rodar em /cliente, /motorista, /inicio e /admin quando
+// essas telas são abertas diretamente (app instalado, retorno do pagamento).
+const ADSENSE_SRC = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9546009402252095';
+
+function useAdSensePaginaPublica() {
+  useEffect(() => {
+    if (document.querySelector(`script[src="${ADSENSE_SRC}"]`)) return;
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = ADSENSE_SRC;
+    script.crossOrigin = 'anonymous';
+    document.head.appendChild(script);
+  }, []);
+}
+
 export default function HomePage() {
   const navigate = useNavigate();
+  useAdSensePaginaPublica();
+  const goToEntrar = () => navigate('/inicio');
 
   // CONVERSÃO / CADASTRO — somente estes vão para as rotas e finalizam o funil
   const goToClient = () => navigate('/cliente');
@@ -1111,6 +1144,7 @@ export default function HomePage() {
         onDriverPath={goToDriverConsciousness}
         onSupport={handleWhatsAppSupport}
         onConnection={goToConnection}
+        onEntrar={goToEntrar}
       />
       <main>
         <Hero
