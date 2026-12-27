@@ -205,7 +205,7 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
     if (org.modulos.servicos && podePublicar) {
       acoes.push({ id: `solicitar_servicos:${org.id}`, rotulo: 'Solicitar ajudantes', destino: null, situacao: 'em_breve' });
     }
-    acoes.push({ id: `area_empresa:${org.id}`, rotulo: 'Área da empresa', destino: null, situacao: 'em_breve' });
+    acoes.push({ id: `area_empresa:${org.id}`, rotulo: 'Área da empresa', destino: `/empresa/${org.id}`, situacao: 'disponivel' });
     grupos.push({
       id: `empresa:${org.id}`,
       titulo: org.nome,
@@ -224,7 +224,7 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
       aviso: null,
       acoes: [
         { id: 'publicar_frete', rotulo: 'Publicar frete', destino: '/cliente', situacao: 'disponivel' },
-        { id: 'cadastrar_empresa', rotulo: 'Cadastrar minha empresa', destino: null, situacao: 'em_breve' },
+        { id: 'cadastrar_empresa', rotulo: 'Cadastrar minha empresa', destino: '/empresa/nova', situacao: 'disponivel' },
       ],
     });
   }

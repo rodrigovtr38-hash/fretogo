@@ -288,6 +288,37 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
     });
   });
 
+  // Etapa 1.3: equipe da organização com nome e e-mail. As regras do
+  // Firestore não deixam o app ler usuarios/{uid} de outra pessoa; aqui o
+  // servidor confere a permissão membros.ver e devolve só o necessário.
+  const listarMembrosOrganizacao = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const orgId = exigirId(data.organizacaoId, 'organizacaoId');
+
+    const membrosSnap = await db.runTransaction(async transaction => {
+      await exigirMembro(transaction, orgId, uid, 'membros.ver');
+      return transaction.get(col.organizacoes().doc(orgId).collection('membros').limit(200));
+    });
+    const usuarios = membrosSnap.empty
+      ? []
+      : await db.getAll(...membrosSnap.docs.map(d => col.usuarios().doc(d.id)));
+    const porUid = new Map(usuarios.filter(u => u.exists).map(u => [u.id, u.data()]));
+    const ordem = papel => { const i = regras.PAPEIS.indexOf(papel); return i < 0 ? regras.PAPEIS.length : i; };
+
+    const membros = membrosSnap.docs.map(d => {
+      const membro = d.data();
+      const usuario = porUid.get(d.id) || {};
+      return {
+        uid: d.id,
+        nome: typeof usuario.nome === 'string' ? usuario.nome : null,
+        email: typeof usuario.email === 'string' ? usuario.email : null,
+        papel: membro.papel,
+        status: membro.status,
+      };
+    }).sort((a, b) => ordem(a.papel) - ordem(b.papel) || String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR'));
+    return { success: true, membros };
+  });
+
   // -------------------------------------------------------
   // prestadores/{uid}
   // -------------------------------------------------------
@@ -426,6 +457,7 @@ module.exports = function criarModuloCadastro({ functions, db, admin, FieldValue
     atualizarOrganizacao,
     adicionarMembroOrganizacao,
     alterarMembroOrganizacao,
+    listarMembrosOrganizacao,
     salvarPerfilPrestador,
     solicitarVerificacao,
     decidirVerificacao,
