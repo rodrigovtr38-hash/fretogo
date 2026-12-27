@@ -5,6 +5,7 @@
 // - tests/rules → regras do Firestore, exigem o emulador (npm run test:rules)
 // - tests/functions → Cloud Functions contra o emulador (npm run test:functions)
 // - tests/unit/*.test.tsx → telas e rotas no jsdom (// @vitest-environment jsdom)
+// - tests/pwa → dois builds + Chromium (npm run test:pwa)
 // =========================================================
 
 import { defineConfig } from 'vitest/config';

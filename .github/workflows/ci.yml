@@ -75,3 +75,9 @@ jobs:
 
       - name: Testes de integração do /api e scripts (emuladores)
         run: npm run test:integracao
+
+      - name: Navegador para os testes do PWA
+        run: npx playwright install --with-deps chromium
+
+      - name: Testes do PWA no navegador (service worker, cache, atualização)
+        run: npm run test:pwa

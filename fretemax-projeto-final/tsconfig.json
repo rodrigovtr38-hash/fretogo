@@ -33,7 +33,8 @@
     "allowJs": true,
 
     "types": [
-      "vite/client"
+      "vite/client",
+      "vite-plugin-pwa/client"
     ],
 
     "baseUrl": ".",

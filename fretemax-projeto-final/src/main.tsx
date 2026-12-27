@@ -8,6 +8,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { registrarServiceWorker } from './pwa/registro';
 
 /* =========================================================
    GLOBAL RUNTIME FLAGS
@@ -17,7 +18,6 @@ declare global {
   interface Window {
     __FRETOGO_ROOT__?: boolean;
     __FRETOGO_BOOTSTRAP__?: boolean;
-    __FRETOGO_SW_REGISTERED__?: boolean;
   }
 }
 
@@ -83,54 +83,10 @@ function setupRuntimeEnvironment() {
 
 /* =========================================================
    SERVICE WORKER
+   PWA-1: registro único em src/pwa/registro.ts (vite-plugin-pwa).
+   O registro manual de /sw.js que ficava aqui foi removido: ele
+   duplicava o registro automático do plugin.
 ========================================================= */
-
-async function registerServiceWorker() {
-  if (
-    window.__FRETOGO_SW_REGISTERED__
-  ) {
-    return;
-  }
-
-  if (
-    !('serviceWorker' in navigator)
-  ) {
-    return;
-  }
-
-  if (!import.meta.env.PROD) {
-    return;
-  }
-
-  try {
-    const registration =
-      await navigator.serviceWorker.register(
-        '/sw.js',
-      );
-
-    window.__FRETOGO_SW_REGISTERED__ =
-      true;
-
-    console.log(
-      '✅ FRETOGO SW registrado:',
-      registration.scope,
-    );
-
-    registration.addEventListener(
-      'updatefound',
-      () => {
-        console.log(
-          '♻️ Nova versão encontrada.',
-        );
-      },
-    );
-  } catch (error) {
-    console.error(
-      '❌ Erro ao registrar SW:',
-      error,
-    );
-  }
-}
 
 /* =========================================================
    APP STARTUP
@@ -156,7 +112,7 @@ async function bootstrapApplication() {
     window.addEventListener(
       'load',
       () => {
-        registerServiceWorker();
+        if (import.meta.env.PROD) registrarServiceWorker();
       },
       {
         once: true,

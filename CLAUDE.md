@@ -22,6 +22,14 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 - A matriz de papéis do app (`src/lib/permissoesOrganizacao.ts`) é cópia da do servidor; `tests/unit/conta.test.ts` falha se divergirem.
 - AdSense: só na página pública (injetado pela Home). O `index.html` guarda apenas a meta de identificação da conta.
 
+## PWA (etapa PWA-1)
+- Um só manifesto: `src/pwa/manifesto.ts`, gerado pelo build como `/manifest.webmanifest`. **O `id` `fretogo-app-v2` não pode mudar** (identifica as instalações existentes). `start_url` é `/inicio`. Não recriar `public/manifest.webmanifest` nem link de manifesto no `index.html`.
+- Um só service worker: `src/pwa/sw.js` (injectManifest), publicado como `/sw.js`. Ele também é o do Firebase Messaging (`getToken` recebe o registro de `obterRegistroServiceWorker()`); não criar `firebase-messaging-sw.js`. Registro único em `src/pwa/registro.ts`, chamado pelo `main.tsx` só em produção.
+- Cache: só os arquivos do build. Nunca cachear `/api`, Firestore, Storage, documentos ou tokens. Sem internet, o `AvisosPWA` avisa que os dados podem estar desatualizados.
+- Atualização: modo `prompt`, nunca recarrega sozinho. O aviso "Nova versão disponível" não aparece em `/motorista`, `/cliente` e `/admin` (`src/pwa/politicaAtualizacao.ts`); ali a versão nova entra quando o app é fechado e reaberto.
+- Sons locais em `public/sons/` (`src/lib/sons.ts`); não usar áudio de sites externos.
+- Zoom liberado no `index.html`. Itens que dependem de aparelho: `docs/homologacao-pwa.md`.
+
 ## Testes (rodar dentro de `fretemax-projeto-final/`)
 ```
 npm run type-check      # falha só com erro NOVO; 16 erros antigos estão em tsc-baseline.txt
@@ -30,8 +38,9 @@ npm run test:unit
 npm run test:rules      # emulador do Firestore
 npm run test:functions  # emulador do Firestore
 npm run test:integracao # emuladores do Firestore e do Auth
+npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
-Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). Projeto de teste: `demo-fretogo` (nunca um projeto real).
+Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
 `tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 40). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes `it.fails` documentam falhas conhecidas (A1–A3 de pagamentos): não converter em `skip` para obter CI verde.
