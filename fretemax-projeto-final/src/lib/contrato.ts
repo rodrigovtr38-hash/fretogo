@@ -27,6 +27,82 @@ export interface ResumoContrato {
   presenca: ResumoPresenca;
   avaliacaoDaEmpresa: Avaliacao | null;
   avaliacaoDoProfissional: Avaliacao | null;
+  /** CONT-1: contrato digital (null em candidaturas sem contrato gerado). */
+  digital: ContratoDigitalResumo | null;
+}
+
+// ---------------------------------------------------------
+// CONT-1: contrato digital (cópia da leitura; quem decide é o servidor,
+// functions/modulos/contrato-digital.js).
+// ---------------------------------------------------------
+export type EstadoContratoDigital = 'aguardando_empresa' | 'aguardando_profissional' | 'assinado' | 'recusado' | 'expirado' | 'cancelado';
+
+export const NOME_ESTADO_CONTRATO: Record<EstadoContratoDigital, string> = {
+  aguardando_empresa: 'Aguardando a assinatura da empresa',
+  aguardando_profissional: 'Aguardando a assinatura do profissional',
+  assinado: 'Assinado pelas duas partes',
+  recusado: 'Recusado',
+  expirado: 'Prazo de assinatura vencido',
+  cancelado: 'Cancelado',
+};
+
+/** Termos em vigor: datas, dias da semana (null = todos), horário e quantidade de dias. */
+export interface TermosContrato {
+  inicio: string;
+  fim: string;
+  diasDaSemana: string[] | null;
+  horario: { inicio: string; fim: string };
+  dias: number;
+}
+
+export interface ContratoDigitalResumo {
+  numero: string;
+  versao: number;
+  status: EstadoContratoDigital;
+  hash: string;
+  termos: TermosContrato | null;
+  expiraEm: number | null;
+  aditivoPendente: { versao: number; hash: string } | null;
+}
+
+const ESTADOS_CONTRATO = Object.keys(NOME_ESTADO_CONTRATO) as EstadoContratoDigital[];
+
+function lerTermos(t: any): TermosContrato | null {
+  if (!t || typeof t.inicio !== 'string' || typeof t.fim !== 'string' || !t.horario || typeof t.horario.inicio !== 'string') return null;
+  return {
+    inicio: t.inicio,
+    fim: t.fim,
+    diasDaSemana: Array.isArray(t.diasDaSemana) && t.diasDaSemana.length ? t.diasDaSemana.map(String) : null,
+    horario: { inicio: t.horario.inicio, fim: String(t.horario.fim || '') },
+    dias: numero(t.dias) ?? 0,
+  };
+}
+
+/** candidatura.contratoDigital → resumo (ou null). */
+export function lerContratoDigital(c: any): ContratoDigitalResumo | null {
+  if (!c || typeof c !== 'object' || typeof c.numero !== 'string' || !ESTADOS_CONTRATO.includes(c.status)) return null;
+  const ap = c.aditivoPendente;
+  return {
+    numero: c.numero,
+    versao: numero(c.versao) ?? 1,
+    status: c.status,
+    hash: typeof c.hash === 'string' ? c.hash : '',
+    termos: lerTermos(c.termos),
+    expiraEm: numero(c.expiraEm),
+    aditivoPendente: ap && typeof ap.hash === 'string' && numero(ap.versao) !== null ? { versao: ap.versao, hash: ap.hash } : null,
+  };
+}
+
+/** A vaga com os dias e o horário do contrato em vigor (o aditivo muda o contrato, não a vaga). */
+export function vagaComTermos(vaga: VagaDoContrato, termos: TermosContrato | null): VagaDoContrato {
+  if (!termos) return vaga;
+  return { ...vaga, inicio: termos.inicio, fim: termos.fim, diasDaSemana: termos.diasDaSemana || [], horario: termos.horario };
+}
+
+/** O que falta para concluir: todos os dias comprovados ou exceção com justificativa. */
+export function faltamParaConcluir(contrato: ResumoContrato): number {
+  const previstos = contrato.digital?.termos?.dias ?? 0;
+  return Math.max(0, previstos - contrato.presenca.completos);
 }
 
 export interface RegistroPresenca {
@@ -71,6 +147,7 @@ export function lerResumoContrato(d: Record<string, any>): ResumoContrato {
     presenca: { dias: numero(p.dias) ?? 0, completos: numero(p.completos) ?? 0, ultimoDia: typeof p.ultimoDia === 'string' ? p.ultimoDia : null },
     avaliacaoDaEmpresa: lerAvaliacao(d.avaliacaoDaEmpresa),
     avaliacaoDoProfissional: lerAvaliacao(d.avaliacaoDoProfissional),
+    digital: lerContratoDigital(d.contratoDigital),
   };
 }
 

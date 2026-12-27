@@ -95,7 +95,7 @@ describe('cópia das regras de presença (app × servidor)', () => {
     expect(dia.entrada).toEqual({ hora: '07:02', posicao: { lat: -22.9, lng: -47, precisao: 12 }, distanciaMetros: 40, comFoto: true });
     expect(dia.saida?.comFoto).toBe(false);
     expect(JSON.stringify(dia)).not.toContain('contratos/');
-    expect(app.lerResumoContrato({})).toEqual({ presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null });
+    expect(app.lerResumoContrato({})).toEqual({ presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null, digital: null });
     expect(app.rotuloDistancia(120)).toBe('a 120 m do local');
     expect(app.rotuloDistancia(2340)).toBe('a 2,3 km do local');
     expect(app.rotuloDistancia(null)).toBeNull();
@@ -132,9 +132,8 @@ describe('regras puras do servidor', () => {
     expect(r).toEqual({ dias: 1, completos: 0, ultimoDia: '2027-03-10' });
     r = servidor.resumoDepoisDoRegistro(r, 'saida', '2027-03-10');
     expect(r).toEqual({ dias: 1, completos: 1, ultimoDia: '2027-03-10' });
-    expect(servidor.motivoConclusaoRecusada({ status: 'confirmada' })).toMatch(/entrada e saída/);
-    expect(servidor.motivoConclusaoRecusada({ status: 'selecionada', presenca: r })).toMatch(/confirmou o serviço/);
-    expect(servidor.motivoConclusaoRecusada({ status: 'confirmada', presenca: r })).toBeNull();
+    // CONT-1: a conclusão saiu daqui (functions/lib/contrato-digital.js, testada em contrato-digital.test.ts).
+    expect(servidor.motivoConclusaoRecusada).toBeUndefined();
     expect(servidor.validarAvaliacao({ nota: 4, comentario: '  bom  ' })).toEqual({ nota: 4, comentario: 'bom' });
     // Comentário longo é cortado em 500 (a tela já limita); tipo errado é recusado.
     expect(servidor.validarAvaliacao({ nota: 3, comentario: 'x'.repeat(501) }).comentario).toHaveLength(500);
@@ -158,6 +157,10 @@ const estado = vi.hoisted(() => ({
     lerFotoPresenca: vi.fn(),
     concluir: vi.fn(),
     avaliar: vi.fn(),
+    lerContratoDigital: vi.fn(),
+    assinarContratoDigital: vi.fn(),
+    gerarContratoDigital: vi.fn(),
+    proporAditivo: vi.fn(),
   } as Record<string, any>,
 }));
 
@@ -192,7 +195,20 @@ import { ContratosContexto } from '../../src/context/contratosContexto';
 
 const abrir = (caminho: string) => render(<MemoryRouter initialEntries={[caminho]}><AppRoutes /></MemoryRouter>);
 const hoje = () => app.momentoLocal(Date.now()).data;
-const SEM = { presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null };
+const SEM = { presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null, digital: null };
+
+// CONT-1: contrato digital lido do servidor (simulado).
+const HASH = 'a'.repeat(64);
+const TERMO = 'Li o contrato completo, concordo com todas as condições e assino digitalmente.';
+const versaoV = (versao: number, extra: Record<string, unknown> = {}) => ({
+  versao, hash: versao === 1 ? HASH : 'b'.repeat(64), situacao: 'em_assinatura',
+  assinaturas: { empresa: null, profissional: null }, aditivo: null, ...extra,
+});
+const lidoDigital = (status: string, extra: Record<string, unknown> = {}, versoes = [versaoV(1)]) => ({
+  contrato: { numero: 'FG-2027-ABCDEF12', versao: 1, status, hash: HASH, termos: null, expiraEm: null, aditivoPendente: null, termoAceite: TERMO, ...extra },
+  versoes,
+  pdf: { versao: versoes[versoes.length - 1].versao, conteudoBase64: btoa('%PDF-1.4 teste'), integro: true },
+});
 const reg = (hora: string, extra: Partial<app.RegistroPresenca> = {}): app.RegistroPresenca => ({ hora, posicao: null, distanciaMetros: null, comFoto: false, ...extra });
 
 const contrato = (extra: Partial<DetalheContrato> = {}): DetalheContrato => ({
@@ -259,8 +275,8 @@ describe('Meu contrato (profissional)', () => {
     expect(await screen.findByText(/Entrada registrada às 07:05, a 25 m do local/)).toBeTruthy();
   });
 
-  it('quem ainda não confirmou vê a orientação, não o registro', async () => {
-    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato({ status: 'selecionada' }));
+  it('quem ainda não foi escolhido vê a orientação, não o registro', async () => {
+    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato({ status: 'enviada' }));
     abrir('/vagas/motorista/contrato/vaga_1');
     expect(await screen.findByText(/depois que a empresa escolhe você/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Registrar entrada' })).toBeNull();
@@ -326,7 +342,7 @@ describe('contrato na área da empresa', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Concluir serviço' }));
     expect(screen.getByText(/não poderá registrar mais dias/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar conclusão' }));
-    await waitFor(() => expect(estado.contratos.concluir).toHaveBeenCalledWith('vaga_1', 'u_aj'));
+    await waitFor(() => expect(estado.contratos.concluir).toHaveBeenCalledWith('vaga_1', 'u_aj', undefined));
     expect(aoMudar).toHaveBeenCalled();
   });
 
@@ -352,5 +368,122 @@ describe('contrato na área da empresa', () => {
     fireEvent.click(within(form).getByLabelText('3 – Bom'));
     fireEvent.click(within(form).getByRole('button', { name: 'Enviar avaliação' }));
     await waitFor(() => expect(estado.contratos.avaliar).toHaveBeenCalledWith('vaga_1', { nota: 3, comentario: '' }, 'u_aj'));
+  });
+});
+
+
+describe('contrato digital (CONT-1)', () => {
+  it('selecionado: lê o PDF, só assina depois de marcar a declaração; a assinatura confirma', async () => {
+    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato({ status: 'selecionada' }));
+    estado.contratos.lerContratoDigital.mockResolvedValueOnce(lidoDigital('aguardando_profissional', { expiraEm: Date.now() + 3600000 }, [versaoV(1, { assinaturas: { empresa: { papel: 'empresa', nome: 'Ana', em: Date.now(), hash: HASH, termo: TERMO }, profissional: null } })]));
+    estado.contratos.assinarContratoDigital.mockResolvedValueOnce('confirmado');
+    estado.contratos.lerContratoDigital.mockResolvedValue(lidoDigital('assinado'));
+    estado.contratos.lerMeuContrato.mockResolvedValue(contrato());
+    abrir('/vagas/ajudante/contrato/vaga_1');
+
+    expect(await screen.findByText(/só vale depois que as duas partes assinarem/)).toBeTruthy();
+    expect(await screen.findByText('Contrato nº FG-2027-ABCDEF12')).toBeTruthy();
+    expect(screen.getByText(/Empresa:/).textContent).toMatch(/assinou \(Ana\)/);
+    expect(screen.queryByRole('button', { name: 'Registrar entrada' })).toBeNull();
+    const assinar = screen.getByRole('button', { name: /Li, concordo e assino digitalmente/ }) as HTMLButtonElement;
+    expect(assinar.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('checkbox', { name: TERMO }));
+    expect(assinar.disabled).toBe(false);
+    fireEvent.click(assinar);
+    await waitFor(() => expect(estado.contratos.assinarContratoDigital).toHaveBeenCalledWith({ vagaId: 'vaga_1', versao: 1, hash: HASH, decisao: 'assinar' }));
+    expect(await screen.findByText(/Contrato assinado pelas duas partes/)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Registrar entrada' })).toBeTruthy();
+  });
+
+  it('recusar pede confirmação; arquivo que não confere não deixa assinar', async () => {
+    estado.contratos.lerMeuContrato.mockResolvedValue(contrato({ status: 'selecionada' }));
+    estado.contratos.lerContratoDigital.mockResolvedValueOnce(lidoDigital('aguardando_profissional'));
+    estado.contratos.assinarContratoDigital.mockResolvedValueOnce('recusado');
+    estado.contratos.lerContratoDigital.mockResolvedValue(lidoDigital('recusado'));
+    abrir('/vagas/ajudante/contrato/vaga_1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Não aceito' }));
+    expect(estado.contratos.assinarContratoDigital).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar recusa' }));
+    await waitFor(() => expect(estado.contratos.assinarContratoDigital).toHaveBeenCalledWith({ vagaId: 'vaga_1', versao: 1, hash: HASH, decisao: 'recusar' }));
+    cleanup();
+
+    estado.contratos.lerContratoDigital.mockReset();
+    estado.contratos.lerContratoDigital.mockResolvedValue({ ...lidoDigital('aguardando_profissional'), pdf: { versao: 1, conteudoBase64: btoa('x'), integro: false } });
+    abrir('/vagas/ajudante/contrato/vaga_1');
+    expect(await screen.findByText(/não confere com o original/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /assino digitalmente/ })).toBeNull();
+  });
+
+  it('aditivo pendente: o profissional lê a versão nova e assina', async () => {
+    const aditivo = versaoV(2, { aditivo: { diferencas: [{ campo: 'valorDiaria', rotulo: 'Diária', de: 'R$ 150,00', para: 'R$ 180,00' }], justificativa: 'Reajuste combinado.' } });
+    const comAditivo = (pdfVersao: number) => ({ ...lidoDigital('assinado', { aditivoPendente: { versao: 2, hash: aditivo.hash } }, [versaoV(1, { situacao: 'assinada' }), aditivo]), pdf: { versao: pdfVersao, conteudoBase64: btoa('%PDF'), integro: true } });
+    estado.contratos.lerMeuContrato.mockResolvedValue(contrato());
+    estado.contratos.lerContratoDigital.mockImplementation((_v: string, _u: string, versao?: number) => Promise.resolve(comAditivo(versao || 1)));
+    estado.contratos.assinarContratoDigital.mockResolvedValueOnce('aditivo_assinado');
+    abrir('/vagas/ajudante/contrato/vaga_1');
+    expect(await screen.findByText(/Aditivo proposto pela empresa/)).toBeTruthy();
+    expect(screen.getByText(/Reajuste combinado/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ler o aditivo' }));
+    await waitFor(() => expect(estado.contratos.lerContratoDigital).toHaveBeenLastCalledWith('vaga_1', undefined, 2));
+    fireEvent.click(await screen.findByRole('checkbox', { name: TERMO }));
+    fireEvent.click(screen.getByRole('button', { name: /assino o aditivo/ }));
+    await waitFor(() => expect(estado.contratos.assinarContratoDigital).toHaveBeenCalledWith({ vagaId: 'vaga_1', versao: 2, hash: aditivo.hash, decisao: 'assinar' }));
+  });
+
+  it('empresa: assina a versão 1 na seleção; financeiro não assina', async () => {
+    estado.contratos.lerContratoDigital.mockResolvedValueOnce(lidoDigital('aguardando_empresa'));
+    estado.contratos.assinarContratoDigital.mockResolvedValueOnce('empresa');
+    estado.contratos.lerContratoDigital.mockResolvedValue(lidoDigital('aguardando_profissional'));
+    const aoMudar = vi.fn();
+    render(
+      <ContratosContexto.Provider value={estado.contratos as any}>
+        <ContratoNaEmpresa vagaId="vaga_1" uid="u_aj" nome="Caio" status="selecionada" contrato={SEM} podeGerir aoMudar={aoMudar} />
+      </ContratosContexto.Provider>,
+    );
+    fireEvent.click(await screen.findByRole('checkbox', { name: TERMO }));
+    fireEvent.click(screen.getByRole('button', { name: /Li, concordo e assino digitalmente/ }));
+    await waitFor(() => expect(estado.contratos.assinarContratoDigital).toHaveBeenCalledWith({ vagaId: 'vaga_1', uid: 'u_aj', versao: 1, hash: HASH, decisao: 'assinar' }));
+    expect(await screen.findByText(/Caio foi avisado para ler e assinar/)).toBeTruthy();
+    expect(estado.contratos.listarPresencas).not.toHaveBeenCalled();
+    cleanup();
+
+    estado.contratos.lerContratoDigital.mockReset();
+    estado.contratos.lerContratoDigital.mockResolvedValue(lidoDigital('aguardando_empresa'));
+    render(
+      <ContratosContexto.Provider value={estado.contratos as any}>
+        <ContratoNaEmpresa vagaId="vaga_1" uid="u_aj" nome="Caio" status="selecionada" contrato={SEM} podeGerir={false} aoMudar={() => undefined} />
+      </ContratosContexto.Provider>,
+    );
+    expect(await screen.findByText(/Quem publica vagas na empresa assina/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /assino digitalmente/ })).toBeNull();
+  });
+
+  it('empresa: concluir com dias faltando exige justificativa; aditivo vai com os campos que mudam', async () => {
+    const digital = { numero: 'FG-2027-ABCDEF12', versao: 1, status: 'assinado' as const, hash: HASH, expiraEm: null, aditivoPendente: null,
+      termos: { inicio: '2027-03-10', fim: '2027-03-12', diasDaSemana: null, horario: { inicio: '07:00', fim: '16:00' }, dias: 3 } };
+    estado.contratos.listarPresencas.mockResolvedValue([]);
+    estado.contratos.lerContratoDigital.mockResolvedValue(lidoDigital('assinado'));
+    estado.contratos.concluir.mockResolvedValue(undefined);
+    estado.contratos.proporAditivo.mockResolvedValue([]);
+    render(
+      <ContratosContexto.Provider value={estado.contratos as any}>
+        <ContratoNaEmpresa vagaId="vaga_1" uid="u_aj" nome="Caio" status="confirmada" podeGerir aoMudar={() => undefined}
+          contrato={{ ...SEM, presenca: { dias: 1, completos: 1, ultimoDia: '2027-03-10' }, digital }} />
+      </ContratosContexto.Provider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Concluir serviço' }));
+    expect(screen.getByText(/Faltam 2 dia\(s\)/)).toBeTruthy();
+    const concluir = screen.getByRole('button', { name: 'Concluir com exceção' }) as HTMLButtonElement;
+    expect(concluir.disabled).toBe(true);
+    fireEvent.change(screen.getByRole('textbox', { name: /Explique por que concluir/ }), { target: { value: 'Chuva suspendeu dois dias.' } });
+    fireEvent.click(concluir);
+    await waitFor(() => expect(estado.contratos.concluir).toHaveBeenCalledWith('vaga_1', 'u_aj', { justificativa: 'Chuva suspendeu dois dias.' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Propor aditivo' }));
+    const form = screen.getByRole('form', { name: 'Propor aditivo' });
+    fireEvent.change(within(form).getByLabelText(/Nova diária/), { target: { value: '180' } });
+    fireEvent.change(within(form).getByLabelText(/Motivo do aditivo/), { target: { value: 'Reajuste combinado com a equipe.' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Assinar e enviar o aditivo' }));
+    await waitFor(() => expect(estado.contratos.proporAditivo).toHaveBeenCalledWith('vaga_1', 'u_aj', { valorDiaria: 180, justificativa: 'Reajuste combinado com a equipe.' }));
   });
 });

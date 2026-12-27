@@ -149,7 +149,7 @@ module.exports = function criarModuloConta({ functions, admin, db, FieldValue, i
   /** Apaga e anonimiza. Só depois de conferir que não há impedimento. */
   async function executar(uid, torreUid, candidaturas) {
     const agora = FieldValue.serverTimestamp();
-    const resumo = { candidaturas: 0, presencas: 0, vinculos: 0, frotas: 0, aparelhos: 0, arquivos: 0, arquivosDaEmpresaMantidos: 0 };
+    const resumo = { candidaturas: 0, presencas: 0, vinculos: 0, frotas: 0, aparelhos: 0, arquivos: 0, arquivosDaEmpresaMantidos: 0, contratosMantidos: 0 };
 
     // 1) Arquivos no Storage: documentos pessoais e fotos de presença.
     const verificacoes = await db.collection('verificacoes').where('solicitadoPor', '==', uid).get();
@@ -168,7 +168,13 @@ module.exports = function criarModuloConta({ functions, admin, db, FieldValue, i
       const vagaId = c.data().vagaId;
       if (!regras.idValido(vagaId)) continue;
       const [fotos] = await bucket().getFiles({ prefix: `contratos/${vagaId}/${uid}/` });
-      for (const f of fotos) { await f.delete().catch(() => undefined); resumo.arquivos += 1; }
+      for (const f of fotos) {
+        // CONT-1: o PDF do contrato assinado é registro contratual e fica guardado
+        // (como fretes e pagamentos); só as fotos de presença são apagadas.
+        if (/\/contrato-v\d+-[0-9a-f]{12}\.pdf$/.test(f.name)) { resumo.contratosMantidos += 1; continue; }
+        await f.delete().catch(() => undefined);
+        resumo.arquivos += 1;
+      }
     }
 
     // 2) Firestore, em lotes (cada lote até 400 operações).

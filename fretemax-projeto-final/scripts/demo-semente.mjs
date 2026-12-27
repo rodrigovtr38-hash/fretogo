@@ -61,6 +61,13 @@ async function documento(uid, tipo) {
 
 const TODOS_OS_DIAS = Object.fromEntries(['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'].map((d) => [d, [{ inicio: '06:00', fim: '18:00' }]]));
 
+/** CONT-1: empresa e profissional assinam a versão 1 (a assinatura confirma a contratação). */
+async function assinarContrato(vagaId, profissional, empresa) {
+  const { contrato } = await fns.lerContratoDigital.run({ vagaId, uid: profissional }, ctx(empresa));
+  await fns.assinarContratoDigital.run({ vagaId, uid: profissional, versao: contrato.versao, hash: contrato.hash, aceite: true }, ctx(empresa));
+  await fns.assinarContratoDigital.run({ vagaId, versao: contrato.versao, hash: contrato.hash, aceite: true }, ctx(profissional));
+}
+
 async function main() {
   await limpar();
 
@@ -146,15 +153,21 @@ async function main() {
 
   passo('Uma vaga de cada já com candidatura (para a empresa ver candidatos)');
   await fns.candidatarVagaMotorista.run({ vagaId: vm.vagaId }, ctx('motorista-demo'));
+  // CONT-1: motorista escolhido; o contrato digital espera a assinatura da empresa.
+  await fns.decidirCandidaturaMotorista.run({ vagaId: vm.vagaId, uid: 'motorista-demo', decisao: 'selecionar' }, ctx('empresa-demo'));
   await fns.candidatarVagaAjudante.run({ vagaId: va.vagaId }, ctx('ajudante-demo'));
 
-  passo('Contrato em andamento: ajudante escolhido, confirmado e com a entrada de hoje registrada');
+  passo('Contrato em andamento: ajudante escolhido, contrato assinado pelas duas partes e entrada de hoje registrada');
   await fns.decidirCandidaturaAjudante.run({ vagaId: va.vagaId, uid: 'ajudante-demo', decisao: 'selecionar' }, ctx('empresa-demo'));
-  await fns.responderCandidaturaAjudante.run({ vagaId: va.vagaId, resposta: 'confirmar' }, ctx('ajudante-demo'));
+  await assinarContrato(va.vagaId, 'ajudante-demo', 'empresa-demo');
   // A publicação não aceita data passada; para registrar hoje, o período começa hoje (só no demo).
   const hojeSP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   await db.doc(`vagas/${va.vagaId}`).update({ inicio: hojeSP, turno: { inicio: '00:00', fim: '23:59' } });
-  await db.doc(`candidaturas/${va.vagaId}_ajudante-demo`).update({ 'vaga.inicio': hojeSP, 'vaga.turno': { inicio: '00:00', fim: '23:59' } });
+  await db.doc(`candidaturas/${va.vagaId}_ajudante-demo`).update({
+    'vaga.inicio': hojeSP, 'vaga.turno': { inicio: '00:00', fim: '23:59' },
+    // Os termos do contrato mandam na presença: o demo os ajusta como a vaga.
+    'contratoDigital.termos.inicio': hojeSP, 'contratoDigital.termos.horario': { inicio: '00:00', fim: '23:59' },
+  });
   await fns.registrarPresenca.run({
     vagaId: va.vagaId, tipo: 'entrada',
     posicao: { lat: -23.5302, lng: -46.6203, precisao: 18 },
@@ -175,7 +188,7 @@ async function main() {
   }, ctx('empresa-demo'));
   await fns.candidatarVagaAjudante.run({ vagaId: vc.vagaId }, ctx('ajudante-demo'));
   await fns.decidirCandidaturaAjudante.run({ vagaId: vc.vagaId, uid: 'ajudante-demo', decisao: 'selecionar' }, ctx('empresa-demo'));
-  await fns.responderCandidaturaAjudante.run({ vagaId: vc.vagaId, resposta: 'confirmar' }, ctx('ajudante-demo'));
+  await assinarContrato(vc.vagaId, 'ajudante-demo', 'empresa-demo');
   await fns.cancelarVagaAjudante.run({ vagaId: vc.vagaId }, ctx('empresa-demo'));
 
   passo('Frete pago e disponível (truck) para o transportador e para a frota');

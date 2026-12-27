@@ -7,6 +7,8 @@
 // - Onde e quando: endereço e contato (só para quem foi escolhido).
 // - Dias registrados.
 // - Depois da conclusão pela empresa: avaliar a empresa.
+// - CONT-1: contrato digital (PDF, assinatura, aditivo). Selecionado ainda não
+//   é contratado: a tela mostra só o contrato para ler e assinar.
 // Sem valores nem pagamento (fase E5).
 // =========================================================
 
@@ -18,6 +20,7 @@ import { Aviso, Pagina, Selo, estiloBotao } from '../empresa/ui';
 import { Carregando } from '../../ui';
 import { Info } from '../../components/oportunidades/Feed';
 import FormularioAvaliacao, { AvaliacaoFeita } from '../../components/contratos/FormularioAvaliacao';
+import ContratoDigital from '../../components/contratos/ContratoDigital';
 import { useServicosContratos, type DetalheContrato } from '../../context/contratosContexto';
 import { rotuloDia, rotuloDistancia, situacaoDeHoje, momentoLocal, type PresencaDoDia, type TipoPresenca } from '../../lib/contrato';
 import { lerPosicaoAtual, prepararFotoPresenca } from '../../lib/fotoPresenca';
@@ -109,10 +112,30 @@ export default function MeuContrato() {
     );
   }
   const c = leitura.contrato;
+  const mensagemDoEvento = (evento: string) => ({
+    confirmado: 'Contrato assinado pelas duas partes. Sua presença está confirmada.',
+    recusado: 'Você recusou o contrato. A empresa foi avisada.',
+    aditivo_assinado: 'Aditivo assinado. O contrato foi atualizado.',
+    aditivo_recusado: 'Aditivo recusado. Continua valendo a versão anterior.',
+  } as Record<string, string>)[evento];
+  // CONT-1: escolhido pela empresa, com contrato para assinar.
+  if (c && c.status === 'selecionada') {
+    return (
+      <Pagina titulo="Meu contrato" subtitulo={`${c.titulo} · ${c.organizacaoNome}`} voltar={voltar}>
+        <Aviso tom="ok">A empresa escolheu você. A contratação só vale depois que as duas partes assinarem o contrato.</Aviso>
+        {mensagem && <Aviso tom={mensagem.tom}>{mensagem.texto}</Aviso>}
+        <ContratoDigital vagaId={vagaId} papel="profissional" aoMudar={evento => {
+          const texto = mensagemDoEvento(evento);
+          if (texto) setMensagem({ tom: 'ok', texto });
+          void carregar();
+        }} />
+      </Pagina>
+    );
+  }
   if (!c || !['confirmada', 'concluida'].includes(c.status)) {
     return (
       <Pagina titulo="Meu contrato" voltar={voltar}>
-        <Aviso>O contrato aparece aqui depois que a empresa escolhe você e você confirma a presença.</Aviso>
+        <Aviso>{mensagem ? mensagem.texto : 'O contrato aparece aqui depois que a empresa escolhe você.'}</Aviso>
         <Link to={voltar.para} className={estiloBotao.secundario}>Ver minhas candidaturas</Link>
       </Pagina>
     );
@@ -198,6 +221,12 @@ export default function MeuContrato() {
           : <FormularioAvaliacao titulo="Como foi trabalhar com esta empresa?" ajuda="Sua nota ajuda outros profissionais. A empresa vê a nota e o comentário." ocupado={ocupado} aoEnviar={a => void avaliar(a)} />
       )}
       {c.status === 'concluida' && c.contrato.avaliacaoDaEmpresa && <AvaliacaoFeita rotulo="A empresa avaliou você" avaliacao={c.contrato.avaliacaoDaEmpresa} />}
+
+      <ContratoDigital vagaId={vagaId} papel="profissional" aoMudar={evento => {
+        const texto = mensagemDoEvento(evento);
+        if (texto) setMensagem({ tom: 'ok', texto });
+        void carregar();
+      }} />
 
       <section aria-labelledby="titulo-onde" className="rounded-2xl border border-slate-200 bg-white px-4 pt-4 shadow-sm">
         <h2 id="titulo-onde" className="flex items-center gap-2 text-lg font-black text-marinho"><MapPin size={20} aria-hidden="true" /> Onde e quando</h2>

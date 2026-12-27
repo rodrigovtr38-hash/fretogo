@@ -38,7 +38,7 @@ const TIPO = 'motorista';
 const ATIVIDADE = contratacoes.TIPOS_VAGA.motorista.atividadeExigida;
 const CAPACIDADE = contratacoes.TIPOS_VAGA.motorista.capacidade;
 
-module.exports = function criarModuloVagas({ functions, db, admin, FieldValue, runtimeOpts, enviarPush }) {
+module.exports = function criarModuloVagas({ functions, db, admin, FieldValue, runtimeOpts, enviarPush, contratoDigital }) {
   const HttpsError = functions.https.HttpsError;
   const onCall = handler => functions.runWith(runtimeOpts).https.onCall(async (data, context) => {
     try {
@@ -258,7 +258,7 @@ module.exports = function criarModuloVagas({ functions, db, admin, FieldValue, r
       const ativas = await transaction.get(candidaturas().where('vagaId', '==', vagaId).where('status', 'in', CANDIDATURA_ATIVA));
       const agora = FieldValue.serverTimestamp();
       transaction.update(vagaSnap.ref, { status: 'cancelada', canceladaPor: uid, atualizadoEm: agora });
-      ativas.docs.forEach(c => transaction.update(c.ref, { status: 'cancelada', statusAnterior: c.data().status, atualizadoEm: agora }));
+      ativas.docs.forEach(c => transaction.update(c.ref, { status: 'cancelada', statusAnterior: c.data().status, ...(c.data().contratoDigital ? { 'contratoDigital.status': 'cancelado' } : {}), atualizadoEm: agora }));
       auditar(transaction, { tipo: 'vaga_cancelada', vagaId, organizacaoId: vaga.organizacaoId, uid });
       return ativas.docs.map(c => c.data().profissionalUid);
     });
@@ -293,6 +293,11 @@ module.exports = function criarModuloVagas({ functions, db, admin, FieldValue, r
       const perfil = perfilSnap.exists ? perfilSnap.data() : null;
       const motivo = vagasRegras.motivoDeInelegibilidade(perfil, vaga);
       if (motivo) throw new HttpsError('failed-precondition', motivo);
+      // CONT-1: não se candidata a algo que choca com um contrato já confirmado.
+      if (contratoDigital) {
+        const conflito = await contratoDigital.conflitoNaAgenda(transaction, uid, vaga);
+        if (conflito) throw new HttpsError('failed-precondition', conflito);
+      }
 
       const agora = FieldValue.serverTimestamp();
       transaction.set(candidaturaRef, {
@@ -364,9 +369,13 @@ module.exports = function criarModuloVagas({ functions, db, admin, FieldValue, r
       auditar(transaction, { tipo: `candidatura_${para}`, vagaId, organizacaoId: vaga.organizacaoId, candidatoUid, uid });
       return vaga.titulo;
     });
+    // CONT-1: a seleção gera o contrato (versão 1). Se falhar, a empresa gera de novo pela tela.
+    if (decisao === 'selecionar' && contratoDigital) {
+      await contratoDigital.gerarPrimeiraVersao(vagaId, candidatoUid).catch(erro => console.error('Contrato não gerado na seleção:', erro.message));
+    }
     await avisar(candidatoUid,
       decisao === 'selecionar' ? 'Você foi selecionado' : 'Candidatura não selecionada',
-      decisao === 'selecionar' ? `A empresa escolheu você para "${vagaTitulo}". Abra o FRETOGO para confirmar.` : `A empresa não seguiu com a sua candidatura para "${vagaTitulo}".`,
+      decisao === 'selecionar' ? `A empresa escolheu você para "${vagaTitulo}". O contrato digital vai para a empresa assinar e depois para você.` : `A empresa não seguiu com a sua candidatura para "${vagaTitulo}".`,
       { tipo: 'candidatura_decidida', vagaId });
     return { success: true };
   });
@@ -381,6 +390,10 @@ module.exports = function criarModuloVagas({ functions, db, admin, FieldValue, r
       const [vagaSnap, candSnap] = await Promise.all([lerVagaDeMotorista(transaction, vagaId), transaction.get(candidaturaRef)]);
       if (!candSnap.exists) throw new HttpsError('not-found', 'Candidatura não encontrada.');
       const atual = candSnap.data().status;
+      // CONT-1: seleção e candidatura não são contrato. Confirmar é assinar o contrato digital.
+      if (resposta === 'confirmar' && contratoDigital) {
+        throw new HttpsError('failed-precondition', 'Para confirmar, leia e assine o contrato digital em "Meu contrato".');
+      }
       const para = resposta === 'confirmar' ? 'confirmada' : 'desistiu';
       if (!contratacoes.podeMudarCandidatura(atual, para)) {
         throw new HttpsError('failed-precondition', resposta === 'confirmar' ? 'Só confirma quem foi selecionado.' : 'Esta candidatura já foi encerrada.');
@@ -391,7 +404,14 @@ module.exports = function criarModuloVagas({ functions, db, admin, FieldValue, r
       }
       const agora = FieldValue.serverTimestamp();
       // E4-2: o estado anterior separa "contrato cancelado" de candidatura que nunca virou contrato.
-      transaction.update(candidaturaRef, { status: para, ...(para === 'desistiu' ? { statusAnterior: atual } : {}), atualizadoEm: agora });
+      const cd0 = candSnap.data().contratoDigital;
+      transaction.update(candidaturaRef, {
+        status: para,
+        ...(para === 'desistiu' ? { statusAnterior: atual } : {}),
+        // Desistir antes de assinar é recusar o contrato; depois, cancelá-lo.
+        ...(para === 'desistiu' && cd0 ? { 'contratoDigital.status': cd0.status === 'assinado' ? 'cancelado' : 'recusado' } : {}),
+        atualizadoEm: agora,
+      });
       if (para === 'desistiu' && contratacoes.CANDIDATURA_COM_ENDERECO.includes(atual)) {
         const vaga = vagaSnap.data();
         // Um selecionado a menos: a vaga volta a receber candidaturas.

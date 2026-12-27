@@ -9,6 +9,8 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { createRequire } from 'module';
 import path from 'path';
 
+import { assinarPelasDuasPartes } from './_contrato';
+
 const PROJECT_ID = 'demo-fretogo';
 process.env.GCLOUD_PROJECT = PROJECT_ID;
 process.env.GOOGLE_CLOUD_PROJECT = PROJECT_ID;
@@ -261,7 +263,9 @@ describe('candidaturas e seleção', () => {
     expect((await erroDe(fns.decidirCandidaturaMotorista.run({ vagaId, uid: 'm3', decisao: 'selecionar' }, ctx('dono')))).code).toBe('failed-precondition');
     expect((await erroDe(fns.candidatarVagaMotorista.run({ vagaId }, ctx('m3')))).code).toBe('already-exists');
 
-    await fns.responderCandidaturaMotorista.run({ vagaId, resposta: 'confirmar' }, ctx('m1'));
+    // CONT-1: "confirmar" sozinho não vale mais; confirmar é assinar o contrato digital.
+    expect((await erroDe(fns.responderCandidaturaMotorista.run({ vagaId, resposta: 'confirmar' }, ctx('m1')))).message).toMatch(/assine o contrato/);
+    await assinarPelasDuasPartes(fns, ctx, vagaId, 'm1', 'dono');
     expect((await doc(`candidaturas/${vagaId}_m1`)).status).toBe('confirmada');
     expect((await erroDe(fns.responderCandidaturaMotorista.run({ vagaId, resposta: 'confirmar' }, ctx('m3')))).code).toBe('failed-precondition');
 

@@ -10,6 +10,8 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { createRequire } from 'module';
 import path from 'path';
 
+import { assinarPelasDuasPartes } from './_contrato';
+
 const PROJECT_ID = 'demo-fretogo';
 process.env.GCLOUD_PROJECT = PROJECT_ID;
 process.env.GOOGLE_CLOUD_PROJECT = PROJECT_ID;
@@ -145,7 +147,7 @@ describe('vagas de ajudante', () => {
     expect((await doc(`vagas/${pub.vagaId}`))).toMatchObject({ status: 'preenchida', selecionados: 2 });
     expect((await erroDe(fns.decidirCandidaturaAjudante.run({ vagaId: pub.vagaId, uid: 'aj3', decisao: 'selecionar' }, ctx('dono')))).code).toBe('failed-precondition');
 
-    await fns.responderCandidaturaAjudante.run({ vagaId: pub.vagaId, resposta: 'confirmar' }, ctx('aj1'));
+    await assinarPelasDuasPartes(fns, ctx, pub.vagaId, 'aj1', 'dono');
     expect((await doc(`candidaturas/${pub.vagaId}_aj1`)).status).toBe('confirmada');
     // Desistência de um selecionado reabre a vaga.
     await fns.responderCandidaturaAjudante.run({ vagaId: pub.vagaId, resposta: 'desistir' }, ctx('aj2'));

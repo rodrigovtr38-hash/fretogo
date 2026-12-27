@@ -425,8 +425,9 @@ describe('feed de serviços para ajudante', () => {
     fireEvent.click(within(minha).getByRole('button', { name: 'Desistir' }));
     expect(estado.ajudantes.responderCandidatura).not.toHaveBeenCalled();
     fireEvent.click(within(minha).getByRole('button', { name: 'Voltar' }));
-    fireEvent.click(within(minha).getByRole('button', { name: 'Confirmar' }));
-    await waitFor(() => expect(estado.ajudantes.responderCandidatura).toHaveBeenCalledWith('vaga_1', 'confirmar'));
+    // CONT-1: confirmar é assinar o contrato digital, em "Meu contrato".
+    expect(within(minha).queryByRole('button', { name: 'Confirmar' })).toBeNull();
+    expect(within(minha).getByRole('link', { name: 'Ler e assinar o contrato' }).getAttribute('href')).toBe('/vagas/ajudante/contrato/vaga_1');
     // Na aba de serviços, a vaga aparece como já candidatada.
     fireEvent.click(screen.getByRole('tab', { name: /Serviços/ }));
     expect(within(screen.getByRole('listitem', { name: 'Descarga no CD' })).getByText('Você se candidatou')).toBeTruthy();
