@@ -5,9 +5,11 @@
 // =========================================================
 
 import { FirebaseApp, getApp, getApps, initializeApp } from 'firebase/app';
-import { browserLocalPersistence, getAuth, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, setPersistence } from 'firebase/auth';
-import { Firestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
-import { FirebaseStorage, getStorage } from 'firebase/storage';
+import { browserLocalPersistence, connectAuthEmulator, getAuth, GoogleAuthProvider, indexedDBLocalPersistence, initializeAuth, setPersistence } from 'firebase/auth';
+import { connectFirestoreEmulator, Firestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import { connectStorageEmulator, FirebaseStorage, getStorage } from 'firebase/storage';
+import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
+import { modoDemoAtivo, PORTAS_EMULADORES } from './lib/ambienteDemo';
 
 /* =========================================================
    GLOBAL TYPES
@@ -103,6 +105,19 @@ function createStorage(): FirebaseStorage {
   return storageInstance;
 }
 export const storage = createStorage();
+
+/* =========================================================
+   EMULADORES (somente npm run demo, em localhost)
+========================================================= */
+if (modoDemoAtivo() && typeof window !== 'undefined' && !(window as { __FRETOGO_EMULADORES__?: boolean }).__FRETOGO_EMULADORES__) {
+  (window as { __FRETOGO_EMULADORES__?: boolean }).__FRETOGO_EMULADORES__ = true;
+  connectAuthEmulator(auth, `http://127.0.0.1:${PORTAS_EMULADORES.auth}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', PORTAS_EMULADORES.firestore);
+  connectStorageEmulator(storage, '127.0.0.1', PORTAS_EMULADORES.storage);
+  // getFunctions(app) devolve a mesma instância usada por todos os serviços (região padrão).
+  connectFunctionsEmulator(getFunctions(app), '127.0.0.1', PORTAS_EMULADORES.functions);
+  console.warn('[demo] App ligado aos emuladores locais do Firebase (dados fictícios).');
+}
 
 console.log('✅ Firebase CORE inicializado.');
 export default app;
