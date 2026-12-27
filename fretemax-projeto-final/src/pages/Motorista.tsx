@@ -27,6 +27,7 @@ import { Download, Search, MapPin, Flame, Clock, ThumbsUp, Star, Share2, Truck, 
 import { NotificationService } from '../services/notificationService';
 import { useDriverRealtime } from '../hooks/useDriverRealtime';
 import { categoriasCompativeis } from '../lib/categoriasVeiculo';
+import { isQAUsuario } from '../lib/autorizacao';
 
 interface DriverData { 
   id?: string; 
@@ -49,11 +50,6 @@ interface DriverData {
 
 const ACTIVE_STATUSES = ['aceito', 'indo_coleta', 'chegou_coleta', 'coletando', 'em_transporte', 'parado_operacional', 'chegou_entrega', 'entregando', 'finalizando', 'validando_comprovante'];
 const BLOCKED_DISPATCH_STATUSES = new Set(['retido_pagamento', 'retido_agendamento', 'encerrado', 'encerrado_reembolso', 'encerrado_divergencia_financeira', 'encerrado_aprovacao_tardia']);
-
-const AUTHORIZED_SANDBOX_ACCOUNTS = new Set([
-  'contato@fretogo.com.br',
-  'rodrigovtr38@gmail.com',
-]);
 
 const normalizeSearchText = (value: unknown) => String(value || '')
   .normalize('NFD')
@@ -336,7 +332,8 @@ export default function Motorista() {
     const unsubscribe = onSnapshot(freightsQuery, snapshot => {
       if (!mountedRef.current) return;
       
-      const isQADriver = driverData?.isQA === true || (user.email && AUTHORIZED_SANDBOX_ACCOUNTS.has(user.email.toLowerCase()));
+      // Etapa 0.4: QA centralizado em src/lib/autorizacao.ts (o servidor também isola QA no aceite).
+      const isQADriver = driverData?.isQA === true || isQAUsuario(user);
       const now = Date.now();
       
       let next = snapshot.docs

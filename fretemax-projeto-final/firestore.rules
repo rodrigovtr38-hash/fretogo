@@ -16,18 +16,28 @@ service cloud.firestore {
     }
 
     // 🔥 CHAVE MESTRA ORIGINAL (Admin)
+    // Etapa 0.4: Torre = claim admin (scripts/permissoes-admin.mjs).
+    // TRANSIÇÃO: o UID legado continua aceito até o claim ser confirmado em produção.
+    // Mesmas listas de functions/lib/autorizacao.js, api/_lib/autorizacao.js e src/lib/autorizacao.ts.
     function isAdmin() {
-      return isAuthenticated() && request.auth.uid in [
-        "uV1yeZoGfhZTRWDVL1CnMW6b6NY2"
-      ];
+      return isAuthenticated() && (
+        request.auth.token.get('admin', false) == true ||
+        request.auth.uid in [
+          "uV1yeZoGfhZTRWDVL1CnMW6b6NY2"
+        ]
+      );
     }
 
+    // QA = claim isQA; e-mails legados verificados aceitos durante a transição.
     function isQATester() {
-      return isAuthenticated() &&
-        request.auth.token.email != null &&
-        request.auth.token.email_verified == true && (
-        request.auth.token.email == "contato@fretogo.com.br" ||
-        request.auth.token.email == "rodrigovtr38@gmail.com"
+      return isAuthenticated() && (
+        request.auth.token.get('isQA', false) == true || (
+          request.auth.token.email != null &&
+          request.auth.token.email_verified == true && (
+            request.auth.token.email == "contato@fretogo.com.br" ||
+            request.auth.token.email == "rodrigovtr38@gmail.com"
+          )
+        )
       );
     }
 

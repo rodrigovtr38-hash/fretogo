@@ -7,17 +7,13 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import crypto from 'crypto';
+import { isAdminToken, isQAToken } from './_lib/autorizacao.js';
 
-const ADMIN_UID = 'uV1yeZoGfhZTRWDVL1CnMW6b6NY2';
 const REFUND_LOCK_MS = 2 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 12000;
 const REFUNDABLE_STATUSES = new Set([
   'aguardando_pagamento', 'disponivel', 'agendado', 'buscando_motorista',
   'sem_motorista', 'expirado', 'cancelado',
-]);
-const AUTHORIZED_SANDBOX_ACCOUNTS = new Set([
-  'contato@fretogo.com.br',
-  'rodrigovtr38@gmail.com',
 ]);
 
 let firebaseServices = null;
@@ -150,7 +146,7 @@ export default async function handler(req, res) {
 
       const frete = snapshot.data();
       const isOwner = frete.clienteId === decodedToken.uid;
-      const isAdmin = decodedToken.uid === ADMIN_UID || decodedToken.admin === true;
+      const isAdmin = isAdminToken(decodedToken);
       if (!isOwner && !isAdmin) return { error: 'USUARIO_NAO_AUTORIZADO', statusCode: 403 };
 
       if (frete.reembolsado === true || frete.pagamentoStatus === 'reembolsado') {
@@ -190,8 +186,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, alreadyRefunded: true });
     }
 
-    const normalizedEmail = String(decodedToken.email || '').trim().toLowerCase();
-    const isAuthorizedSandbox = decodedToken.email_verified === true && AUTHORIZED_SANDBOX_ACCOUNTS.has(normalizedEmail);
+    // Etapa 0.4: QA identificado por claim isQA (e-mails legados na transição).
+    const isAuthorizedSandbox = isQAToken(decodedToken);
     const isSandboxPayment = refundState.pagamentoId.startsWith('QA_BYPASS_');
 
     if (isSandboxPayment) {

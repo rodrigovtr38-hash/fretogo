@@ -384,3 +384,32 @@ describe('correção 5: aceite valida categoria e peso', () => {
     expect(res).toMatchObject({ success: true, idempotent: true });
   });
 });
+
+// ---------------------------------------------------------
+// Etapa 0.4: Torre identificada por claim admin ou UID legado
+// ---------------------------------------------------------
+describe('etapa 0.4: funções da Torre', () => {
+  const freteComExcecao = () => freteDisponivel({
+    status: 'coletando',
+    motoristaId: MOTORISTA,
+    fotosPod: { coleta: 'https://exemplo/foto.jpg' },
+  });
+
+  it('o UID legado da Torre aprova exceção mesmo sem o claim (transição)', async () => {
+    const autorizacao = requireFn('./lib/autorizacao.js');
+    const ref = await criarCenario(freteComExcecao(), motoristaAprovado(), { pinColeta: '5678', pinEntregas: ['1234'] });
+    await fns.solicitarExcecaoSemPin.run({ freteId: ref.id }, ctx(MOTORISTA));
+    await fns.aprovarExcecaoPinTorreAdmin.run({ freteId: ref.id }, ctx(autorizacao.ADMIN_UIDS_LEGADOS[0]));
+    expect((await ref.get()).data().status).toBe('em_transporte');
+  });
+
+  it('usuário sem claim admin não aprova nem força etapa', async () => {
+    const ref = await criarCenario(freteComExcecao(), motoristaAprovado(), { pinColeta: '5678', pinEntregas: ['1234'] });
+    await fns.solicitarExcecaoSemPin.run({ freteId: ref.id }, ctx(MOTORISTA));
+    for (const token of [{}, { admin: false }, { admin: 'true' }]) {
+      await esperarErro(fns.aprovarExcecaoPinTorreAdmin.run({ freteId: ref.id }, ctx(CLIENTE, token)), 'permission-denied');
+      await esperarErro(fns.bypassPinEtapaAdmin.run({ freteId: ref.id }, ctx(MOTORISTA, token)), 'permission-denied');
+    }
+    expect((await ref.get()).data().status).toBe('coletando');
+  });
+});
