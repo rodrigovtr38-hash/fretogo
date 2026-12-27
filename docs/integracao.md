@@ -8,6 +8,7 @@
 | #2 | 27/12, `8116b25` | READY | ✅ "Skipping the deploy of unchanged functions" (nenhuma função mudou). Regras **não** publicadas; Firestore sem login responde 403 em `fretes`, `motoristas_cadastros` e coleção inexistente |
 | #3 | 27/12, `c8e850a` | READY | ✅ 32 funções atualizadas (`Successful update` ×32), nenhuma criada ou apagada. Testes de funções no emulador: 24/24 (PIN, exceção, askFTI, watchdog, categoria e peso) |
 | #4 | 27/12, `47855b4` | READY | ✅ 32 funções atualizadas, nenhuma criada ou apagada. `/api/pagamento` e `/api/reembolso`: 405 com GET, 401 sem login e 401 com token falso (nenhuma chamada ao Mercado Pago) |
+| #5 | 27/12, `fe63d59` | READY | ✅ 8 funções criadas (cadastro único) e 32 atualizadas, nenhuma apagada; total 40. Regras novas só acrescentam coleções, **não publicadas** |
 
 Avisos do deploy de 27/12 (não impedem nada; já existiam antes):
 - `firebase-functions` desatualizado: atualizar é mudança com quebra de compatibilidade e fica para uma etapa própria, com testes.

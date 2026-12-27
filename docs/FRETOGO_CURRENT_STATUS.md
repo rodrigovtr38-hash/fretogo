@@ -4,6 +4,14 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Merge do PR #5, etapa 1.1, primeiro do Grupo 2 (27/12/2026)**: `main` em `fe63d59`.
+- **Functions:** 40 publicadas (8 novas: `registrarUsuario`, `criarOrganizacao`, `atualizarOrganizacao`, `adicionarMembroOrganizacao`, `alterarMembroOrganizacao`, `salvarPerfilPrestador`, `solicitarVerificacao`, `decidirVerificacao`), nenhuma excluída.
+- **Vercel:** READY.
+- **Testes:** unitários 37/37, regras 62/62, funções 26/26, integração 39/39, type-check e build ok.
+- **Regras:** o `firestore.rules` da `main` ganhou `usuarios`, `organizacoes` (+ `membros`), `organizacoes_documentos`, `prestadores`, `verificacoes` e `auditoria_cadastro`, todas fechadas para gravação pelo app. Nada foi publicado; em produção continua o bloqueio total. As funções novas gravam pelo servidor e funcionam mesmo com o bloqueio. Ler `usuarios/{uid}` pelo app (necessário no `/inicio` do PR #6) só funciona depois da publicação; até lá, o app trata a conta como `indisponivel` e mostra os atalhos antigos.
+- **Telas:** o PR #5 não tem telas (camada de dados). As primeiras telas do Grupo 2 vêm no PR #6 (`/entrar` e `/inicio`).
+- **Próximo:** PR #6, com autorização.
+
 **Diagnóstico pós-Grupo 1 (27/12/2026):** auditoria das regras, telas da PX × FRETOGO e sequência até o lançamento estão no `FRETOGO_PLANO_UNICO.md`, §1.5 a §1.7.
 - **Próximo passo exato:** com a aprovação do responsável, R0 (publicar as regras da `main`) e o Grupo 2, um PR por vez, começando pelo #5.
 - Nenhuma regra foi publicada, nenhuma permissão foi concedida e não houve merge desde o #4.
