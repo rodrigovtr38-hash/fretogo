@@ -265,3 +265,19 @@ export function secoesDoHistorico(h: HistoricoContratos): { id: 'andamento' | 'c
 }
 
 export const historicoVazio = (h: HistoricoContratos): boolean => h.andamento.length + h.concluidos.length + h.cancelados.length === 0;
+
+// ---------------------------------------------------------
+// FEED-2: texto da reputação (média de 1 a 5 e quantidade)
+// ---------------------------------------------------------
+/** "4,6 de 5 (12 avaliações)"; sem avaliação, "Sem avaliações ainda". */
+export function textoReputacao(r: { media: number; quantidade: number } | null | undefined): string {
+  if (!r || !Number.isFinite(r.media) || !(r.quantidade >= 1)) return 'Sem avaliações ainda';
+  const media = r.media.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `${media} de 5 (${r.quantidade} ${r.quantidade === 1 ? 'avaliação' : 'avaliações'})`;
+}
+
+/** Versão curta para o cartão do feed: "★ 4,6". */
+export function notaCurta(r: { media: number; quantidade: number } | null | undefined): string | null {
+  if (!r || !Number.isFinite(r.media) || !(r.quantidade >= 1)) return null;
+  return `★ ${r.media.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} empresa`;
+}

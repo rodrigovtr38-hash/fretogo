@@ -9,6 +9,17 @@
 export const FUNCOES_PRESTADOR = ['ajudante_geral', 'carga_descarga', 'conferente', 'separador', 'empilhadeira', 'motorista_auxiliar'] as const;
 export const TRANSPORTE_PRESTADOR = ['proprio', 'publico', 'fornecido_pela_empresa'] as const;
 export const ALIMENTACAO_PRESTADOR = ['propria', 'fornecida_pela_empresa', 'indiferente'] as const;
+/** FEED-2: cópia de functions/lib/cadastro-regras.js (opcionais; perfil antigo = indiferente). */
+export const TURNO_PREFERIDO = ['diurno', 'noturno', 'indiferente'] as const;
+export const DURACAO_PREFERIDA = ['curtinho', 'curto', 'medio', 'longo', 'indiferente'] as const;
+export type TurnoPreferido = typeof TURNO_PREFERIDO[number];
+export type DuracaoPreferida = typeof DURACAO_PREFERIDA[number];
+export const NOME_TURNO_PREFERIDO: Record<TurnoPreferido, string> = {
+  diurno: 'Só de dia', noturno: 'Só à noite', indiferente: 'Tanto faz',
+};
+export const NOME_DURACAO_PREFERIDA: Record<DuracaoPreferida, string> = {
+  curtinho: 'Curtinho: 1 a 7 dias', curto: 'Curto: 8 a 15 dias', medio: 'Médio: 16 a 25 dias', longo: 'Longo: 26 dias ou mais', indiferente: 'Tanto faz',
+};
 export const DIAS_SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'] as const;
 export const UFS = [
   'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
@@ -73,7 +84,7 @@ export interface PerfilPrestador {
   regiao: { cidade: string; uf: string; lat: number | null; lng: number | null };
   raioKm: number;
   disponibilidade: Disponibilidade;
-  preferencias: { transporte: string; alimentacao: string };
+  preferencias: { transporte: string; alimentacao: string; turno: TurnoPreferido; duracao: DuracaoPreferida; feriados: boolean };
   vinculo: { tipo: 'autonomo' } | { tipo: 'organizacao'; organizacaoId: string };
   cpf: string;
 }
@@ -90,7 +101,7 @@ export const PERFIL_VAZIO: PerfilPrestador = Object.freeze({
   regiao: { cidade: '', uf: '', lat: null, lng: null },
   raioKm: 20,
   disponibilidade: {},
-  preferencias: { transporte: '', alimentacao: '' },
+  preferencias: { transporte: '', alimentacao: '', turno: 'indiferente', duracao: 'indiferente', feriados: false },
   vinculo: { tipo: 'autonomo' },
   cpf: '',
 }) as PerfilPrestador;
@@ -125,7 +136,13 @@ export function lerPerfilPrestador(dados: Record<string, any> | null | undefined
       },
       raioKm: Number.isInteger(dados.raioKm) ? dados.raioKm : PERFIL_VAZIO.raioKm,
       disponibilidade,
-      preferencias: { transporte: textoOu(dados.preferencias?.transporte), alimentacao: textoOu(dados.preferencias?.alimentacao) },
+      preferencias: {
+        transporte: textoOu(dados.preferencias?.transporte),
+        alimentacao: textoOu(dados.preferencias?.alimentacao),
+        turno: (TURNO_PREFERIDO as readonly string[]).includes(dados.preferencias?.turno) ? dados.preferencias.turno : 'indiferente',
+        duracao: (DURACAO_PREFERIDA as readonly string[]).includes(dados.preferencias?.duracao) ? dados.preferencias.duracao : 'indiferente',
+        feriados: dados.preferencias?.feriados === true,
+      },
       vinculo,
       cpf: textoOu(dados.cpf),
     },
@@ -175,7 +192,13 @@ export function paraEnvio(perfil: PerfilPrestador): Record<string, unknown> {
     regiao: { cidade: perfil.regiao.cidade.trim(), uf: perfil.regiao.uf, lat: perfil.regiao.lat, lng: perfil.regiao.lng },
     raioKm: perfil.raioKm,
     disponibilidade,
-    preferencias: perfil.preferencias,
+    preferencias: {
+      transporte: perfil.preferencias.transporte,
+      alimentacao: perfil.preferencias.alimentacao,
+      turno: perfil.preferencias.turno,
+      duracao: perfil.preferencias.duracao,
+      feriados: perfil.preferencias.feriados,
+    },
     vinculo: perfil.vinculo,
     ...(cpf ? { cpf } : {}),
   };
@@ -212,4 +235,26 @@ export function mensagemDeErroCadastro(erro: any): string {
   if ((codigo === 'invalid-argument' || codigo === 'failed-precondition') && erro?.message) return String(erro.message);
   if (codigo === 'unavailable' || codigo === 'deadline-exceeded') return 'Sem conexão com o servidor. Tente de novo.';
   return 'Não foi possível concluir. Tente de novo.';
+}
+
+// ---------------------------------------------------------
+// FEED-2: completude do perfil ("o que falta para destacar o perfil")
+// ---------------------------------------------------------
+export interface ItemCompletude { id: string; texto: string; feito: boolean }
+
+/**
+ * Lista do que deixa o perfil completo. Não muda quem pode se candidatar
+ * (isso é a elegibilidade do servidor): só orienta a pessoa.
+ */
+export function completudeDoPerfil(perfil: PerfilPrestador, situacao: SituacaoVerificacao, extra: { documentoEnviado: boolean; telefone: boolean }): ItemCompletude[] {
+  const temDias = Object.values(perfil.disponibilidade).some(l => l && l.length);
+  return [
+    { id: 'atividades', texto: 'Atividades que você faz', feito: perfil.funcoes.length > 0 },
+    { id: 'regiao', texto: 'Região confirmada no mapa', feito: perfil.regiao.lat !== null && perfil.regiao.lng !== null },
+    { id: 'dias', texto: 'Dias e horários disponíveis', feito: temDias },
+    { id: 'preferencias', texto: 'Preferências de transporte, alimentação, turno e duração', feito: Boolean(perfil.preferencias.transporte && perfil.preferencias.alimentacao) && (perfil.preferencias.turno !== 'indiferente' || perfil.preferencias.duracao !== 'indiferente' || perfil.preferencias.feriados) },
+    { id: 'telefone', texto: 'Telefone na sua conta', feito: extra.telefone },
+    { id: 'documento', texto: 'Documento enviado para a Torre', feito: extra.documentoEnviado || situacao.emAnalise || situacao.status === 'aprovada' },
+    { id: 'aprovacao', texto: 'Cadastro aprovado pela Torre', feito: situacao.status === 'aprovada' },
+  ];
 }

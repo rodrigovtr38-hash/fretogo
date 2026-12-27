@@ -18,6 +18,9 @@ import { MapPin } from 'lucide-react';
 
 import { useServicosVagas, type RespostaCandidatura } from '../../context/vagasContexto';
 import { mensagemDeErro } from '../../lib/empresa';
+import { notaCurta, textoReputacao } from '../../lib/contrato';
+import type { ResumoReputacao } from '../../context/contratosContexto';
+import { useReputacaoDasEmpresas } from '../../hooks/useReputacao';
 import { NOME_CATEGORIA, NOME_COMPOSICAO, ORDEM_CATEGORIAS } from '../../lib/frota';
 import { UFS } from '../../lib/prestador';
 import {
@@ -50,8 +53,9 @@ function situacaoNaVaga(motivo: string | null, jaCandidatou: boolean): { tom: To
   return { tom: 'ok', texto: 'Você pode se candidatar' };
 }
 
-function CartaoVaga({ vaga, motivo, jaCandidatou, aoAbrir }: {
+function CartaoVaga({ vaga, nota, motivo, jaCandidatou, aoAbrir }: {
   vaga: VagaMotorista;
+  nota: ResumoReputacao | null | undefined;
   motivo: string | null;
   jaCandidatou: boolean;
   aoAbrir: () => void;
@@ -65,6 +69,7 @@ function CartaoVaga({ vaga, motivo, jaCandidatou, aoAbrir }: {
       destaque={{ valor: `CNH ${vaga.cnhExigida}`, legenda: 'exigida' }}
       etiquetas={[
         descricaoVeiculo(vaga.veiculo),
+        ...(notaCurta(nota) ? [notaCurta(nota)!] : []),
         periodo(vaga),
         `${vaga.horario.inicio} às ${vaga.horario.fim}`,
         rotuloDias(vaga.dias),
@@ -76,8 +81,9 @@ function CartaoVaga({ vaga, motivo, jaCandidatou, aoAbrir }: {
   );
 }
 
-function DetalheVaga({ vaga, motivo, jaCandidatou, ocupado, aoCandidatar, aoFechar, aoVerCandidaturas }: {
+function DetalheVaga({ vaga, nota, motivo, jaCandidatou, ocupado, aoCandidatar, aoFechar, aoVerCandidaturas }: {
   vaga: VagaMotorista;
+  nota: ResumoReputacao | null | undefined;
   motivo: string | null;
   jaCandidatou: boolean;
   ocupado: boolean;
@@ -107,6 +113,7 @@ function DetalheVaga({ vaga, motivo, jaCandidatou, ocupado, aoCandidatar, aoFech
       <p className="mt-2 text-xs text-slate-600">O valor e a forma de pagamento são combinados com a empresa.</p>
 
       <dl className="mt-4 rounded-2xl bg-white px-4 shadow-sm">
+        <Info rotulo="Avaliação da empresa">{textoReputacao(nota)}</Info>
         <Info rotulo="Quando">{periodo(vaga)} · {rotuloDias(vaga.dias)}</Info>
         <Info rotulo="Horário">{vaga.horario.inicio} às {vaga.horario.fim}</Info>
         <Info rotulo="Vagas">{vaga.quantidade - vaga.selecionados} de {vaga.quantidade}</Info>
@@ -224,6 +231,7 @@ export default function VagasMotorista() {
       'cedo',
     );
   }, [leitura, quando, uf, soAptas, categoria, turno, duracao]);
+  const notas = useReputacaoDasEmpresas(leitura.estado === 'ok' ? leitura.vagas.map(v => v.organizacaoId) : []);
 
   async function agir(acao: () => Promise<void>, texto: string, depois?: () => void) {
     setMensagem(null);
@@ -322,7 +330,7 @@ export default function VagasMotorista() {
           ) : (
             <ul className="flex flex-col gap-3" aria-label="Vagas abertas">
               {vagasFiltradas.map(v => (
-                <CartaoVaga key={v.id} vaga={v} motivo={motivoDeInelegibilidade(perfil, v)} jaCandidatou={candidatou.has(v.id)} aoAbrir={() => setAberta(v.id)} />
+                <CartaoVaga key={v.id} vaga={v} nota={notas[v.organizacaoId]} motivo={motivoDeInelegibilidade(perfil, v)} jaCandidatou={candidatou.has(v.id)} aoAbrir={() => setAberta(v.id)} />
               ))}
             </ul>
           )}
@@ -357,6 +365,7 @@ export default function VagasMotorista() {
       {vagaAberta && (
         <DetalheVaga
           vaga={vagaAberta}
+          nota={notas[vagaAberta.organizacaoId]}
           motivo={motivoDeInelegibilidade(perfil, vagaAberta)}
           jaCandidatou={candidatou.has(vagaAberta.id)}
           ocupado={ocupado}

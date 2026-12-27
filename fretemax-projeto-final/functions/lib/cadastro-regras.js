@@ -34,6 +34,9 @@ const FUNCOES_PRESTADOR = Object.freeze([
 ]);
 const TRANSPORTE_PRESTADOR = Object.freeze(['proprio', 'publico', 'fornecido_pela_empresa']);
 const ALIMENTACAO_PRESTADOR = Object.freeze(['propria', 'fornecida_pela_empresa', 'indiferente']);
+// FEED-2: preferências de turno e de duração (opcionais; perfil antigo = indiferente).
+const TURNO_PREFERIDO = Object.freeze(['diurno', 'noturno', 'indiferente']);
+const DURACAO_PREFERIDA = Object.freeze(['curtinho', 'curto', 'medio', 'longo', 'indiferente']);
 const DIAS_SEMANA = Object.freeze(['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom']);
 const UFS = Object.freeze([
   'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR',
@@ -264,6 +267,14 @@ function validarPerfilPrestador(entrada) {
   if (!pref || typeof pref !== 'object') falhar('Preferências obrigatórias.', 'preferencias');
   if (!TRANSPORTE_PRESTADOR.includes(pref.transporte)) falhar('Preferência de transporte inválida.', 'preferencias.transporte');
   if (!ALIMENTACAO_PRESTADOR.includes(pref.alimentacao)) falhar('Preferência de alimentação inválida.', 'preferencias.alimentacao');
+  for (const chave of Object.keys(pref)) {
+    if (!['transporte', 'alimentacao', 'turno', 'duracao', 'feriados'].includes(chave)) falhar(`Campo não permitido: preferencias.${chave}.`, 'preferencias');
+  }
+  const turno = pref.turno ?? 'indiferente';
+  if (!TURNO_PREFERIDO.includes(turno)) falhar('Preferência de turno inválida.', 'preferencias.turno');
+  const duracao = pref.duracao ?? 'indiferente';
+  if (!DURACAO_PREFERIDA.includes(duracao)) falhar('Preferência de duração inválida.', 'preferencias.duracao');
+  if (pref.feriados !== undefined && typeof pref.feriados !== 'boolean') falhar('Preferência de feriados inválida.', 'preferencias.feriados');
 
   let cpf = null;
   if (entrada.cpf !== undefined && entrada.cpf !== null && entrada.cpf !== '') {
@@ -280,7 +291,7 @@ function validarPerfilPrestador(entrada) {
     regiao: validarRegiao(entrada.regiao),
     raioKm,
     disponibilidade: validarDisponibilidade(entrada.disponibilidade),
-    preferencias: { transporte: pref.transporte, alimentacao: pref.alimentacao },
+    preferencias: { transporte: pref.transporte, alimentacao: pref.alimentacao, turno, duracao, feriados: pref.feriados === true },
     vinculo: vinculo.tipo === 'autonomo' ? { tipo: 'autonomo' } : { tipo: 'organizacao', organizacaoId: vinculo.organizacaoId },
     cpf,
   };
@@ -356,6 +367,8 @@ module.exports = {
   FUNCOES_PRESTADOR,
   TRANSPORTE_PRESTADOR,
   ALIMENTACAO_PRESTADOR,
+  TURNO_PREFERIDO,
+  DURACAO_PREFERIDA,
   DIAS_SEMANA,
   UFS,
   TIPOS_DOCUMENTO_VERIFICACAO,

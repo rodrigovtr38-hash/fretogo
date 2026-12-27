@@ -100,6 +100,8 @@ export interface PerfilAjudante {
   raioKm: number;
   disponibilidade: Partial<Record<DiaSemana, Array<{ inicio: string; fim: string }>>>;
   verificacao: { status: StatusVerificacao };
+  /** FEED-2: só para marcar "combina com você"; ausente = sem preferência. */
+  preferencias?: { turno: string; duracao: string };
 }
 
 export interface CandidaturaAjudante {

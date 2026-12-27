@@ -234,5 +234,41 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
     return { success: true };
   });
 
-  return { registrarPresenca, lerFotoPresenca, concluirContratacao, avaliarContratacao };
+  // FEED-2: resumo da reputação (média e quantidade; nunca comentários nem
+  // quem avaliou). Empresas: qualquer pessoa logada vê, como no detalhe da
+  // vaga. Profissionais: só a empresa da vaga, e só de quem se candidatou a ela.
+  const MAX_RESUMOS = 30;
+  const resumo = snap => {
+    if (!snap.exists) return null;
+    const { soma, quantidade } = snap.data();
+    if (!Number.isFinite(soma) || !Number.isInteger(quantidade) || quantidade < 1) return null;
+    return { media: Math.round((soma / quantidade) * 10) / 10, quantidade };
+  };
+  const listaDeIds = (valor, campo) => {
+    if (!Array.isArray(valor) || valor.length === 0 || valor.length > MAX_RESUMOS) {
+      throw new HttpsError('invalid-argument', `Informe de 1 a ${MAX_RESUMOS} itens em ${campo}.`);
+    }
+    return [...new Set(valor.map(v => exigirId(v, campo)))];
+  };
+
+  const resumoReputacao = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    if (data.organizacoes !== undefined) {
+      const ids = listaDeIds(data.organizacoes, 'organizacoes');
+      const snaps = await db.getAll(...ids.map(id => reputacao().doc(`organizacoes_${id}`)));
+      return { organizacoes: Object.fromEntries(ids.map((id, i) => [id, resumo(snaps[i])])) };
+    }
+    const vagaId = exigirId(data.vagaId, 'vagaId');
+    const uids = listaDeIds(data.profissionais, 'profissionais');
+    return db.runTransaction(async transaction => {
+      const vaga = (await lerVaga(transaction, vagaId)).data();
+      await exigirEmpresaDaVaga(transaction, vaga, uid);
+      const cands = await Promise.all(uids.map(u => transaction.get(candidaturas().doc(contratacoes.idCandidatura(vagaId, u)))));
+      if (cands.some(c => !c.exists)) throw new HttpsError('permission-denied', 'Só a reputação de quem se candidatou a esta vaga.');
+      const snaps = await Promise.all(uids.map(u => transaction.get(reputacao().doc(`${PERFIL_DO_TIPO[vaga.tipo]}_${u}`))));
+      return { profissionais: Object.fromEntries(uids.map((u, i) => [u, resumo(snaps[i])])) };
+    });
+  });
+
+  return { registrarPresenca, lerFotoPresenca, concluirContratacao, avaliarContratacao, resumoReputacao };
 };

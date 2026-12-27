@@ -114,6 +114,7 @@ export const servicosAjudantesFirebase: ServicosAjudantes = {
       raioKm: perfil.raioKm,
       disponibilidade: perfil.disponibilidade,
       verificacao: { status: situacao.status === 'sem_perfil' ? 'pendente' : situacao.status },
+      preferencias: { turno: perfil.preferencias.turno, duracao: perfil.preferencias.duracao },
     };
     return resultado;
   },
