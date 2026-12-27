@@ -4,6 +4,26 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Homologação do PR #3 no emulador (27/12/2026)**: cenário único, sobre a `main` em `c8e850a`, com dados fictícios. 3 de 3 passaram.
+
+| Item | Resultado |
+|---|---|
+| Publicação | `criarFreteB2B` cria o frete em `aguardando_pagamento` (o pagamento aprovado foi simulado no emulador) |
+| PIN | PIN de coleta de 4 dígitos e 2 PINs de entrega em `secrets/pins`, fora do documento público |
+| Categoria e peso | Moto em frete de carro: recusado (`categoria_incompativel`). Carro com 5.000 kg: recusado (`peso_excedido`). Carro com 50 kg: aceito, e o PIN é mantido |
+| PIN de coleta | Não pula para o transporte sem PIN. PIN antes da foto: recusado. Outro motorista: recusado. PIN errado: "Restam 2 tentativas". PIN certo: `em_transporte`, tentativas zeradas, PIN consumido |
+| Ofertas vencidas | Vencida → `sem_motorista`; ainda válida e já aceita continuam iguais |
+| Exceções da Torre | Sem foto, ou pedida por outro motorista: recusada. Do motorista da viagem: fica pendente, e o status não muda. Aprovação por quem não é Torre: recusada. Pela Torre: `em_transporte`. Três PINs errados bloqueiam a viagem, inclusive o PIN certo, e só a Torre desbloqueia |
+
+**Falta homologar fora do emulador:**
+- o pagamento real de ponta a ponta (webhook do Mercado Pago);
+- o app do motorista e do cliente no celular (telas, GPS, câmera e upload da foto no Storage);
+- o despacho automático por gatilho;
+- o watchdog agendado em produção;
+- tudo isso depende de regras do Firestore que deixem o app ler e gravar.
+
+**⚠ Regras em produção:** com as regras publicadas bloqueando tudo, as telas que leem o Firestore direto (feed do motorista, acompanhamento do cliente, chat, Torre) não funcionam para ninguém, embora as funções do servidor continuem rodando. O caminho é publicar o `firestore.rules` da `main` (PR #2, já mesclado), o que depende da sua aprovação específica.
+
 **Merge do PR #3 (27/12/2026)**: `main` em `c8e850a`.
 - **Functions:** as 32 foram publicadas com as correções da etapa 0.3, sem exclusão.
 - **Vercel:** READY; `/`, `/cliente`, `/motorista` e `/admin` carregam.
