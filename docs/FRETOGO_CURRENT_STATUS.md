@@ -4,6 +4,18 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Merge do PR #3 (27/12/2026)**: `main` em `c8e850a`.
+- **Functions:** as 32 foram publicadas com as correções da etapa 0.3, sem exclusão.
+- **Vercel:** READY; `/`, `/cliente`, `/motorista` e `/admin` carregam.
+- **Testes na `main`:** funções 24/24, unitários 15/15, regras 46/46, type-check e build ok.
+- **Falta validar em produção** (responsável, com conta de QA):
+  - um frete de teste nasce com PIN de coleta;
+  - o motorista aceita só na própria categoria e dentro do peso;
+  - um pedido "sem PIN" fica esperando a Torre;
+  - o log da função `watchdogOfertasExpiradas` no Console roda a cada minuto sem erro de índice.
+- **Regras:** não publicadas.
+- **Próximo:** PR #4, com a sua autorização.
+
 **Merge do PR #2 (27/12/2026)**: `main` em `8116b25`.
 - **Vercel:** produção READY.
 - **Functions:** nenhuma mudou.
