@@ -3,7 +3,7 @@
 // Fase E4 (E4-2): histórico de contratos do profissional, separado por
 // modalidade (as duas não se misturam):
 //   /vagas/ajudante/contratos   e   /vagas/motorista/contratos
-// Em andamento e concluídos, com a situação de cada um e o atalho para
+// Em andamento, concluídos e cancelados, com a situação de cada um e o atalho para
 // "Meu contrato" (registrar presença, avaliar).
 // =========================================================
 
@@ -13,7 +13,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Aviso, Pagina, Selo, estiloBotao } from '../empresa/ui';
 import { Carregando } from '../../ui';
 import { useServicosContratos } from '../../context/contratosContexto';
-import { separarContratos, situacaoDoContrato, type HistoricoContratos as Historico, type ItemContrato } from '../../lib/contrato';
+import { historicoVazio, secoesDoHistorico, separarContratos, seloDoContrato, situacaoDoContrato, type HistoricoContratos as Historico, type ItemContrato } from '../../lib/contrato';
 import { mensagemDeErro } from '../../lib/empresa';
 
 const dataBR = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
@@ -29,7 +29,7 @@ export function LinhaContrato({ item, eu, destino }: { item: ItemContrato; eu: '
             {item.cidade ? `${item.cidade}/${item.uf} · ` : ''}{dataBR(item.inicio)} a {dataBR(item.fim)}
           </p>
         </div>
-        <Selo tom={item.status === 'concluida' ? 'neutro' : 'ok'}>{item.status === 'concluida' ? 'Concluído' : 'Em andamento'}</Selo>
+        <Selo tom={seloDoContrato(item).tom}>{seloDoContrato(item).texto}</Selo>
       </div>
       <p className="text-sm text-slate-700">{situacaoDoContrato(item, eu)}</p>
     </>
@@ -49,21 +49,17 @@ export function ListaDeContratos({ historico, eu, destino, vazio }: {
   destino: (i: ItemContrato) => string | null;
   vazio: string;
 }) {
-  if (historico.andamento.length === 0 && historico.concluidos.length === 0) return <Aviso>{vazio}</Aviso>;
+  if (historicoVazio(historico)) return <Aviso>{vazio}</Aviso>;
   return (
     <>
-      <section aria-labelledby="titulo-andamento" className="flex flex-col gap-3">
-        <h2 id="titulo-andamento" className="text-lg font-black text-marinho">Em andamento ({historico.andamento.length})</h2>
-        {historico.andamento.length === 0
-          ? <p className="text-sm text-slate-600">Nenhum contrato em andamento.</p>
-          : <ul className="flex flex-col gap-3">{historico.andamento.map(i => <LinhaContrato key={`${i.vagaId}_${i.profissionalUid}`} item={i} eu={eu} destino={destino(i)} />)}</ul>}
-      </section>
-      <section aria-labelledby="titulo-concluidos" className="flex flex-col gap-3">
-        <h2 id="titulo-concluidos" className="text-lg font-black text-marinho">Concluídos ({historico.concluidos.length})</h2>
-        {historico.concluidos.length === 0
-          ? <p className="text-sm text-slate-600">Nenhum contrato concluído ainda.</p>
-          : <ul className="flex flex-col gap-3">{historico.concluidos.map(i => <LinhaContrato key={`${i.vagaId}_${i.profissionalUid}`} item={i} eu={eu} destino={destino(i)} />)}</ul>}
-      </section>
+      {secoesDoHistorico(historico).map(secao => (
+        <section key={secao.id} aria-labelledby={`titulo-${secao.id}`} className="flex flex-col gap-3">
+          <h2 id={`titulo-${secao.id}`} className="text-lg font-black text-marinho">{secao.titulo} ({secao.itens.length})</h2>
+          {secao.itens.length === 0
+            ? <p className="text-sm text-slate-600">{secao.vazio}</p>
+            : <ul className="flex flex-col gap-3">{secao.itens.map(i => <LinhaContrato key={`${i.vagaId}_${i.profissionalUid}`} item={i} eu={eu} destino={destino(i)} />)}</ul>}
+        </section>
+      ))}
     </>
   );
 }
@@ -96,7 +92,7 @@ export default function HistoricoContratos() {
         </>
       )}
       {leitura.estado === 'ok' && (
-        <ListaDeContratos historico={leitura.historico} eu="profissional" destino={i => `/vagas/${i.tipo}/contrato/${i.vagaId}`}
+        <ListaDeContratos historico={leitura.historico} eu="profissional" destino={i => (i.status === 'cancelado' ? null : `/vagas/${i.tipo}/contrato/${i.vagaId}`)}
           vazio="Você ainda não tem contratos. Eles aparecem aqui depois que a empresa escolhe você e você confirma." />
       )}
     </Pagina>

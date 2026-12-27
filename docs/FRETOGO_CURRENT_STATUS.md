@@ -10,7 +10,9 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 - Histórico: `/vagas/ajudante/contratos`, `/vagas/motorista/contratos` (cada um só a sua modalidade) e `/empresa/:orgId/contratos` (filtro Todos/Ajudantes/Motoristas, painel do contrato com presença, foto, conclusão e avaliação). Cartão "Contratos" no painel e no menu da empresa.
 - Exclusão de conta (LGPD): `/conta` (link no `/inicio`) com a frase `EXCLUIR`, motivo opcional, impedimentos e cancelamento; fila na Torre (aba Frota) com exclusão confirmada ou recusa com motivo. 4 funções novas (72). Detalhes do que é apagado, anonimizado e guardado: `CLAUDE.md`, seção E4-2.
 - Regras: `solicitacoes_exclusao/{uid}` (pessoa e Torre leem; só o servidor grava). Nada publicado.
-- Testes: unitários 420, regras 82, funções 59, integração 117 (4 novos da exclusão, com controle negativo: sem a checagem de impedimentos o teste falha), type-check e build ok. Tour: 30 telas, sem erro de página.
+- Contratos cancelados: o servidor grava `statusAnterior` ao cancelar a vaga ou na desistência; o histórico mostra a seção "Cancelados" com quem encerrou.
+- Homologação pelas telas (`scripts/demo-homologacao.mjs`): 18/18 etapas dos cinco perfis (`docs/homologacao-automatizada.md`).
+- Testes: unitários 422, regras 82, funções 59, integração 117 (4 novos da exclusão, com controle negativo: sem a checagem de impedimentos o teste falha), PWA 11, type-check e build ok. Tour: 30 telas no celular e 30 no computador, sem erro de página.
 - Pendente de validação jurídica: prazo de guarda de fretes e pagamentos; apagar ou não `motoristas_cadastros` de quem pede exclusão (hoje fica retido e a Torre é avisada).
 - **Próximo passo exato:** homologação automatizada da plataforma inteira no demo; preparação do Firebase de homologação; relatório de situação e inventário do código antigo; depois E5. Merges: #8 em diante, um por vez, com autorização.
 

@@ -150,13 +150,16 @@ describe('vagas de ajudante', () => {
     // Desistência de um selecionado reabre a vaga.
     await fns.responderCandidaturaAjudante.run({ vagaId: pub.vagaId, resposta: 'desistir' }, ctx('aj2'));
     expect((await doc(`vagas/${pub.vagaId}`))).toMatchObject({ status: 'aberta', selecionados: 1 });
+    // E4-2: o estado anterior fica gravado (desistiu de "selecionada": não vira contrato cancelado).
+    expect((await doc(`candidaturas/${pub.vagaId}_aj2`))).toMatchObject({ status: 'desistiu', statusAnterior: 'selecionada' });
     await fns.decidirCandidaturaAjudante.run({ vagaId: pub.vagaId, uid: 'aj3', decisao: 'recusar' }, ctx('dono'));
     expect((await doc(`candidaturas/${pub.vagaId}_aj3`)).status).toBe('recusada');
 
     // Cancelar encerra as candidaturas ativas.
     await fns.cancelarVagaAjudante.run({ vagaId: pub.vagaId }, ctx('dono'));
     expect((await doc(`vagas/${pub.vagaId}`)).status).toBe('cancelada');
-    expect((await doc(`candidaturas/${pub.vagaId}_aj1`)).status).toBe('cancelada');
+    // E4-2: era um contrato confirmado; o histórico mostra como "cancelado pela empresa".
+    expect((await doc(`candidaturas/${pub.vagaId}_aj1`))).toMatchObject({ status: 'cancelada', statusAnterior: 'confirmada' });
     expect((await doc(`candidaturas/${pub.vagaId}_aj3`)).status).toBe('recusada');
   });
 

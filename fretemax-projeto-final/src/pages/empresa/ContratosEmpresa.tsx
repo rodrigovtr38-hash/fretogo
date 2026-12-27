@@ -16,7 +16,7 @@ import { Chips } from '../../components/oportunidades/Feed';
 import ContratoNaEmpresa from '../../components/contratos/ContratoNaEmpresa';
 import { useServicosContratos } from '../../context/contratosContexto';
 import { capacidadesDaOrganizacao } from '../../lib/capacidades';
-import { separarContratos, situacaoDoContrato, type ItemContrato, type TipoContrato } from '../../lib/contrato';
+import { historicoVazio, secoesDoHistorico, separarContratos, seloDoContrato, situacaoDoContrato, type ItemContrato, type TipoContrato } from '../../lib/contrato';
 import { mensagemDeErro, nomeDaEmpresa, type DadosOrganizacao } from '../../lib/empresa';
 import { temPermissaoOrganizacao } from '../../lib/permissoesOrganizacao';
 
@@ -40,11 +40,11 @@ function Linha({ item, podeGerir, aoMudar }: { item: ItemContrato; podeGerir: bo
             {item.tipo === 'motorista' ? 'Motorista' : 'Ajudante'} · {item.titulo} · {dataBR(item.inicio)} a {dataBR(item.fim)}
           </p>
         </div>
-        <Selo tom={item.status === 'concluida' ? 'neutro' : 'ok'}>{item.status === 'concluida' ? 'Concluído' : 'Em andamento'}</Selo>
+        <Selo tom={seloDoContrato(item).tom}>{seloDoContrato(item).texto}</Selo>
       </div>
       <p className="text-sm text-slate-700">{situacaoDoContrato(item, 'empresa')}</p>
       <button type="button" aria-expanded={aberto} onClick={() => setAberto(a => !a)} className={estiloBotao.secundario}>
-        {aberto ? 'Fechar' : 'Ver presença e avaliação'}
+        {aberto ? 'Fechar' : item.status === 'cancelado' ? 'Ver presença registrada' : 'Ver presença e avaliação'}
       </button>
       {aberto && (
         <ContratoNaEmpresa vagaId={item.vagaId} uid={item.profissionalUid} nome={item.profissionalNome} status={item.status}
@@ -89,24 +89,16 @@ function Conteudo({ org }: { org: DadosOrganizacao }) {
     <>
       <Chips<Filtro> rotulo="Modalidade" opcoes={FILTROS} valor={filtro} aoMudar={setFiltro} />
       {!publica && <Aviso>Você consulta os contratos. Concluir e avaliar é com quem publica vagas na empresa.</Aviso>}
-      {h.andamento.length === 0 && h.concluidos.length === 0 ? (
+      {historicoVazio(h) ? (
         <Aviso>Nenhum contrato ainda. Eles aparecem aqui quando um motorista ou ajudante escolhido confirma a vaga.</Aviso>
-      ) : (
-        <>
-          <section aria-labelledby="titulo-andamento" className="flex flex-col gap-3">
-            <h2 id="titulo-andamento" className="text-lg font-black text-marinho">Em andamento ({h.andamento.length})</h2>
-            {h.andamento.length === 0 ? <p className="text-sm text-slate-600">Nenhum contrato em andamento.</p> : (
-              <ul className="flex flex-col gap-3">{h.andamento.map(i => <Linha key={`${i.vagaId}_${i.profissionalUid}`} item={i} podeGerir={podeGerir(i.tipo)} aoMudar={() => void carregar()} />)}</ul>
-            )}
-          </section>
-          <section aria-labelledby="titulo-concluidos" className="flex flex-col gap-3">
-            <h2 id="titulo-concluidos" className="text-lg font-black text-marinho">Concluídos ({h.concluidos.length})</h2>
-            {h.concluidos.length === 0 ? <p className="text-sm text-slate-600">Nenhum contrato concluído ainda.</p> : (
-              <ul className="flex flex-col gap-3">{h.concluidos.map(i => <Linha key={`${i.vagaId}_${i.profissionalUid}`} item={i} podeGerir={podeGerir(i.tipo)} aoMudar={() => void carregar()} />)}</ul>
-            )}
-          </section>
-        </>
-      )}
+      ) : secoesDoHistorico(h).map(secao => (
+        <section key={secao.id} aria-labelledby={`titulo-${secao.id}`} className="flex flex-col gap-3">
+          <h2 id={`titulo-${secao.id}`} className="text-lg font-black text-marinho">{secao.titulo} ({secao.itens.length})</h2>
+          {secao.itens.length === 0 ? <p className="text-sm text-slate-600">{secao.vazio}</p> : (
+            <ul className="flex flex-col gap-3">{secao.itens.map(i => <Linha key={`${i.vagaId}_${i.profissionalUid}`} item={i} podeGerir={podeGerir(i.tipo)} aoMudar={() => void carregar()} />)}</ul>
+          )}
+        </section>
+      ))}
     </>
   );
 }

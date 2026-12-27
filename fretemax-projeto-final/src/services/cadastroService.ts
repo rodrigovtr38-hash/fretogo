@@ -12,6 +12,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { app, auth, db } from '../firebase';
+import { cidadeDemo, modoDemoAtivo } from '../lib/ambienteDemo';
 import { lerPerfilPrestador, TAMANHO_MAXIMO_DOCUMENTO } from '../lib/prestador';
 import type { ServicosCadastro } from '../context/cadastroContexto';
 
@@ -89,6 +90,12 @@ export const servicosCadastroFirebase: ServicosCadastro = {
   },
 
   async localizarCidade(cidade, uf) {
+    // Modo demo (localhost + emuladores): sem chave do Maps, tabela fixa de cidades.
+    if (modoDemoAtivo()) {
+      const local = cidadeDemo(cidade, uf);
+      if (!local) throw new Error('No modo demo, use São Paulo, Guarulhos, Campinas, Osasco, Curitiba, Rio de Janeiro ou Belo Horizonte.');
+      return local;
+    }
     // Carregado só quando usado, para não pesar a área da conta.
     const { mapsLoader } = await import('./mapsLoader');
     const google = await mapsLoader.load();

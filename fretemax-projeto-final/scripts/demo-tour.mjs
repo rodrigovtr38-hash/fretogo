@@ -25,7 +25,7 @@ const PERFIS = [
 const browser = await chromium.launch();
 const relatorio = [];
 for (const perfil of PERFIS) {
-  const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'pt-BR' });
+  const contexto = await browser.newContext({ viewport: process.env.DEMO_COMPUTADOR ? { width: 1366, height: 900 } : { width: 390, height: 844 }, deviceScaleFactor: process.env.DEMO_COMPUTADOR ? 1 : 2, locale: 'pt-BR' });
   const pagina = await contexto.newPage();
   const erros = [];
   pagina.on('pageerror', (e) => erros.push(String(e.message).slice(0, 160)));

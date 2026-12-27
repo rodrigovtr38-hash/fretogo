@@ -27,7 +27,7 @@ const exclusao = require(path.resolve(__dirname, '../../functions/lib/exclusao-c
 const SEM = { presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null };
 const item = (extra: Partial<lib.ItemContrato> = {}): lib.ItemContrato => ({
   vagaId: 'v1', tipo: 'ajudante', profissionalUid: 'u_aj', profissionalNome: 'Caio', organizacaoId: 'org_a', organizacaoNome: 'Logística A',
-  titulo: 'Descarga no CD', cidade: 'Campinas', uf: 'SP', inicio: '2027-03-08', fim: '2027-03-12', status: 'confirmada', contrato: SEM, ...extra,
+  titulo: 'Descarga no CD', cidade: 'Campinas', uf: 'SP', inicio: '2027-03-08', fim: '2027-03-12', status: 'confirmada', canceladoPor: null, contrato: SEM, ...extra,
 });
 
 describe('histórico: regras puras', () => {
@@ -63,6 +63,25 @@ describe('histórico: regras puras', () => {
     const concluido = item({ status: 'concluida', contrato: { ...SEM, presenca: { dias: 2, completos: 2, ultimoDia: null }, avaliacaoDaEmpresa: { nota: 5, comentario: null } as any } });
     expect(lib.situacaoDoContrato(concluido, 'empresa')).toMatch(/Avaliação enviada/);
     expect(lib.situacaoDoContrato(concluido, 'profissional')).toMatch(/Falta a sua avaliação/);
+  });
+
+  it('cancelados: só o que já era contrato confirmado; diz quem encerrou e aparece em seção própria', () => {
+    const base = { vagaId: 'v1', tipo: 'ajudante', profissionalUid: 'u', organizacaoId: 'o', perfil: { nome: 'Ana' }, vaga: { titulo: 'T', inicio: '2027-01-01', fim: '2027-01-02' } };
+    // Cancelamento antigo (sem estado anterior) ou de candidatura não confirmada: não é contrato.
+    expect(lib.lerItemContrato({ ...base, status: 'cancelada', statusAnterior: 'enviada' })).toBeNull();
+    expect(lib.lerItemContrato({ ...base, status: 'desistiu', statusAnterior: 'selecionada' })).toBeNull();
+    const pelaEmpresa = lib.lerItemContrato({ ...base, status: 'cancelada', statusAnterior: 'confirmada' })!;
+    const desistencia = lib.lerItemContrato({ ...base, vagaId: 'v2', status: 'desistiu', statusAnterior: 'confirmada' })!;
+    expect(pelaEmpresa).toMatchObject({ status: 'cancelado', canceladoPor: 'empresa' });
+    expect(desistencia).toMatchObject({ status: 'cancelado', canceladoPor: 'profissional' });
+    expect(lib.situacaoDoContrato(pelaEmpresa, 'profissional')).toBe('A empresa cancelou o serviço antes do início.');
+    expect(lib.situacaoDoContrato(desistencia, 'profissional')).toBe('Você desistiu antes do início.');
+    expect(lib.situacaoDoContrato(desistencia, 'empresa')).toBe('O profissional desistiu antes do início.');
+    expect(lib.seloDoContrato(pelaEmpresa)).toEqual({ texto: 'Cancelado', tom: 'erro' });
+    const h = lib.separarContratos([item(), pelaEmpresa, desistencia]);
+    expect(h.cancelados).toHaveLength(2);
+    expect(lib.secoesDoHistorico(h).map(x => x.id)).toEqual(['andamento', 'concluidos', 'cancelados']);
+    expect(lib.secoesDoHistorico(lib.separarContratos([item()])).map(x => x.id)).toEqual(['andamento', 'concluidos']);
   });
 
   it('painel da empresa: cartão "Contratos" só para quem contrata motorista ou ajudante', () => {
