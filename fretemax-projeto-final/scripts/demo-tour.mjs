@@ -17,8 +17,8 @@ fs.mkdirSync(SAIDA, { recursive: true });
 const PERFIS = [
   { email: 'empresa-demo@exemplo.test', nome: 'empresa', rotas: ['/inicio', '/empresa', 'ORG', 'ORG/publicar', 'ORG/vagas', 'ORG/ajudantes', 'ORG/frota', 'ORG/motoristas', 'ORG/fretes', 'ORG/equipe', '/cliente'] },
   { email: 'transportador-demo@exemplo.test', nome: 'transportador', rotas: ['/inicio', '/motorista'] },
-  { email: 'motorista-demo@exemplo.test', nome: 'motorista-sem-veiculo', rotas: ['/inicio', '/perfil/motorista-sem-veiculo', '/vagas/motorista'] },
-  { email: 'ajudante-demo@exemplo.test', nome: 'ajudante', rotas: ['/inicio', '/perfil/prestador', '/vagas/ajudante'] },
+  { email: 'motorista-demo@exemplo.test', nome: 'motorista-sem-veiculo', rotas: ['/inicio', '/perfil/motorista-sem-veiculo', '/vagas/motorista', '/vagas/motorista#detalhe'] },
+  { email: 'ajudante-demo@exemplo.test', nome: 'ajudante', rotas: ['/inicio', '/perfil/prestador', '/vagas/ajudante', '/vagas/ajudante#detalhe'] },
   { email: 'torre-demo@exemplo.test', nome: 'torre', rotas: ['/admin'] },
 ];
 
@@ -44,14 +44,21 @@ for (const perfil of PERFIS) {
       org = href ? href.split('/').slice(0, 3).join('/') : null;
       if (!org) { relatorio.push(`${perfil.nome}: organização não encontrada`); break; }
     }
-    const destino = rota.replace('ORG', org || '');
+    // "#detalhe": abre o detalhe da primeira oportunidade do feed (etapa UX-3).
+    const detalhe = rota.endsWith('#detalhe');
+    const destino = rota.replace('#detalhe', '').replace('ORG', org || '');
     await pagina.goto(`${BASE}${destino}`);
     await pagina.waitForTimeout(3000);
+    if (detalhe) {
+      await pagina.locator('ul[aria-label] > li > button').first().click();
+      await pagina.waitForSelector('[role="dialog"]', { timeout: 10000 });
+      await pagina.waitForTimeout(500);
+    }
     n += 1;
-    const arquivo = `${perfil.nome}-${String(n).padStart(2, '0')}${destino.replace(/\/empresa\/[^/]+/, '/empresa-org').replace(/[\/?=]+/g, '-')}.png`;
-    await pagina.screenshot({ path: path.join(SAIDA, arquivo), fullPage: true });
-    const titulo = (await pagina.locator('h1').first().textContent().catch(() => ''))?.trim();
-    relatorio.push(`${perfil.nome} ${destino} → ${titulo || '(sem h1)'}`);
+    const arquivo = `${perfil.nome}-${String(n).padStart(2, '0')}${destino.replace(/\/empresa\/[^/]+/, '/empresa-org').replace(/[\/?=]+/g, '-')}${detalhe ? '-detalhe' : ''}.png`;
+    await pagina.screenshot({ path: path.join(SAIDA, arquivo), fullPage: !detalhe });
+    const titulo = (await pagina.locator(detalhe ? '[role="dialog"] h2' : 'h1').first().textContent().catch(() => ''))?.trim();
+    relatorio.push(`${perfil.nome} ${destino}${detalhe ? ' (detalhe)' : ''} → ${titulo || '(sem h1)'}`);
   }
   if (erros.length) relatorio.push(`${perfil.nome}: erros de página: ${[...new Set(erros)].join(' | ')}`);
   await contexto.close();

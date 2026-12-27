@@ -165,8 +165,8 @@ export default function PerfilPrestador() {
       <Secao titulo="Situação do cadastro">
         <div className="flex flex-col gap-2">
           <Selo tom={tomDaSituacao(situacao.status)}>{textos.titulo}</Selo>
-          {textos.detalhe && <p className="text-sm text-slate-300">{textos.detalhe}</p>}
-          <p className="text-xs text-slate-400">Os serviços para prestadores começam em breve. Seu perfil já fica pronto para isso.</p>
+          {textos.detalhe && <p className="text-sm text-slate-700">{textos.detalhe}</p>}
+          <p className="text-xs text-slate-600">Os serviços para prestadores começam em breve. Seu perfil já fica pronto para isso.</p>
         </div>
       </Secao>
 
@@ -202,7 +202,7 @@ export default function PerfilPrestador() {
                 Localizar pela cidade
               </button>
             </div>
-            <p role="status" className="text-xs text-slate-400">
+            <p role="status" className="text-xs text-slate-600">
               {localizando ? 'Localizando…' : localizacaoConfirmada ? 'Localização confirmada.' : 'Confirme a localização para calcular a distância dos serviços.'}
             </p>
             <Campo
@@ -232,7 +232,7 @@ export default function PerfilPrestador() {
                       <Campo rotulo={`Início (${NOME_DIA[dia]})`} type="time" name={`inicio_${dia}`} value={periodos![0].inicio} onChange={e => mudarHorario(dia, 'inicio', e.target.value)} />
                       <Campo rotulo={`Fim (${NOME_DIA[dia]})`} type="time" name={`fim_${dia}`} value={periodos![0].fim} onChange={e => mudarHorario(dia, 'fim', e.target.value)} />
                       {periodos!.length > 1 && (
-                        <p className="col-span-2 text-xs text-slate-400">Mais {periodos!.length - 1} horário(s) neste dia, mantido(s).</p>
+                        <p className="col-span-2 text-xs text-slate-600">Mais {periodos!.length - 1} horário(s) neste dia, mantido(s).</p>
                       )}
                     </div>
                   )}
@@ -274,7 +274,7 @@ export default function PerfilPrestador() {
               ]}
             />
             {prestadoras.length === 0 && (
-              <p className="text-xs text-slate-400">Para atuar por uma empresa prestadora, peça a ela para incluir você na equipe.</p>
+              <p className="text-xs text-slate-600">Para atuar por uma empresa prestadora, peça a ela para incluir você na equipe.</p>
             )}
             <Campo
               rotulo="CPF (opcional)"
@@ -289,7 +289,7 @@ export default function PerfilPrestador() {
         </Secao>
 
         {problemas.length > 0 && (
-          <div role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          <div role="alert" className="rounded-xl border border-red-600/40 bg-red-50 px-4 py-3 text-sm text-red-800">
             <p className="font-bold">Antes de salvar:</p>
             <ul className="mt-1 list-disc pl-5">{problemas.map(p => <li key={p}>{p}</li>)}</ul>
           </div>

@@ -9,10 +9,14 @@
 // - "Minhas candidaturas": situação, confirmar, desistir e, depois da
 //   seleção, o endereço e o contato da empresa.
 // O cadastro é o perfil de prestador (/perfil/prestador, etapa 1.4).
+// Etapa UX-3: abas "Serviços" e "Minhas candidaturas", filtros rápidos
+// (quando, ordem, atividade), cartão resumido e detalhe em tela cheia com
+// "Tenho interesse" fixo (src/components/oportunidades/Feed.tsx).
 // =========================================================
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { MapPin } from 'lucide-react';
 
 import { useServicosAjudantes } from '../../context/ajudantesContexto';
 import type { RespostaCandidatura } from '../../context/vagasContexto';
@@ -33,7 +37,10 @@ import {
   type PerfilAjudante,
   type VagaAjudante,
 } from '../../lib/vagasAjudante';
-import { Aviso, Pagina, Secao, Selecao, Selo, estiloBotao } from '../empresa/ui';
+import { Aviso, Marcacao, Pagina, Selecao, Selo, estiloBotao } from '../empresa/ui';
+import { Carregando } from '../../ui';
+import { Abas, CartaoOportunidade, Chips, DetalheOportunidade, Info, PainelAba, type TomSituacao } from '../../components/oportunidades/Feed';
+import { NOME_ORDEM, OPCOES_QUANDO, aconteceEm, dataLocalISO, ordenarVagas, rotuloDias, type Ordem, type Quando } from '../../lib/feedOportunidades';
 
 type Dados = { perfil: PerfilAjudante | null; vagas: VagaAjudante[]; candidaturas: CandidaturaAjudante[] };
 type Leitura = { estado: 'carregando' } | { estado: 'erro'; mensagem: string } | ({ estado: 'ok' } & Dados);
@@ -44,47 +51,98 @@ function distanciaDaVaga(perfil: PerfilAjudante, vaga: VagaAjudante): number | n
   return distanciaKm({ lat, lng }, vaga.localAproximado);
 }
 
-function CartaoVaga({ vaga, perfil, motivo, jaCandidatou, ocupado, aoCandidatar }: {
+function situacaoNaVaga(motivo: string | null, jaCandidatou: boolean): { tom: TomSituacao; texto: string } {
+  if (jaCandidatou) return { tom: 'info', texto: 'Você se candidatou' };
+  if (motivo) return { tom: 'atencao', texto: 'Não disponível para você' };
+  return { tom: 'ok', texto: 'Você pode se candidatar' };
+}
+
+function CartaoVaga({ vaga, perfil, motivo, jaCandidatou, aoAbrir }: {
+  vaga: VagaAjudante;
+  perfil: PerfilAjudante;
+  motivo: string | null;
+  jaCandidatou: boolean;
+  aoAbrir: () => void;
+}) {
+  const km = distanciaDaVaga(perfil, vaga);
+  const restantes = vaga.quantidade - vaga.selecionados;
+  return (
+    <CartaoOportunidade
+      titulo={vaga.titulo}
+      empresa={vaga.organizacaoNome}
+      local={`${vaga.cidade}/${vaga.uf}`}
+      destaque={{ valor: reais(vaga.remuneracao.valorDiaria), legenda: 'por dia' }}
+      etiquetas={[
+        ...(km !== null ? [`a ${km} km de você`] : []),
+        periodo(vaga),
+        `${vaga.turno.inicio} às ${vaga.turno.fim}`,
+        rotuloDias(vaga.dias),
+        `${restantes} de ${vaga.quantidade} vaga${vaga.quantidade > 1 ? 's' : ''}`,
+      ]}
+      situacao={situacaoNaVaga(motivo, jaCandidatou)}
+      aoAbrir={aoAbrir}
+    />
+  );
+}
+
+function DetalheVaga({ vaga, perfil, motivo, jaCandidatou, ocupado, aoCandidatar, aoFechar, aoVerCandidaturas }: {
   vaga: VagaAjudante;
   perfil: PerfilAjudante;
   motivo: string | null;
   jaCandidatou: boolean;
   ocupado: boolean;
   aoCandidatar: () => void;
+  aoFechar: () => void;
+  aoVerCandidaturas: () => void;
 }) {
   const km = distanciaDaVaga(perfil, vaga);
+  const restantes = vaga.quantidade - vaga.selecionados;
+  const rodape = jaCandidatou ? (
+    <button type="button" onClick={aoVerCandidaturas} className={`${estiloBotao.secundario} w-full`}>Já se candidatou · Ver candidaturas</button>
+  ) : motivo ? (
+    <p className="text-sm font-semibold text-amber-900">{motivo}</p>
+  ) : (
+    <button type="button" disabled={ocupado} onClick={aoCandidatar} className={`${estiloBotao.principal} w-full min-h-14 text-base`}>Tenho interesse</button>
+  );
   return (
-    <li aria-label={vaga.titulo} className="flex flex-col gap-3 border-b border-white/5 py-4 last:border-0">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="break-words font-bold text-white">{vaga.titulo}</p>
-          <p className="text-xs text-slate-400">{vaga.organizacaoNome} · {vaga.cidade}/{vaga.uf}{km !== null ? ` · a ${km} km de você` : ''}</p>
+    <DetalheOportunidade titulo={vaga.titulo} subtitulo={`${vaga.organizacaoNome} · ${vaga.cidade}/${vaga.uf}`} rotuloVoltar="Voltar aos serviços" aoFechar={aoFechar} rodape={rodape}>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-amarelo-claro p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-marinho">Diária</p>
+          <p className="mt-1 text-2xl font-black text-marinho">{reais(vaga.remuneracao.valorDiaria)}</p>
         </div>
-        <Selo tom={motivo ? 'neutro' : 'ok'}>{reais(vaga.remuneracao.valorDiaria)} / dia</Selo>
+        <div className="rounded-2xl bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-600">Você recebe no período</p>
+          <p className="mt-1 text-2xl font-black text-tinta">{reais(vaga.remuneracao.porProfissional)}</p>
+        </div>
       </div>
-      <dl className="grid grid-cols-1 gap-1 text-sm text-slate-300 sm:grid-cols-2">
-        <div><dt className="inline text-slate-500">Período: </dt><dd className="inline">{periodo(vaga)} ({vaga.dias} dia{vaga.dias > 1 ? 's' : ''} de trabalho)</dd></div>
-        <div><dt className="inline text-slate-500">Turno: </dt><dd className="inline">{vaga.turno.inicio} às {vaga.turno.fim} · {vaga.diasDaSemana.map(d => NOME_DIA_CURTO[d]).join(', ')}</dd></div>
-        <div><dt className="inline text-slate-500">Você recebe no período: </dt><dd className="inline font-semibold text-white">{reais(vaga.remuneracao.porProfissional)}</dd></div>
-        <div><dt className="inline text-slate-500">Vagas: </dt><dd className="inline">{vaga.quantidade - vaga.selecionados} de {vaga.quantidade}</dd></div>
-        <div><dt className="inline text-slate-500">Atividades: </dt><dd className="inline">{vaga.funcoes.map(f => NOME_FUNCAO[f] || f).join(', ')}</dd></div>
-        <div><dt className="inline text-slate-500">Alimentação: </dt><dd className="inline">{NOME_ALIMENTACAO_VAGA[vaga.alimentacao] || '—'}</dd></div>
-        <div><dt className="inline text-slate-500">Transporte: </dt><dd className="inline">{NOME_TRANSPORTE_VAGA[vaga.transporte] || '—'}</dd></div>
-        {vaga.epis.length > 0 && (
-          <div><dt className="inline text-slate-500">EPIs: </dt><dd className="inline">{vaga.epis.map(e => NOME_EPI[e] || e).join(', ')} ({vaga.episFornecidos ? 'a empresa fornece' : 'leve os seus'})</dd></div>
-        )}
+      <p className="mt-2 text-xs text-slate-600">O pagamento, por enquanto, é combinado direto com a empresa.</p>
+
+      <dl className="mt-4 rounded-2xl bg-white px-4 shadow-sm">
+        <Info rotulo="Quando">{periodo(vaga)} · {rotuloDias(vaga.dias)} de trabalho</Info>
+        <Info rotulo="Turno">{vaga.turno.inicio} às {vaga.turno.fim} · {vaga.diasDaSemana.map(d => NOME_DIA_CURTO[d]).join(', ')}</Info>
+        <Info rotulo="Atividades">{vaga.funcoes.map(f => NOME_FUNCAO[f] || f).join(', ')}</Info>
+        <Info rotulo="Vagas">{restantes} de {vaga.quantidade}</Info>
+        <Info rotulo="Alimentação">{NOME_ALIMENTACAO_VAGA[vaga.alimentacao] || '—'}</Info>
+        <Info rotulo="Transporte">{NOME_TRANSPORTE_VAGA[vaga.transporte] || '—'}</Info>
+        {vaga.epis.length > 0 && <Info rotulo="EPIs">{vaga.epis.map(e => NOME_EPI[e] || e).join(', ')} ({vaga.episFornecidos ? 'a empresa fornece' : 'leve os seus'})</Info>}
       </dl>
-      {vaga.descricao && <p className="text-sm text-slate-300">{vaga.descricao}</p>}
-      {vaga.requisitos && <p className="text-sm text-slate-300">Requisitos: {vaga.requisitos}</p>}
-      <p className="text-xs text-slate-500">O endereço exato aparece depois da seleção. O pagamento, por enquanto, é combinado direto com a empresa.</p>
-      {jaCandidatou ? (
-        <p className="text-sm font-semibold text-cyan-200">Você já se candidatou. Acompanhe em "Minhas candidaturas".</p>
-      ) : motivo ? (
-        <p className="text-sm text-amber-200">{motivo}</p>
-      ) : (
-        <button type="button" disabled={ocupado} onClick={aoCandidatar} className={estiloBotao.principal}>Tenho interesse</button>
+
+      {(vaga.descricao || vaga.requisitos) && (
+        <div className="mt-4 rounded-2xl bg-white p-4 text-sm text-slate-800 shadow-sm">
+          {vaga.descricao && <p className="whitespace-pre-line">{vaga.descricao}</p>}
+          {vaga.requisitos && <p className={vaga.descricao ? 'mt-3' : ''}><strong>Requisitos:</strong> {vaga.requisitos}</p>}
+        </div>
       )}
-    </li>
+
+      <div className="mt-4 flex items-start gap-3 rounded-2xl border border-dashed border-marinho/40 bg-white p-4">
+        <MapPin size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-marinho" />
+        <p className="text-sm text-slate-800">
+          <strong>Região de {vaga.cidade}/{vaga.uf}</strong>{km !== null ? `, a ${km} km de você` : ''}.
+          <span className="block text-slate-600">O endereço exato aparece depois que a empresa escolher você.</span>
+        </p>
+      </div>
+    </DetalheOportunidade>
   );
 }
 
@@ -99,11 +157,11 @@ function MinhaCandidatura({ c, ocupado, aoResponder }: { c: CandidaturaAjudante;
   }, [servicos, c.vagaId, selecionado]);
   const tom = selecionado ? 'ok' : c.status === 'enviada' ? 'atencao' : 'neutro';
   return (
-    <li aria-label={`Candidatura ${c.vaga.titulo}`} className="flex flex-col gap-3 border-b border-white/5 py-4 last:border-0">
+    <li aria-label={`Candidatura ${c.vaga.titulo}`} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-bold text-white">{c.vaga.titulo}</p>
-          <p className="text-xs text-slate-400">
+          <p className="break-words font-bold text-tinta">{c.vaga.titulo}</p>
+          <p className="text-xs text-slate-600">
             {c.vaga.organizacaoNome} · {c.vaga.cidade}/{c.vaga.uf} · {periodo(c.vaga)} · {c.vaga.turno.inicio} às {c.vaga.turno.fim}
             {c.vaga.valorDiaria !== null ? ` · ${reais(c.vaga.valorDiaria)} / dia` : ''}
           </p>
@@ -112,7 +170,7 @@ function MinhaCandidatura({ c, ocupado, aoResponder }: { c: CandidaturaAjudante;
       </div>
       {c.status === 'selecionada' && <Aviso tom="ok">A empresa escolheu você. Confirme que vai trabalhar nesse serviço.</Aviso>}
       {selecionado && local && (
-        <p className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200">
+        <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800">
           Apresentar-se em: <strong>{local.endereco}</strong>{local.contato ? ` · Contato: ${local.contato}` : ''}
         </p>
       )}
@@ -135,8 +193,12 @@ function MinhaCandidatura({ c, ocupado, aoResponder }: { c: CandidaturaAjudante;
 export default function VagasAjudante() {
   const servicos = useServicosAjudantes();
   const [leitura, setLeitura] = useState<Leitura>({ estado: 'carregando' });
+  const [aba, setAba] = useState<'servicos' | 'candidaturas' | null>(null);
+  const [quando, setQuando] = useState<Quando>('todos');
+  const [ordem, setOrdem] = useState<Ordem>('cedo');
   const [funcao, setFuncao] = useState('');
   const [soAptas, setSoAptas] = useState(false);
+  const [aberta, setAberta] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState<{ tom: 'ok' | 'erro'; texto: string } | null>(null);
 
@@ -156,17 +218,21 @@ export default function VagasAjudante() {
   const vagasFiltradas = useMemo(() => {
     if (leitura.estado !== 'ok' || !leitura.perfil) return [];
     const perfil = leitura.perfil;
-    return leitura.vagas
+    const hoje = dataLocalISO(new Date());
+    const filtradas = leitura.vagas
+      .filter(v => aconteceEm(v, quando, hoje))
       .filter(v => !funcao || (v.funcoes as string[]).includes(funcao))
       .filter(v => !soAptas || motivoDeInelegibilidadeAjudante(perfil, v) === null);
-  }, [leitura, funcao, soAptas]);
+    return ordenarVagas(filtradas, ordem, { distancia: v => distanciaDaVaga(perfil, v), valor: v => v.remuneracao.valorDiaria });
+  }, [leitura, quando, funcao, soAptas, ordem]);
 
-  async function agir(acao: () => Promise<void>, texto: string) {
+  async function agir(acao: () => Promise<void>, texto: string, depois?: () => void) {
     setMensagem(null);
     setOcupado(true);
     try {
       await acao();
       setMensagem({ tom: 'ok', texto });
+      depois?.();
       await carregar();
     } catch (e) {
       setMensagem({ tom: 'erro', texto: mensagemDeErro(e) });
@@ -177,7 +243,7 @@ export default function VagasAjudante() {
 
   const voltar = { para: '/inicio', rotulo: 'Início' };
   const titulo = 'Serviços para ajudante';
-  if (leitura.estado === 'carregando') return <Pagina titulo={titulo} voltar={voltar}><p role="status" className="text-sm text-slate-300">Carregando serviços…</p></Pagina>;
+  if (leitura.estado === 'carregando') return <Pagina titulo={titulo} voltar={voltar}><Carregando texto="Carregando serviços…" /></Pagina>;
   if (leitura.estado === 'erro') {
     return (
       <Pagina titulo={titulo} voltar={voltar}>
@@ -189,7 +255,7 @@ export default function VagasAjudante() {
   if (!leitura.perfil) {
     return (
       <Pagina titulo={titulo} voltar={voltar}>
-        <p className="text-sm text-slate-300">Para ver os serviços, faça primeiro o seu cadastro de prestador: atividades, região, distância e dias em que pode trabalhar.</p>
+        <p className="text-sm text-slate-700">Para ver os serviços, faça primeiro o seu cadastro de prestador: atividades, região, distância e dias em que pode trabalhar.</p>
         <Link to="/perfil/prestador" className={estiloBotao.principal}>Fazer meu cadastro</Link>
       </Pagina>
     );
@@ -199,8 +265,11 @@ export default function VagasAjudante() {
   const candidatou = new Set(candidaturas.map(c => c.vagaId));
   const ativas = candidaturas.filter(c => CANDIDATURA_ATIVA.includes(c.status));
   const encerradas = candidaturas.filter(c => !CANDIDATURA_ATIVA.includes(c.status));
+  const escolhido = ativas.filter(c => c.status === 'selecionada');
+  const abaAtual = aba ?? (escolhido.length > 0 ? 'candidaturas' : 'servicos');
   const emAnalise = perfil.verificacao.status !== 'aprovada';
   const motivoGeral = emAnalise ? motivoDeInelegibilidadeAjudante(perfil, { funcoes: [], localAproximado: null, diasDaSemana: [], turno: { inicio: '00:00', fim: '00:00' } }) : null;
+  const vagaAberta = aberta ? leitura.vagas.find(v => v.id === aberta) ?? null : null;
 
   return (
     <Pagina titulo={titulo} subtitulo="Carga, descarga, conferência e outras atividades. Só aparecem serviços para ajudante." voltar={voltar}>
@@ -211,44 +280,84 @@ export default function VagasAjudante() {
           <Link to="/perfil/prestador" className="font-bold underline">Ver meu cadastro</Link>
         </Aviso>
       )}
+      {escolhido.length > 0 && abaAtual !== 'candidaturas' && (
+        <Aviso tom="ok">
+          A empresa escolheu você em {escolhido.length === 1 ? 'um serviço' : `${escolhido.length} serviços`}.{' '}
+          <button type="button" onClick={() => setAba('candidaturas')} className="font-bold underline">Confirmar presença</button>
+        </Aviso>
+      )}
 
-      <Secao titulo="Minhas candidaturas">
-        {ativas.length === 0 && encerradas.length === 0 && <p className="text-sm text-slate-300">Você ainda não se candidatou.</p>}
-        {ativas.length > 0 && (
-          <ul>
-            {ativas.map(c => (
-              <MinhaCandidatura key={c.id} c={c} ocupado={ocupado}
-                aoResponder={r => void agir(() => servicos.responderCandidatura(c.vagaId, r), r === 'confirmar' ? 'Presença confirmada. Bom trabalho!' : 'Você desistiu do serviço.')} />
-            ))}
-          </ul>
-        )}
-        {encerradas.length > 0 && (
-          <details className="mt-2 text-sm text-slate-300">
-            <summary className="min-h-11 cursor-pointer py-2 font-semibold">Encerradas ({encerradas.length})</summary>
-            <ul>{encerradas.map(c => <MinhaCandidatura key={c.id} c={c} ocupado={ocupado} aoResponder={() => undefined} />)}</ul>
-          </details>
-        )}
-      </Secao>
+      <Abas<'servicos' | 'candidaturas'>
+        rotulo="Serviços e candidaturas"
+        ativa={abaAtual}
+        aoTrocar={setAba}
+        abas={[
+          { id: 'servicos', rotulo: 'Serviços', contagem: vagasFiltradas.length },
+          { id: 'candidaturas', rotulo: 'Candidaturas', contagem: ativas.length, alerta: escolhido.length > 0 },
+        ]}
+      />
 
-      <Secao titulo="Serviços abertos">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <Selecao nome="filtroFuncao" rotulo="Atividade" valor={funcao} aoMudar={setFuncao}
-            opcoes={[{ valor: '', rotulo: 'Todas' }, ...FUNCOES_PRESTADOR.map(f => ({ valor: f, rotulo: NOME_FUNCAO[f] }))]} />
-          <label className="flex min-h-12 items-center gap-2 text-sm text-slate-200">
-            <input type="checkbox" checked={soAptas} onChange={e => setSoAptas(e.target.checked)} className="h-5 w-5" />
-            Só os que posso me candidatar
-          </label>
-        </div>
-        {vagasFiltradas.length === 0 && <p className="text-sm text-slate-300">Nenhum serviço aberto com esses filtros agora.</p>}
-        {vagasFiltradas.length > 0 && (
-          <ul>
-            {vagasFiltradas.map(v => (
-              <CartaoVaga key={v.id} vaga={v} perfil={perfil} motivo={motivoDeInelegibilidadeAjudante(perfil, v)} jaCandidatou={candidatou.has(v.id)} ocupado={ocupado}
-                aoCandidatar={() => void agir(() => servicos.candidatar(v.id), `Candidatura enviada para "${v.titulo}". A empresa vai analisar.`)} />
-            ))}
-          </ul>
-        )}
-      </Secao>
+      {abaAtual === 'servicos' && (
+        <PainelAba id="servicos">
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <Chips<Quando> rotulo="Quando" opcoes={OPCOES_QUANDO} valor={quando} aoMudar={setQuando} />
+            <Chips<Ordem> rotulo="Ordenar por" opcoes={(['cedo', 'perto', 'valor'] as Ordem[]).map(o => ({ valor: o, rotulo: NOME_ORDEM[o] }))} valor={ordem} aoMudar={setOrdem} />
+            <Selecao nome="filtroFuncao" rotulo="Atividade" valor={funcao} aoMudar={setFuncao}
+              opcoes={[{ valor: '', rotulo: 'Todas' }, ...FUNCOES_PRESTADOR.map(f => ({ valor: f, rotulo: NOME_FUNCAO[f] }))]} />
+            <Marcacao nome="soAptas" rotulo="Só os que posso me candidatar" marcado={soAptas} aoMudar={setSoAptas} />
+          </div>
+          {vagasFiltradas.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
+              <p className="font-bold text-tinta">Nenhum serviço aberto com esses filtros agora.</p>
+              <p className="mt-1 text-sm text-slate-600">Tente outra data ou atividade. Avisamos quando surgir um serviço perto de você.</p>
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-3" aria-label="Serviços abertos">
+              {vagasFiltradas.map(v => (
+                <CartaoVaga key={v.id} vaga={v} perfil={perfil} motivo={motivoDeInelegibilidadeAjudante(perfil, v)} jaCandidatou={candidatou.has(v.id)} aoAbrir={() => setAberta(v.id)} />
+              ))}
+            </ul>
+          )}
+        </PainelAba>
+      )}
+
+      {abaAtual === 'candidaturas' && (
+        <PainelAba id="candidaturas">
+          {ativas.length === 0 && encerradas.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
+              <p className="font-bold text-tinta">Você ainda não se candidatou.</p>
+              <button type="button" onClick={() => setAba('servicos')} className={`${estiloBotao.principal} mt-4`}>Ver serviços abertos</button>
+            </div>
+          )}
+          {ativas.length > 0 && (
+            <ul className="flex flex-col gap-3">
+              {ativas.map(c => (
+                <MinhaCandidatura key={c.id} c={c} ocupado={ocupado}
+                  aoResponder={r => void agir(() => servicos.responderCandidatura(c.vagaId, r), r === 'confirmar' ? 'Presença confirmada. Bom trabalho!' : 'Você desistiu do serviço.')} />
+              ))}
+            </ul>
+          )}
+          {encerradas.length > 0 && (
+            <details className="rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700">
+              <summary className="min-h-12 cursor-pointer py-3 font-semibold">Encerradas ({encerradas.length})</summary>
+              <ul className="flex flex-col gap-3 pb-4">{encerradas.map(c => <MinhaCandidatura key={c.id} c={c} ocupado={ocupado} aoResponder={() => undefined} />)}</ul>
+            </details>
+          )}
+        </PainelAba>
+      )}
+
+      {vagaAberta && (
+        <DetalheVaga
+          vaga={vagaAberta}
+          perfil={perfil}
+          motivo={motivoDeInelegibilidadeAjudante(perfil, vagaAberta)}
+          jaCandidatou={candidatou.has(vagaAberta.id)}
+          ocupado={ocupado}
+          aoFechar={() => setAberta(null)}
+          aoVerCandidaturas={() => { setAberta(null); setAba('candidaturas'); }}
+          aoCandidatar={() => void agir(() => servicos.candidatar(vagaAberta.id), `Candidatura enviada para "${vagaAberta.titulo}". A empresa vai analisar.`, () => setAberta(null))}
+        />
+      )}
     </Pagina>
   );
 }

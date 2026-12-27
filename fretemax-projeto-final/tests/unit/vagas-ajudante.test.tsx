@@ -271,25 +271,50 @@ describe('feed de serviços para ajudante', () => {
     expect(estado.ajudantes.feedVagasAjudante).not.toHaveBeenCalled();
   });
 
-  it('apto: vê diária, quanto recebe e a distância; "Tenho interesse" envia; inapto vê o motivo', async () => {
+  it('apto: o cartão resume diária, distância e vagas; o detalhe mostra tudo e "Tenho interesse" envia; inapto vê o motivo', async () => {
     estado.ajudantes.feedVagasAjudante.mockResolvedValue([vaga(), vaga({ id: 'vaga_2', titulo: 'Operar empilhadeira', funcoes: ['empilhadeira'] })]);
     estado.ajudantes.candidatar.mockResolvedValue(undefined);
     abrir('/vagas/ajudante');
     const cartao = await screen.findByRole('listitem', { name: 'Descarga no CD' });
-    expect(within(cartao).getByText(/R\$\s?150,00 \/ dia/)).toBeTruthy();
-    expect(within(cartao).getByText(/R\$\s?1\.050,00/)).toBeTruthy();
-    expect(within(cartao).getByText(/a 1 km de você/)).toBeTruthy();
-    expect(within(cartao).getByText(/Bota de segurança \(a empresa fornece\)/)).toBeTruthy();
-    expect(within(cartao).getByText('2 de 3')).toBeTruthy();
+    // Cartão (etapa UX-3): resumo, sem botão de candidatura.
+    expect(within(cartao).getByText(/R\$\s?150,00/)).toBeTruthy();
+    expect(within(cartao).getByText('por dia')).toBeTruthy();
+    expect(within(cartao).getByText('a 1 km de você')).toBeTruthy();
+    expect(within(cartao).getByText('2 de 3 vagas')).toBeTruthy();
+    expect(within(cartao).getByText('Você pode se candidatar')).toBeTruthy();
+    expect(within(cartao).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
     const inapto = screen.getByRole('listitem', { name: 'Operar empilhadeira' });
-    expect(within(inapto).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
-    expect(within(inapto).getByText(/Esta vaga pede: Operador de empilhadeira/)).toBeTruthy();
-    fireEvent.click(within(cartao).getByRole('button', { name: 'Tenho interesse' }));
+    expect(within(inapto).getByText('Não disponível para você')).toBeTruthy();
+
+    // Detalhe do inapto: o motivo no lugar do botão.
+    fireEvent.click(within(inapto).getByRole('button'));
+    let detalhe = await screen.findByRole('dialog', { name: 'Operar empilhadeira' });
+    expect(within(detalhe).getByText(/Esta vaga pede: Operador de empilhadeira/)).toBeTruthy();
+    expect(within(detalhe).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
+    fireEvent.click(within(detalhe).getByRole('button', { name: /Voltar aos serviços/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // Detalhe do apto: quanto recebe, EPIs, local aproximado e o botão.
+    fireEvent.click(within(cartao).getByRole('button'));
+    detalhe = await screen.findByRole('dialog', { name: 'Descarga no CD' });
+    expect(within(detalhe).getByText(/R\$\s?1\.050,00/)).toBeTruthy();
+    expect(within(detalhe).getByText(/Bota de segurança \(a empresa fornece\)/)).toBeTruthy();
+    expect(within(detalhe).getByText(/O endereço exato aparece depois que a empresa escolher você/)).toBeTruthy();
+    fireEvent.click(within(detalhe).getByRole('button', { name: 'Tenho interesse' }));
     await waitFor(() => expect(estado.ajudantes.candidatar).toHaveBeenCalledWith('vaga_1'));
     expect(await screen.findByText(/Candidatura enviada para "Descarga no CD"/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('filtros: por atividade e só os que posso me candidatar', async () => {
+  it('Esc fecha o detalhe', async () => {
+    abrir('/vagas/ajudante');
+    fireEvent.click(within(await screen.findByRole('listitem', { name: 'Descarga no CD' })).getByRole('button'));
+    await screen.findByRole('dialog', { name: 'Descarga no CD' });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('filtros: por atividade, só os que posso me candidatar e por data', async () => {
     estado.ajudantes.feedVagasAjudante.mockResolvedValue([vaga(), vaga({ id: 'vaga_2', titulo: 'Operar empilhadeira', funcoes: ['empilhadeira'] })]);
     abrir('/vagas/ajudante');
     await screen.findByRole('listitem', { name: 'Descarga no CD' });
@@ -299,30 +324,40 @@ describe('feed de serviços para ajudante', () => {
     fireEvent.change(screen.getByLabelText('Atividade'), { target: { value: 'empilhadeira' } });
     expect(screen.queryByRole('listitem', { name: 'Descarga no CD' })).toBeNull();
     expect(screen.getByRole('listitem', { name: 'Operar empilhadeira' })).toBeTruthy();
+    // As vagas de exemplo começam daqui a alguns dias: "Hoje" não mostra nenhuma.
+    fireEvent.click(screen.getByRole('button', { name: 'Hoje' }));
+    expect(screen.getByText('Nenhum serviço aberto com esses filtros agora.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Qualquer data' }));
+    expect(screen.getByRole('listitem', { name: 'Operar empilhadeira' })).toBeTruthy();
   });
 
   it('em análise: vê os serviços com o aviso, sem botão de candidatura', async () => {
     estado.ajudantes.meuPerfilAjudante.mockResolvedValue(perfil({ verificacao: { status: 'pendente' } }));
     abrir('/vagas/ajudante');
-    await screen.findByRole('listitem', { name: 'Descarga no CD' });
-    // O aviso geral e o motivo no cartão dizem a mesma coisa.
-    expect(screen.getAllByText(/ainda está em análise pela Torre/).length).toBeGreaterThan(0);
+    const cartao = await screen.findByRole('listitem', { name: 'Descarga no CD' });
+    expect(screen.getByText(/ainda está em análise pela Torre/)).toBeTruthy();
+    fireEvent.click(within(cartao).getByRole('button'));
+    const detalhe = await screen.findByRole('dialog', { name: 'Descarga no CD' });
+    expect(within(detalhe).getByText(/ainda está em análise pela Torre/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
   });
 
-  it('selecionado: vê o endereço, confirma e pode desistir com confirmação', async () => {
+  it('selecionado: abre em "Minhas candidaturas", vê o endereço, confirma e pode desistir com confirmação', async () => {
     estado.ajudantes.minhasCandidaturasAjudante.mockResolvedValue([candidatura({ status: 'selecionada' })]);
     estado.ajudantes.lerLocalDaVagaAjudante.mockResolvedValue({ endereco: 'Rua do CD, 100', contato: 'Portaria' });
     estado.ajudantes.responderCandidatura.mockResolvedValue(undefined);
     abrir('/vagas/ajudante');
     const minha = await screen.findByRole('listitem', { name: 'Candidatura Descarga no CD' });
+    expect(screen.getByRole('tab', { name: /Candidaturas/ }).getAttribute('aria-selected')).toBe('true');
     expect(await within(minha).findByText('Rua do CD, 100')).toBeTruthy();
-    expect(within(screen.getByRole('listitem', { name: 'Descarga no CD' })).getByText(/Você já se candidatou/)).toBeTruthy();
     fireEvent.click(within(minha).getByRole('button', { name: 'Desistir' }));
     expect(estado.ajudantes.responderCandidatura).not.toHaveBeenCalled();
     fireEvent.click(within(minha).getByRole('button', { name: 'Voltar' }));
     fireEvent.click(within(minha).getByRole('button', { name: 'Confirmar' }));
     await waitFor(() => expect(estado.ajudantes.responderCandidatura).toHaveBeenCalledWith('vaga_1', 'confirmar'));
+    // Na aba de serviços, a vaga aparece como já candidatada.
+    fireEvent.click(screen.getByRole('tab', { name: /Serviços/ }));
+    expect(within(screen.getByRole('listitem', { name: 'Descarga no CD' })).getByText('Você se candidatou')).toBeTruthy();
   });
 });
 

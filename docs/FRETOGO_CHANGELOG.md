@@ -49,3 +49,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #34 (docs) | Auditoria das regras pós-Grupo 1, telas da PX × FRETOGO e sequência R0 → G2 → G3 → G4 → E4 a E7 | aberto |
 | #5 | Cadastro único: dados, autorização, regras e 8 funções (mesclado em 27/12) | mesclado |
 | E4-0 | Ambiente de demonstração local (emuladores + dados fictícios + tour visual) e correção da tela de carregamento infinita do `/motorista` | aberto |
+| UX-3 | Áreas logadas no novo padrão: casca com menu inferior por atividade, tema claro da marca nas telas novas, FTI só nas rotas antigas, `/inicio` com prioridade e feeds do ajudante e do motorista sem veículo com abas, filtros e detalhe (X1 a X4) | aberto |

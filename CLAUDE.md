@@ -184,3 +184,11 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Limitações: sem Realtime Database emulado (presença antiga) e sem chave do Google Maps (mapas mostram aviso). O `firebase.json` continua sem `storage`.
 - Por que existe: os previews da Vercel usam o Firebase de produção (regras de bloqueio total publicadas e só as funções já mescladas), então não mostram os fluxos novos. Recomendação registrada: projeto Firebase de homologação para os previews (decisão do responsável).
 
+## Áreas logadas no novo padrão (UX-3)
+- Toda tela dentro do `ContaLayout` passa pela casca `src/components/AreaLogada.tsx` (fundo `bg-nevoa`, menu inferior quando a área tem um). Menus por área em `menuDaArea` (`src/lib/navegacaoConta.ts`): ajudante, motorista sem veículo, frotas da pessoa e empresa (até 5 itens, sempre começando por Início). Tela nova de uma atividade: incluir o caminho ali e em `tests/unit/navegacao-conta.test.ts`.
+- `src/pages/empresa/ui.tsx` agora é o tema claro da marca (mesma API: `Pagina`, `Secao`, `Aviso`, `Selo`, `Campo`, `Selecao`, `Marcacao`, `estiloBotao`). Não voltar a usar classes do tema escuro (`bg-slate-900`, `text-cyan-*`, `text-white/..`) nas telas novas.
+- O botão "FTI Online" só aparece em `/cliente`, `/motorista` e `/admin` (`mostrarSeloFTI`); o assistente de verdade é da E6. Essas três telas mantêm o visual antigo até serem tocadas.
+- `/inicio`: atividades e empresas primeiro; "Contratar frete" e "Trabalhar com o FRETOGO" ficam em "Outras opções" (`separarGruposDoInicio`, `src/lib/conta.ts`).
+- Feeds de contratação por período (ajudante e motorista sem veículo) usam `src/components/oportunidades/Feed.tsx`: `Abas`/`PainelAba`, `Chips`, `CartaoOportunidade` (resumo, abre o detalhe) e `DetalheOportunidade` (tela cheia por portal no `body`, Esc fecha, botão de ação fixo no rodapé). Filtros de data e ordem em `src/lib/feedOportunidades.ts` (data local, nunca UTC). A candidatura acontece só no detalhe.
+- O tour (`scripts/demo-tour.mjs`) aceita `#detalhe` numa rota de feed para capturar o detalhe aberto.
+

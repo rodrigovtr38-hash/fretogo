@@ -56,15 +56,15 @@ function FotoCnh({ foto, aoMudar }: { foto: DocumentoEnviado | null; aoMudar: (d
   }
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-semibold text-slate-200">Foto da CNH (frente e verso, ou o PDF da CNH digital)</label>
+      <label htmlFor={id} className="text-sm font-semibold text-slate-800">Foto da CNH (frente e verso, ou o PDF da CNH digital)</label>
       <input id={id} ref={entrada} type="file" accept={TIPOS_ARQUIVO_DOCUMENTO.join(',')} disabled={enviando} onChange={e => void escolher(e.target.files?.[0])}
-        className="min-h-12 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-600 file:px-3 file:py-2 file:font-bold file:text-white" />
-      <p className="text-xs text-slate-400">Só a equipe de análise vê. A empresa vê apenas a categoria e a validade.</p>
-      {enviando && <p role="status" className="text-sm text-cyan-200">Enviando foto…</p>}
+        className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 file:mr-3 file:rounded-lg file:border-0 file:bg-amarelo file:px-3 file:py-2 file:font-bold file:text-marinho" />
+      <p className="text-xs text-slate-600">Só a equipe de análise vê. A empresa vê apenas a categoria e a validade.</p>
+      {enviando && <p role="status" className="text-sm text-marinho">Enviando foto…</p>}
       {foto && (
-        <p className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm">
-          <span className="truncate text-white">{foto.nomeArquivo}</span>
-          <button type="button" onClick={() => aoMudar(null)} className="min-h-11 shrink-0 px-3 text-xs font-bold text-slate-300">Tirar</button>
+        <p className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm">
+          <span className="truncate text-tinta">{foto.nomeArquivo}</span>
+          <button type="button" onClick={() => aoMudar(null)} className="min-h-11 shrink-0 px-3 text-xs font-bold text-slate-700">Tirar</button>
         </p>
       )}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
@@ -94,7 +94,7 @@ export default function PerfilMotoristaSemVeiculo() {
   useEffect(() => { void carregar(); }, [carregar]);
 
   const voltar = { para: '/inicio', rotulo: 'Início' };
-  if (leitura.estado === 'carregando') return <Pagina titulo="Motorista para dirigir veículo de empresa" voltar={voltar}><p role="status" className="text-sm text-slate-300">Carregando…</p></Pagina>;
+  if (leitura.estado === 'carregando') return <Pagina titulo="Motorista para dirigir veículo de empresa" voltar={voltar}><p role="status" className="text-sm text-slate-700">Carregando…</p></Pagina>;
   if (leitura.estado === 'erro') {
     return (
       <Pagina titulo="Motorista para dirigir veículo de empresa" voltar={voltar}>
@@ -164,7 +164,7 @@ export default function PerfilMotoristaSemVeiculo() {
             <Campo rotulo="Anos de experiência como motorista profissional" name="experienciaAnos" inputMode="numeric" value={f.experienciaAnos}
               onChange={e => mudar('experienciaAnos')(e.target.value)} ajuda={mostrar('experienciaAnos')} aria-invalid={Boolean(mostrar('experienciaAnos'))} />
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm font-semibold text-slate-200">Veículos que você já dirigiu</legend>
+              <legend className="mb-1 text-sm font-semibold text-slate-800">Veículos que você já dirigiu</legend>
               {ORDEM_CATEGORIAS.map((c: CategoriaVeiculo) => (
                 <Marcacao key={c} nome={`exp_${c}`} rotulo={NOME_CATEGORIA[c]} marcado={f.categoriasExperiencia.includes(c)}
                   aoMudar={m => setF(a => ({ ...a, categoriasExperiencia: alternar(a.categoriasExperiencia, c, m) }))} />
@@ -182,7 +182,7 @@ export default function PerfilMotoristaSemVeiculo() {
             {mostrar('uf') && <Aviso tom="erro">{mostrar('uf')}</Aviso>}
             <Campo rotulo="Até quantos km aceita viajar" name="raioKm" inputMode="numeric" value={f.raioKm} onChange={e => mudar('raioKm')(e.target.value)} ajuda={mostrar('raioKm')} />
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm font-semibold text-slate-200">Dias em que pode trabalhar</legend>
+              <legend className="mb-1 text-sm font-semibold text-slate-800">Dias em que pode trabalhar</legend>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {DIAS_SEMANA.map((d: DiaSemana) => (
                   <Marcacao key={d} nome={`dia_${d}`} rotulo={NOME_DIA[d]} marcado={f.dias.includes(d)} aoMudar={m => setF(a => ({ ...a, dias: alternar(a.dias, d, m) }))} />

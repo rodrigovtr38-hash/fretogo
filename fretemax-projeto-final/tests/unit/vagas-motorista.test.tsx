@@ -257,16 +257,26 @@ describe('feed de vagas de motorista', () => {
     expect(estado.vagas.feedVagasMotorista).not.toHaveBeenCalled();
   });
 
-  it('apto: "Tenho interesse" envia a candidatura; inapto vê o motivo', async () => {
+  it('apto: cartão com CNH e veículo; no detalhe, "Tenho interesse" envia; inapto vê o motivo', async () => {
     estado.vagas.feedVagasMotorista.mockResolvedValue([vaga(), vaga({ id: 'vaga_2', titulo: 'Vaga com 10 anos', experienciaMinimaAnos: 10 })]);
     estado.vagas.candidatar.mockResolvedValue(undefined);
     abrir('/vagas/motorista');
     const apta = await screen.findByRole('listitem', { name: 'Motorista de carreta SP-PR' });
     const inapta = screen.getByRole('listitem', { name: 'Vaga com 10 anos' });
-    expect(within(inapta).getByText(/pede 10 ano/)).toBeTruthy();
-    expect(within(inapta).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
-    expect(within(apta).getByText(/endereço aparece depois da seleção/)).toBeTruthy();
-    fireEvent.click(within(apta).getByRole('button', { name: 'Tenho interesse' }));
+    expect(within(apta).getByText('Você pode se candidatar')).toBeTruthy();
+    expect(within(inapta).getByText('Não disponível para você')).toBeTruthy();
+    expect(within(apta).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
+
+    fireEvent.click(within(inapta).getByRole('button'));
+    let detalhe = await screen.findByRole('dialog', { name: 'Vaga com 10 anos' });
+    expect(within(detalhe).getByText(/pede 10 ano/)).toBeTruthy();
+    expect(within(detalhe).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
+    fireEvent.click(within(detalhe).getByRole('button', { name: /Voltar às vagas/ }));
+
+    fireEvent.click(within(apta).getByRole('button'));
+    detalhe = await screen.findByRole('dialog', { name: 'Motorista de carreta SP-PR' });
+    expect(within(detalhe).getByText(/O endereço exato aparece depois que a empresa escolher você/)).toBeTruthy();
+    fireEvent.click(within(detalhe).getByRole('button', { name: 'Tenho interesse' }));
     await waitFor(() => expect(estado.vagas.candidatar).toHaveBeenCalledWith('vaga_1'));
     expect(await screen.findByText(/Candidatura enviada/)).toBeTruthy();
 
@@ -296,8 +306,9 @@ describe('feed de vagas de motorista', () => {
     fireEvent.click(within(item2).getByRole('button', { name: 'Desistir' }));
     fireEvent.click(within(item2).getByRole('button', { name: 'Confirmar desistência' }));
     await waitFor(() => expect(estado.vagas.responderCandidatura).toHaveBeenCalledWith('vaga_1', 'desistir'));
-    // Já candidatado: o cartão da vaga não oferece outra candidatura.
-    expect(screen.getByText(/Você já se candidatou/)).toBeTruthy();
+    // Já candidatado: na aba de vagas, o cartão mostra a candidatura.
+    fireEvent.click(screen.getByRole('tab', { name: /^Vagas/ }));
+    expect(within(screen.getByRole('listitem', { name: 'Motorista de carreta SP-PR' })).getByText('Você se candidatou')).toBeTruthy();
   });
 });
 

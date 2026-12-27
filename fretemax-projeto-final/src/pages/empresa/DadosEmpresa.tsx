@@ -30,9 +30,9 @@ import { CAPACIDADES, INFO_CAPACIDADE } from '../../lib/capacidades';
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string | null }) {
   return (
-    <div className="flex flex-col gap-0.5 border-b border-white/5 py-2 last:border-0 sm:flex-row sm:justify-between sm:gap-4">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">{rotulo}</dt>
-      <dd className="break-words text-sm text-white sm:text-right">{valor || 'Não informado'}</dd>
+    <div className="flex flex-col gap-0.5 border-b border-slate-200 py-2 last:border-0 sm:flex-row sm:justify-between sm:gap-4">
+      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">{rotulo}</dt>
+      <dd className="break-words text-sm text-tinta sm:text-right">{valor || 'Não informado'}</dd>
     </div>
   );
 }
@@ -61,7 +61,7 @@ export default function DadosEmpresa({ modo }: { modo: 'ver' | 'editar' }) {
     if (!podeEditar) {
       return (
         <Pagina titulo="Configurações" voltar={voltar}>
-          <p className="text-sm text-slate-300">Seu papel nesta empresa não permite editar os dados. Fale com um dono ou gestor.</p>
+          <p className="text-sm text-slate-700">Seu papel nesta empresa não permite editar os dados. Fale com um dono ou gestor.</p>
         </Pagina>
       );
     }
@@ -79,7 +79,7 @@ export default function DadosEmpresa({ modo }: { modo: 'ver' | 'editar' }) {
     };
     return (
       <Pagina titulo="Configurações" subtitulo="Dados, módulos e como a empresa atua." voltar={voltar}>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-slate-600">
           {org.tipoDocumento} {formatarDocumento(org.tipoDocumento, org.documento)}. O documento não pode ser alterado.
         </p>
         {salvo && <Aviso tom="ok">Alterações salvas.</Aviso>}
@@ -94,14 +94,14 @@ export default function DadosEmpresa({ modo }: { modo: 'ver' | 'editar' }) {
       <Secao titulo="Verificação">
         <div className="flex flex-col gap-3">
           <Selo tom={situacao.tom}>{situacao.rotulo}</Selo>
-          <p className="text-sm text-slate-300">{situacao.texto}</p>
-          {org.verificacao.motivo && <p className="text-sm text-slate-300">Motivo: {org.verificacao.motivo}</p>}
+          <p className="text-sm text-slate-700">{situacao.texto}</p>
+          {org.verificacao.motivo && <p className="text-sm text-slate-700">Motivo: {org.verificacao.motivo}</p>}
           {(org.verificacao.status === 'pendente' || org.verificacao.status === 'recusada') && (
             org.verificacao.emAnalise
-              ? <p className="text-sm text-slate-300">Documentos enviados. A Torre está analisando.</p>
+              ? <p className="text-sm text-slate-700">Documentos enviados. A Torre está analisando.</p>
               : temPermissaoOrganizacao(org.meuPapel, 'verificacao.solicitar')
                 ? <EnvioDocumentos alvo={{ tipo: 'organizacao', id: orgId }} aoEnviar={recarregar} />
-                : <p className="text-xs text-slate-400">Um dono ou gestor pode enviar os documentos da empresa.</p>
+                : <p className="text-xs text-slate-600">Um dono ou gestor pode enviar os documentos da empresa.</p>
           )}
         </div>
       </Secao>

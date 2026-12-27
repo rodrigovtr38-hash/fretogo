@@ -41,11 +41,11 @@ function LinhaMembro({ membro, org, uid, ocupado, aoAgir }: {
   const temAcoes = acoes.papeis.length > 0 || acoes.suspender || acoes.reativar || acoes.remover;
 
   return (
-    <li aria-label={nome} className="flex flex-col gap-3 border-b border-white/5 py-4 last:border-0">
+    <li aria-label={nome} className="flex flex-col gap-3 border-b border-slate-200 py-4 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-bold text-white">{nome}{membro.uid === uid ? ' (você)' : ''}</p>
-          {membro.email && membro.nome && <p className="break-all text-xs text-slate-400">{membro.email}</p>}
+          <p className="break-words font-bold text-tinta">{nome}{membro.uid === uid ? ' (você)' : ''}</p>
+          {membro.email && membro.nome && <p className="break-all text-xs text-slate-600">{membro.email}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Selo>{nomePapel(membro.papel)}</Selo>
@@ -187,7 +187,7 @@ function Equipe({ org }: { org: DadosOrganizacao }) {
       {mensagem && <Aviso tom={mensagem.tom}>{mensagem.texto}</Aviso>}
       <AdicionarMembro org={org} aoAdicionar={aoAdicionar} />
       <Secao titulo="Pessoas na equipe">
-        {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-300">Carregando equipe...</p>}
+        {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-700">Carregando equipe...</p>}
         {lista.estado === 'erro' && (
           <div className="flex flex-col gap-3">
             <Aviso tom="erro">{lista.mensagem}</Aviso>
@@ -215,7 +215,7 @@ export default function EquipeEmpresa() {
   if (!temPermissaoOrganizacao(org.meuPapel, 'membros.ver')) {
     return (
       <Pagina titulo="Minha equipe" voltar={voltar}>
-        <p className="text-sm text-slate-300">Seu papel nesta empresa não permite ver a equipe. Fale com um dono ou gestor.</p>
+        <p className="text-sm text-slate-700">Seu papel nesta empresa não permite ver a equipe. Fale com um dono ou gestor.</p>
       </Pagina>
     );
   }

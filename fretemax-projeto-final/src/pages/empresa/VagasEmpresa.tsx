@@ -133,7 +133,7 @@ function FormularioPublicacao({ org, veiculos, aoPublicar, aoCancelar }: {
           <Marcacao nome="exigeEar" rotulo="Exigir EAR na CNH" descricao="Observação de quem exerce atividade remunerada como motorista." marcado={f.exigeEar} aoMudar={m => setF(a => ({ ...a, exigeEar: m }))} />
         </div>
       </Secao>
-      <p className="text-xs text-slate-400">O valor e a forma de pagamento ainda são combinados direto com o motorista; a cobrança pelo FRETOGO entra em uma etapa futura.</p>
+      <p className="text-xs text-slate-600">O valor e a forma de pagamento ainda são combinados direto com o motorista; a cobrança pelo FRETOGO entra em uma etapa futura.</p>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="submit" disabled={enviando} className={estiloBotao.principal}>{enviando ? 'Publicando…' : 'Publicar vaga'}</button>
@@ -153,15 +153,15 @@ function Candidato({ c, podeDecidir, vagaAberta, ocupado, aoDecidir }: {
   const p = c.perfil;
   const tom = c.status === 'selecionada' || c.status === 'confirmada' ? 'ok' : c.status === 'enviada' ? 'atencao' : 'neutro';
   return (
-    <li aria-label={`Candidato ${p.nome || ''}`} className="flex flex-col gap-2 border-b border-white/5 py-3 last:border-0">
+    <li aria-label={`Candidato ${p.nome || ''}`} className="flex flex-col gap-2 border-b border-slate-200 py-3 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-semibold text-white">{p.nome || 'Motorista'}</p>
-          <p className="text-xs text-slate-400">
+          <p className="break-words font-semibold text-tinta">{p.nome || 'Motorista'}</p>
+          <p className="text-xs text-slate-600">
             CNH {p.cnhCategoria}{p.ear ? ' com EAR' : ''} · {p.experienciaAnos} ano(s) de experiência{p.cidade ? ` · ${p.cidade}/${p.uf}` : ''}
           </p>
-          {p.categoriasExperiencia.length > 0 && <p className="text-xs text-slate-400">Já dirigiu: {p.categoriasExperiencia.map(x => NOME_CATEGORIA[x] || x).join(', ')}</p>}
-          {p.apresentacao && <p className="mt-1 text-sm text-slate-300">{p.apresentacao}</p>}
+          {p.categoriasExperiencia.length > 0 && <p className="text-xs text-slate-600">Já dirigiu: {p.categoriasExperiencia.map(x => NOME_CATEGORIA[x] || x).join(', ')}</p>}
+          {p.apresentacao && <p className="mt-1 text-sm text-slate-700">{p.apresentacao}</p>}
         </div>
         <Selo tom={tom}>{NOME_STATUS_CANDIDATURA[c.status]}</Selo>
       </div>
@@ -201,12 +201,12 @@ function CartaoVaga({ vaga, org, podeGerir, ocupado, aoAgir }: {
   useEffect(() => { if (aberta) void carregarCandidatos(); }, [aberta, carregarCandidatos, vaga.selecionados, vaga.candidatos, vaga.status]);
 
   return (
-    <li aria-label={vaga.titulo} className="flex flex-col gap-3 border-b border-white/5 py-4 last:border-0">
+    <li aria-label={vaga.titulo} className="flex flex-col gap-3 border-b border-slate-200 py-4 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-bold text-white">{vaga.titulo}</p>
-          <p className="text-xs text-slate-400">{vaga.cidade}/{vaga.uf} · {periodo(vaga)} · {vaga.horario.inicio} às {vaga.horario.fim}</p>
-          <p className="text-xs text-slate-400">{NOME_CATEGORIA[vaga.veiculo.categoria]} · CNH {vaga.cnhExigida} · {vaga.selecionados} de {vaga.quantidade} selecionado(s) · {vaga.candidatos} candidatura(s)</p>
+          <p className="break-words font-bold text-tinta">{vaga.titulo}</p>
+          <p className="text-xs text-slate-600">{vaga.cidade}/{vaga.uf} · {periodo(vaga)} · {vaga.horario.inicio} às {vaga.horario.fim}</p>
+          <p className="text-xs text-slate-600">{NOME_CATEGORIA[vaga.veiculo.categoria]} · CNH {vaga.cnhExigida} · {vaga.selecionados} de {vaga.quantidade} selecionado(s) · {vaga.candidatos} candidatura(s)</p>
         </div>
         <Selo tom={vaga.status === 'aberta' ? 'ok' : vaga.status === 'cancelada' ? 'neutro' : 'atencao'}>{NOME_STATUS_VAGA[vaga.status]}</Selo>
       </div>
@@ -221,10 +221,10 @@ function CartaoVaga({ vaga, org, podeGerir, ocupado, aoAgir }: {
         )}
       </div>
       {aberta && (
-        <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-2">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-2">
           {erro && <Aviso tom="erro">{erro}</Aviso>}
-          {!erro && candidatos === null && <p role="status" className="py-2 text-sm text-slate-300">Carregando candidatos…</p>}
-          {candidatos !== null && candidatos.length === 0 && <p className="py-2 text-sm text-slate-300">Ainda não há candidatos.</p>}
+          {!erro && candidatos === null && <p role="status" className="py-2 text-sm text-slate-700">Carregando candidatos…</p>}
+          {candidatos !== null && candidatos.length === 0 && <p className="py-2 text-sm text-slate-700">Ainda não há candidatos.</p>}
           {candidatos !== null && candidatos.length > 0 && (
             <ul>
               {candidatos.map(c => (
@@ -283,7 +283,7 @@ function Conteudo({ org }: { org: DadosOrganizacao }) {
   if (!c.contrataMotorista) {
     return (
       <>
-        <p className="text-sm text-slate-300">Esta empresa não tem a opção "Contratar motorista para dirigir os veículos da empresa".</p>
+        <p className="text-sm text-slate-700">Esta empresa não tem a opção "Contratar motorista para dirigir os veículos da empresa".</p>
         {temPermissaoOrganizacao(org.meuPapel, 'org.editar') && <Link to={`/empresa/${org.id}/dados`} className={estiloBotao.secundario}>Ativar nos dados da empresa</Link>}
       </>
     );
@@ -311,11 +311,11 @@ function Conteudo({ org }: { org: DadosOrganizacao }) {
             <button type="button" onClick={() => void carregar()} className={estiloBotao.secundario}>Tentar de novo</button>
           </div>
         )}
-        {!erro && vagas === null && <p role="status" className="text-sm text-slate-300">Carregando vagas…</p>}
-        {vagas !== null && vagas.length === 0 && <p className="text-sm text-slate-300">Nenhuma vaga publicada ainda.</p>}
+        {!erro && vagas === null && <p role="status" className="text-sm text-slate-700">Carregando vagas…</p>}
+        {vagas !== null && vagas.length === 0 && <p className="text-sm text-slate-700">Nenhuma vaga publicada ainda.</p>}
         {ativas.length > 0 && <ul>{ativas.map(v => <CartaoVaga key={v.id} vaga={v} org={org} podeGerir={podeGerir} ocupado={ocupado} aoAgir={agir} />)}</ul>}
         {encerradas.length > 0 && (
-          <details className="mt-2 text-sm text-slate-300">
+          <details className="mt-2 text-sm text-slate-700">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">Encerradas ({encerradas.length})</summary>
             <ul>{encerradas.map(v => <CartaoVaga key={v.id} vaga={v} org={org} podeGerir={podeGerir} ocupado={ocupado} aoAgir={agir} />)}</ul>
           </details>

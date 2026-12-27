@@ -2,7 +2,16 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 26/12/2026, diagnóstico e plano único
+## Última atualização: 27/12/2026, UX-3
+
+**UX-3, áreas logadas no novo padrão (27/12/2026)**: branch `claude/ux-3-areas-logadas` (base: PR #36, E4-0).
+- Casca única das áreas da conta (`AreaLogada`) com menu inferior por atividade (`menuDaArea`, `src/lib/navegacaoConta.ts`).
+- Tema claro com as cores da logo em todas as telas novas (`src/pages/empresa/ui.tsx` reescrito com a mesma API, mais 23 telas ajustadas). `/cliente`, `/motorista` e `/admin` não mudaram.
+- FTI só nas rotas antigas; `/inicio` com a atividade principal primeiro.
+- Feeds do ajudante e do motorista sem veículo no padrão da PX: abas (oportunidades e candidaturas), filtros rápidos por data, ordem e atividade ou estado, cartão resumido e detalhe em tela cheia com o botão "Tenho interesse" fixo. Componentes em `src/components/oportunidades/Feed.tsx`, regras em `src/lib/feedOportunidades.ts`.
+- Nada mudou em Functions, regras, pagamentos ou dados.
+- Testes: unitários 391, regras 80, funções 59, integração 110, PWA 11, type-check e build ok. Tour visual: 22 telas abertas, sem erro de página.
+- **Próximo passo exato:** com autorização, merge do PR #6 (já atualizado com a `main` e revalidado). Depois, E4 operacional ("Meu contrato": confirmação, check-in e check-out, conclusão e avaliação).
 
 **E4-0, ambiente de demonstração (27/12/2026)**: branch `claude/e4-demo-local` (base: PR #34).
 - `npm run demo` sobe os emuladores com os dados fictícios dos 5 perfis; `scripts/demo-tour.mjs` gera as capturas.

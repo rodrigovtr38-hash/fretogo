@@ -312,6 +312,21 @@ export function opcoesDoInicio(conta: ResumoConta): GrupoInicio[] {
   return grupos;
 }
 
+/**
+ * Etapa UX-3: o /inicio mostra primeiro o que a pessoa já faz (atividades,
+ * empresas, Torre). "Contratar frete" e "Trabalhar com o FRETOGO" vão para
+ * "Outras opções", recolhidas, quando há alguma atividade. Conta nova (sem
+ * atividade) vê tudo aberto. Grupo sem ação nenhuma não aparece.
+ */
+const GRUPOS_SECUNDARIOS = new Set(['contratar_frete', 'habilitar']);
+
+export function separarGruposDoInicio(grupos: GrupoInicio[]): { principais: GrupoInicio[]; outros: GrupoInicio[] } {
+  const comAcoes = grupos.filter(g => g.acoes.length > 0);
+  const principais = comAcoes.filter(g => !GRUPOS_SECUNDARIOS.has(g.id));
+  if (principais.length === 0) return { principais: comAcoes, outros: [] };
+  return { principais, outros: comAcoes.filter(g => GRUPOS_SECUNDARIOS.has(g.id)) };
+}
+
 export function rotuloPapel(papel: string): string {
   return ({ dono: 'dono', gestor: 'gestor', operador: 'operador', financeiro: 'financeiro' } as Record<string, string>)[papel] || 'membro';
 }

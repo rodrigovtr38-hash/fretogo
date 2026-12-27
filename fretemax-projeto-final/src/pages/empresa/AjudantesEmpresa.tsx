@@ -109,7 +109,7 @@ function FormularioPublicacao({ org, aoPublicar, aoCancelar }: {
           <Campo rotulo="O que a equipe vai fazer" name="descricao" maxLength={1000} value={f.descricao} onChange={e => mudar('descricao')(e.target.value)}
             ajuda={mostrar('descricao') || 'Tipo de carga, peso, rotina do trabalho.'} aria-invalid={Boolean(mostrar('descricao'))} />
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-semibold text-slate-200">Atividades</legend>
+            <legend className="mb-1 text-sm font-semibold text-slate-800">Atividades</legend>
             {FUNCOES_PRESTADOR.map(fn => (
               <Marcacao key={fn} nome={`funcao_${fn}`} rotulo={NOME_FUNCAO[fn]} marcado={f.funcoes.includes(fn)}
                 aoMudar={() => setF(a => ({ ...a, funcoes: alternar<FuncaoPrestador>(a.funcoes, fn) }))} />
@@ -148,13 +148,13 @@ function FormularioPublicacao({ org, aoPublicar, aoCancelar }: {
             <Campo rotulo="Saída" name="turnoFim" type="time" value={f.turnoFim} onChange={e => mudar('turnoFim')(e.target.value)} />
           </div>
           <fieldset>
-            <legend className="mb-2 text-sm font-semibold text-slate-200">Dias da semana</legend>
+            <legend className="mb-2 text-sm font-semibold text-slate-800">Dias da semana</legend>
             <div className="flex flex-wrap gap-2">
               {DIAS_SEMANA.map(d => {
                 const marcado = f.diasDaSemana.includes(d);
                 return (
                   <button key={d} type="button" aria-pressed={marcado} onClick={() => setF(a => ({ ...a, diasDaSemana: alternar<DiaSemana>(a.diasDaSemana, d) }))}
-                    className={`min-h-11 min-w-12 rounded-xl border px-3 text-sm font-semibold ${marcado ? 'border-cyan-300 bg-cyan-400/20 text-white' : 'border-white/15 text-slate-300'}`}>
+                    className={`min-h-11 min-w-12 rounded-xl border px-3 text-sm font-semibold ${marcado ? 'border-marinho bg-marinho-100 text-marinho' : 'border-slate-300 text-slate-700'}`}>
                     {NOME_DIA_CURTO[d]}
                   </button>
                 );
@@ -174,7 +174,7 @@ function FormularioPublicacao({ org, aoPublicar, aoCancelar }: {
             opcoes={[{ valor: '', rotulo: 'Escolha' }, ...TRANSPORTE_VAGA.map(t => ({ valor: t, rotulo: NOME_TRANSPORTE_VAGA[t] }))]} />
           {mostrar('transporte') && <Aviso tom="erro">{mostrar('transporte')}</Aviso>}
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-semibold text-slate-200">EPIs necessários (opcional)</legend>
+            <legend className="mb-1 text-sm font-semibold text-slate-800">EPIs necessários (opcional)</legend>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {EPIS.map(e => (
                 <Marcacao key={e} nome={`epi_${e}`} rotulo={NOME_EPI[e]} marcado={f.epis.includes(e)} aoMudar={() => setF(a => ({ ...a, epis: alternar<Epi>(a.epis, e) }))} />
@@ -192,13 +192,13 @@ function FormularioPublicacao({ org, aoPublicar, aoCancelar }: {
           <Campo rotulo="Diária por ajudante (R$)" name="valorDiaria" inputMode="decimal" value={f.valorDiaria} onChange={e => mudar('valorDiaria')(e.target.value)}
             ajuda={mostrar('valorDiaria') || 'Quanto cada ajudante recebe por dia de trabalho.'} aria-invalid={Boolean(mostrar('valorDiaria'))} />
           {previa && previa.remuneracao && (
-            <dl aria-label="Resumo da remuneração" className="grid grid-cols-1 gap-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 sm:grid-cols-3">
-              <div><dt className="text-xs text-slate-400">Dias de trabalho</dt><dd className="font-bold">{previa.dias}</dd></div>
-              <div><dt className="text-xs text-slate-400">Cada ajudante recebe</dt><dd className="font-bold">{reais(previa.remuneracao.porProfissional)}</dd></div>
-              <div><dt className="text-xs text-slate-400">Total estimado da equipe</dt><dd className="font-bold">{reais(previa.remuneracao.totalEstimado)}</dd></div>
+            <dl aria-label="Resumo da remuneração" className="grid grid-cols-1 gap-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 sm:grid-cols-3">
+              <div><dt className="text-xs text-slate-600">Dias de trabalho</dt><dd className="font-bold">{previa.dias}</dd></div>
+              <div><dt className="text-xs text-slate-600">Cada ajudante recebe</dt><dd className="font-bold">{reais(previa.remuneracao.porProfissional)}</dd></div>
+              <div><dt className="text-xs text-slate-600">Total estimado da equipe</dt><dd className="font-bold">{reais(previa.remuneracao.totalEstimado)}</dd></div>
             </dl>
           )}
-          <p className="text-xs text-slate-400">Por enquanto o pagamento é combinado direto com os ajudantes. A taxa e a cobrança pelo FRETOGO entram em uma etapa futura e aparecerão separadas do valor do ajudante.</p>
+          <p className="text-xs text-slate-600">Por enquanto o pagamento é combinado direto com os ajudantes. A taxa e a cobrança pelo FRETOGO entram em uma etapa futura e aparecerão separadas do valor do ajudante.</p>
         </div>
       </Secao>
 
@@ -221,11 +221,11 @@ function Candidato({ c, podeDecidir, vagaAberta, ocupado, aoDecidir }: {
   const p = c.perfil;
   const tom = c.status === 'selecionada' || c.status === 'confirmada' ? 'ok' : c.status === 'enviada' ? 'atencao' : 'neutro';
   return (
-    <li aria-label={`Candidato ${p.nome || ''}`} className="flex flex-col gap-2 border-b border-white/5 py-3 last:border-0">
+    <li aria-label={`Candidato ${p.nome || ''}`} className="flex flex-col gap-2 border-b border-slate-200 py-3 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-semibold text-white">{p.nome || 'Ajudante'}</p>
-          <p className="text-xs text-slate-400">
+          <p className="break-words font-semibold text-tinta">{p.nome || 'Ajudante'}</p>
+          <p className="text-xs text-slate-600">
             {p.funcoes.map(f => NOME_FUNCAO[f] || f).join(', ')}
             {p.cidade ? ` · ${p.cidade}/${p.uf}` : ''}
             {p.distanciaKm !== null ? ` · a ${p.distanciaKm} km` : ''}
@@ -270,12 +270,12 @@ function CartaoVaga({ vaga, org, podeGerir, ocupado, aoAgir }: {
   useEffect(() => { if (aberta) void carregarCandidatos(); }, [aberta, carregarCandidatos, vaga.selecionados, vaga.candidatos, vaga.status]);
 
   return (
-    <li aria-label={vaga.titulo} className="flex flex-col gap-3 border-b border-white/5 py-4 last:border-0">
+    <li aria-label={vaga.titulo} className="flex flex-col gap-3 border-b border-slate-200 py-4 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-bold text-white">{vaga.titulo}</p>
-          <p className="text-xs text-slate-400">{vaga.cidade}/{vaga.uf} · {periodo(vaga)} · {vaga.turno.inicio} às {vaga.turno.fim} · {vaga.diasDaSemana.map(d => NOME_DIA_CURTO[d]).join(', ')}</p>
-          <p className="text-xs text-slate-400">
+          <p className="break-words font-bold text-tinta">{vaga.titulo}</p>
+          <p className="text-xs text-slate-600">{vaga.cidade}/{vaga.uf} · {periodo(vaga)} · {vaga.turno.inicio} às {vaga.turno.fim} · {vaga.diasDaSemana.map(d => NOME_DIA_CURTO[d]).join(', ')}</p>
+          <p className="text-xs text-slate-600">
             {reais(vaga.remuneracao.valorDiaria)} por dia · {vaga.selecionados} de {vaga.quantidade} selecionado(s) · {vaga.candidatos} candidatura(s)
           </p>
         </div>
@@ -292,10 +292,10 @@ function CartaoVaga({ vaga, org, podeGerir, ocupado, aoAgir }: {
         )}
       </div>
       {aberta && (
-        <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-2">
+        <div className="rounded-xl border border-slate-200 bg-white px-4 py-2">
           {erro && <Aviso tom="erro">{erro}</Aviso>}
-          {!erro && candidatos === null && <p role="status" className="py-2 text-sm text-slate-300">Carregando candidatos…</p>}
-          {candidatos !== null && candidatos.length === 0 && <p className="py-2 text-sm text-slate-300">Ainda não há candidatos.</p>}
+          {!erro && candidatos === null && <p role="status" className="py-2 text-sm text-slate-700">Carregando candidatos…</p>}
+          {candidatos !== null && candidatos.length === 0 && <p className="py-2 text-sm text-slate-700">Ainda não há candidatos.</p>}
           {candidatos !== null && candidatos.length > 0 && (
             <ul>
               {candidatos.map(c => (
@@ -348,7 +348,7 @@ function Conteudo({ org }: { org: DadosOrganizacao }) {
   if (!contrata) {
     return (
       <>
-        <p className="text-sm text-slate-300">Esta empresa não tem a opção "Contratar ajudantes".</p>
+        <p className="text-sm text-slate-700">Esta empresa não tem a opção "Contratar ajudantes".</p>
         {temPermissaoOrganizacao(org.meuPapel, 'org.editar') && <Link to={`/empresa/${org.id}/dados`} className={estiloBotao.secundario}>Ativar nos dados da empresa</Link>}
       </>
     );
@@ -376,11 +376,11 @@ function Conteudo({ org }: { org: DadosOrganizacao }) {
             <button type="button" onClick={() => void carregar()} className={estiloBotao.secundario}>Tentar de novo</button>
           </div>
         )}
-        {!erro && vagas === null && <p role="status" className="text-sm text-slate-300">Carregando serviços…</p>}
-        {vagas !== null && vagas.length === 0 && <p className="text-sm text-slate-300">Nenhum serviço publicado ainda.</p>}
+        {!erro && vagas === null && <p role="status" className="text-sm text-slate-700">Carregando serviços…</p>}
+        {vagas !== null && vagas.length === 0 && <p className="text-sm text-slate-700">Nenhum serviço publicado ainda.</p>}
         {ativas.length > 0 && <ul>{ativas.map(v => <CartaoVaga key={v.id} vaga={v} org={org} podeGerir={podeGerir} ocupado={ocupado} aoAgir={agir} />)}</ul>}
         {encerradas.length > 0 && (
-          <details className="mt-2 text-sm text-slate-300">
+          <details className="mt-2 text-sm text-slate-700">
             <summary className="min-h-11 cursor-pointer py-2 font-semibold">Encerrados ({encerradas.length})</summary>
             <ul>{encerradas.map(v => <CartaoVaga key={v.id} vaga={v} org={org} podeGerir={podeGerir} ocupado={ocupado} aoAgir={agir} />)}</ul>
           </details>

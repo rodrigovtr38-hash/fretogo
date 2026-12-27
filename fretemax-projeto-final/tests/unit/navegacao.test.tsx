@@ -278,7 +278,10 @@ describe('área inicial', () => {
     abrir('/inicio');
     await screen.findByText('Olá, Ana');
     const titulos = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
-    expect(titulos).toEqual(['Fretes com meu veículo', 'Serviços de ajudante', 'Empresa A', 'RR Operações', 'Trabalhar com o FRETOGO', 'Torre de Controle']);
+    // Etapa UX-3: o que a pessoa já faz vem primeiro; ativar novas atividades fica em "Outras opções".
+    expect(titulos).toEqual(['Fretes com meu veículo', 'Serviços de ajudante', 'Empresa A', 'RR Operações', 'Torre de Controle', 'Trabalhar com o FRETOGO']);
+    expect(screen.getByRole('heading', { name: 'Trabalhar com o FRETOGO' }).closest('details')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Empresa A' }).closest('details')).toBeNull();
     // Só um "Publicar frete": o financeiro da RR Operações não publica.
     expect(screen.getAllByRole('link', { name: 'Publicar frete' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Abrir Torre de Controle' }).getAttribute('href')).toBe('/admin');

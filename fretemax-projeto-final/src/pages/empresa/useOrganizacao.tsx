@@ -51,7 +51,7 @@ export function EstadoDaLeitura({ leitura, aoTentarDeNovo }: { leitura: LeituraO
   if (leitura.estado === 'sem_acesso') {
     return (
       <Pagina titulo="Empresa não encontrada" voltar={{ para: '/empresa', rotulo: 'Minha empresa' }}>
-        <p className="text-sm text-slate-300">Você não tem acesso a esta empresa. Se deveria ter, peça a um dono ou gestor para adicionar você à equipe.</p>
+        <p className="text-sm text-slate-700">Você não tem acesso a esta empresa. Se deveria ter, peça a um dono ou gestor para adicionar você à equipe.</p>
       </Pagina>
     );
   }
