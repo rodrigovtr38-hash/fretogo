@@ -206,6 +206,13 @@ describe('vagas de ajudante', () => {
     expect((await erroDe(fns.candidatarVagaAjudante.run({ vagaId: 'vaga_motorista' }, ctx('aj1')))).code).toBe('not-found');
   });
 
+  it('FEED-1: segmento e esforço gravados; vaga sem eles (app antigo) continua aceita, com null', async () => {
+    const nova = await fns.publicarVagaAjudante.run({ organizacaoId: orgId, vaga: VAGA({ segmento: 'industria', esforco: 'intenso' }) }, ctx('dono'));
+    expect(await doc(`vagas/${nova.vagaId}`)).toMatchObject({ segmento: 'industria', esforco: 'intenso' });
+    const antiga = await fns.publicarVagaAjudante.run({ organizacaoId: orgId, vaga: VAGA() }, ctx('dono'));
+    expect(await doc(`vagas/${antiga.vagaId}`)).toMatchObject({ segmento: null, esforco: null });
+  });
+
   it('permissões e validação na publicação', async () => {
     // Financeiro não publica; empresa sem "Contratar ajudantes" não publica; outra empresa não decide.
     await registrar('fin');
@@ -231,6 +238,8 @@ describe('vagas de ajudante', () => {
       [{ epis: ['armadura'] }, /epis/],
       [{ diasDaSemana: [outroDiaQueAmanha()], inicio: daquiA(1), fim: daquiA(1) }, /Nenhum dia de trabalho|ao menos/],
       [{ taxaFretogo: 10 }, /não permitido/],
+      [{ segmento: 'mineracao' }, /Segmento/],
+      [{ esforco: 'extremo' }, /Esforço/],
     ];
     for (const [extra, motivo] of invalidas) {
       const e = await erroDe(fns.publicarVagaAjudante.run({ organizacaoId: orgId, vaga: VAGA(extra) }, ctx('dono')));

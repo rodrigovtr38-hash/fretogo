@@ -2,7 +2,23 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 27/12/2026, E4-2
+## Última atualização: 27/12/2026, auditoria Fretebras e FEED-1
+
+**Auditoria Fretebras × PX × FRETOGO (27/12/2026)**: `docs/auditoria-referencias-feeds.md`, branch `claude/auditoria-fretebras-feeds` (base: E4-2), só documentação.
+- O que contém: a sequência completa do transportador e da empresa na Fretebras, separando o OBSERVADO no site público do DESCRITO em loja e imprensa; a matriz por feed (ajudante, motorista sem veículo, transportador, área da empresa); a arquitetura definitiva dos três feeds; o plano FEED-1, FEED-2, UX-4 e F-Mural.
+- Ficou sem leitura nesta sessão (endereços fora da rede liberada): a central de ajuda (`fretebras2.zendesk.com`), `/veiculos` e os planos.
+- Auditoria da PX na conta do responsável: ainda depende de um computador conectado (Remote Control ou Claude in Chrome).
+
+**FEED-1, filtros dos feeds de Serviços (27/12/2026)**: branch `claude/feed-1-servicos` (base: auditoria).
+- Vaga de ajudante com segmento da operação e esforço físico. O servidor aceita sem os dois (gravados como `null`), então vagas antigas e o app antigo continuam funcionando; a tela da empresa pede os dois.
+- Feed do ajudante: segmento e esforço no cartão e no detalhe, e "Mais filtros" (turno, duração, segmento, esforço).
+- Feed do motorista sem veículo: filtro por veículo (as 7 categorias), turno e duração.
+- Regras puras em `src/lib/feedOportunidades.ts` (`faixaDoTurno`, `noTurno`, `naDuracao`).
+- Nada muda em Fretes, regras do Firestore, exports (72) ou cobrança.
+- Testes: unitários 426, regras 82, funções 59, integração 118, type-check e build ok, homologação pelas telas 18/18.
+- **Próximo passo exato:** FEED-2 (nota da empresa no detalhe e do profissional na lista de candidatos, turno e duração preferidos no perfil, completude do perfil). Em seguida: Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
+
+## Atualização anterior: 27/12/2026, E4-2
 
 **PR #7 mesclado (27/12/2026, `8e691db`)**: Functions sem mudança (40 "Skipped", nenhuma apagada); Vercel READY; domínio com o manifesto `fretogo-app-v2` (`start_url` `/inicio`), `/sw.js` ativo e sem aviso de nova versão em `/cliente`; rotas antigas sem erro.
 

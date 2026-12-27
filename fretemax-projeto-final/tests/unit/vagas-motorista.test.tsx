@@ -251,6 +251,28 @@ describe('cadastro do motorista sem veículo', () => {
 });
 
 describe('feed de vagas de motorista', () => {
+  it('filtros (FEED-1): veículo pelas 7 categorias, turno e duração', async () => {
+    estado.vagas.feedVagasMotorista.mockResolvedValue([
+      vaga(),
+      vaga({ id: 'vaga_t', titulo: 'Toco noturno', horario: { inicio: '20:00', fim: '23:59' }, dias: 1, cnhExigida: 'C', exigeEar: false,
+        veiculo: { veiculoId: null, categoria: 'toco', composicao: 'rigido', carroceria: null, pbtKg: 16000 } }),
+    ]);
+    abrir('/vagas/motorista');
+    await screen.findByRole('listitem', { name: 'Toco noturno' });
+    const opcoes = Array.from((screen.getByLabelText('Veículo') as HTMLSelectElement).options).map(o => o.value);
+    expect(opcoes).toEqual(['', 'moto', 'carro', 'utilitarios', 'toco', 'truck', 'carreta', 'bitrem']);
+    fireEvent.change(screen.getByLabelText('Veículo'), { target: { value: 'toco' } });
+    expect(screen.queryByRole('listitem', { name: 'Motorista de carreta SP-PR' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Veículo'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Começa de manhã' }));
+    expect(screen.queryByRole('listitem', { name: 'Toco noturno' })).toBeNull();
+    expect(screen.getByRole('listitem', { name: 'Motorista de carreta SP-PR' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Qualquer horário' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 dia' }));
+    expect(screen.getByRole('listitem', { name: 'Toco noturno' })).toBeTruthy();
+    expect(screen.queryByRole('listitem', { name: 'Motorista de carreta SP-PR' })).toBeNull();
+  });
+
   it('sem cadastro: leva ao cadastro e não consulta o feed', async () => {
     estado.vagas.meuPerfilMotorista.mockResolvedValue(null);
     abrir('/vagas/motorista');

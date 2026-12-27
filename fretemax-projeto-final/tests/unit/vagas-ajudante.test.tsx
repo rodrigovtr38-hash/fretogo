@@ -96,7 +96,8 @@ const vaga = (extra: Partial<app.VagaAjudante> = {}): app.VagaAjudante => ({
   funcoes: ['carga_descarga'], quantidade: 3, selecionados: 1, candidatos: 2, cidade: 'Campinas', uf: 'SP',
   localAproximado: { lat: -22.91, lng: -47.06 }, inicio: daquiA(3), fim: daquiA(9), diasDaSemana: [...TODOS], dias: 7,
   turno: { inicio: '07:00', fim: '16:00' }, alimentacao: 'fornecida', transporte: 'vale_transporte', epis: ['bota'], episFornecidos: true,
-  requisitos: null, remuneracao: { forma: 'diaria', valorDiaria: 150, porProfissional: 1050, totalEstimado: 3150, cobranca: 'nenhuma' },
+  requisitos: null, segmento: 'logistica', esforco: 'moderado',
+  remuneracao: { forma: 'diaria', valorDiaria: 150, porProfissional: 1050, totalEstimado: 3150, cobranca: 'nenhuma' },
   status: 'aberta', ...extra,
 });
 
@@ -137,6 +138,10 @@ describe('servidor × app', () => {
     expect([...app.ALIMENTACAO_VAGA]).toEqual([...servidor.ALIMENTACAO_VAGA]);
     expect([...app.TRANSPORTE_VAGA]).toEqual([...servidor.TRANSPORTE_VAGA]);
     expect([...app.EPIS]).toEqual([...servidor.EPIS]);
+    expect([...app.SEGMENTOS]).toEqual([...servidor.SEGMENTOS]);
+    expect([...app.ESFORCOS]).toEqual([...servidor.ESFORCOS]);
+    for (const x of app.SEGMENTOS) expect(app.NOME_SEGMENTO[x]).toBeTruthy();
+    for (const x of app.ESFORCOS) expect(app.NOME_ESFORCO[x] && app.DESCRICAO_ESFORCO[x]).toBeTruthy();
     expect([app.LIMITE_QUANTIDADE, app.DIARIA_MINIMA, app.DIARIA_MAXIMA]).toEqual([servidor.LIMITE_QUANTIDADE, servidor.DIARIA_MINIMA, servidor.DIARIA_MAXIMA]);
     for (const e of app.EPIS) expect(app.NOME_EPI[e]).toBeTruthy();
   });
@@ -191,10 +196,14 @@ describe('servidor × app', () => {
       ...app.VAGA_AJUDANTE_VAZIA, titulo: 'Descarga', descricao: 'Caixas', funcoes: ['conferente', 'carga_descarga'], quantidade: '3',
       cidade: 'Campinas', uf: 'SP', lat: -22.9071, lng: -47.0632, endereco: 'Rua A, 1', inicio: daquiA(3), fim: daquiA(9),
       diasDaSemana: [...TODOS], alimentacao: 'fornecida', transporte: 'nao_fornecido', epis: ['luva', 'bota'], valorDiaria: '150,50',
+      segmento: 'industria', esforco: 'intenso',
     };
+    expect(app.problemasDaVagaAjudante({ ...f, segmento: '', esforco: '' })).toEqual({
+      segmento: 'Escolha o segmento da operação.', esforco: 'Diga qual é o esforço físico.',
+    });
     expect(app.problemasDaVagaAjudante(f)).toEqual({});
     const enviada = app.vagaAjudanteDoFormulario(f);
-    expect(enviada).toMatchObject({ funcoes: ['carga_descarga', 'conferente'], epis: ['bota', 'luva'], valorDiaria: 150.5, episFornecidos: true });
+    expect(enviada).toMatchObject({ funcoes: ['carga_descarga', 'conferente'], epis: ['bota', 'luva'], valorDiaria: 150.5, episFornecidos: true, segmento: 'industria', esforco: 'intenso' });
     expect(Object.keys(enviada).some(k => /taxa|comiss|total|status/i.test(k))).toBe(false);
     const validada = servidor.validarVagaAjudante(enviada);
     const previa = app.previaDaVaga(f)!;
@@ -282,6 +291,8 @@ describe('feed de serviços para ajudante', () => {
     expect(within(cartao).getByText('por dia')).toBeTruthy();
     expect(within(cartao).getByText('a 1 km de você')).toBeTruthy();
     expect(within(cartao).getByText('2 de 3 vagas')).toBeTruthy();
+    expect(within(cartao).getByText('Logística e armazém')).toBeTruthy();
+    expect(within(cartao).getByText('Esforço moderado')).toBeTruthy();
     expect(within(cartao).getByText('Você pode se candidatar')).toBeTruthy();
     expect(within(cartao).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
     const inapto = screen.getByRole('listitem', { name: 'Operar empilhadeira' });
@@ -300,6 +311,7 @@ describe('feed de serviços para ajudante', () => {
     detalhe = await screen.findByRole('dialog', { name: 'Descarga no CD' });
     expect(within(detalhe).getByText(/R\$\s?1\.050,00/)).toBeTruthy();
     expect(within(detalhe).getByText(/Bota de segurança \(a empresa fornece\)/)).toBeTruthy();
+    expect(within(detalhe).getByText(/Esforço moderado\. Volumes de até cerca de 20 kg/)).toBeTruthy();
     expect(within(detalhe).getByText(/O endereço exato aparece depois que a empresa escolher você/)).toBeTruthy();
     fireEvent.click(within(detalhe).getByRole('button', { name: 'Tenho interesse' }));
     await waitFor(() => expect(estado.ajudantes.candidatar).toHaveBeenCalledWith('vaga_1'));
@@ -313,6 +325,34 @@ describe('feed de serviços para ajudante', () => {
     await screen.findByRole('dialog', { name: 'Descarga no CD' });
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('mais filtros (FEED-1): turno, duração, segmento e esforço; vaga antiga sem segmento continua aparecendo sem filtro', async () => {
+    estado.ajudantes.feedVagasAjudante.mockResolvedValue([
+      vaga(),
+      vaga({ id: 'vaga_n', titulo: 'Inventário noturno', turno: { inicio: '19:00', fim: '23:00' }, dias: 1, segmento: 'varejo', esforco: 'leve' }),
+      vaga({ id: 'vaga_a', titulo: 'Vaga antiga', segmento: null, esforco: null }),
+    ]);
+    abrir('/vagas/ajudante');
+    await screen.findByRole('listitem', { name: 'Vaga antiga' });
+    expect(within(screen.getByRole('listitem', { name: 'Vaga antiga' })).queryByText(/Esforço/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Começa à noite' }));
+    expect(screen.getByRole('listitem', { name: 'Inventário noturno' })).toBeTruthy();
+    expect(screen.queryByRole('listitem', { name: 'Descarga no CD' })).toBeNull();
+    expect(screen.getByText('Mais filtros (1)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Qualquer horário' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mais de 7 dias' }));
+    expect(screen.queryByRole('listitem', { name: 'Inventário noturno' })).toBeNull();
+    expect(screen.queryByRole('listitem', { name: 'Descarga no CD' })).toBeNull(); // 7 dias
+    fireEvent.click(screen.getByRole('button', { name: '2 a 7 dias' }));
+    expect(screen.getByRole('listitem', { name: 'Descarga no CD' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Qualquer duração' }));
+    fireEvent.change(screen.getByLabelText('Segmento'), { target: { value: 'varejo' } });
+    expect(screen.getAllByRole('listitem').filter(li => li.getAttribute('aria-label')).map(li => li.getAttribute('aria-label'))).toEqual(['Inventário noturno']);
+    fireEvent.change(screen.getByLabelText('Segmento'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Esforço físico'), { target: { value: 'moderado' } });
+    expect(screen.getByRole('listitem', { name: 'Descarga no CD' })).toBeTruthy();
+    expect(screen.queryByRole('listitem', { name: 'Vaga antiga' })).toBeNull();
   });
 
   it('filtros: por atividade, só os que posso me candidatar e por data', async () => {
@@ -391,6 +431,8 @@ describe('ajudantes da empresa', () => {
     for (const d of ['Sáb', 'Dom']) fireEvent.click(screen.getByRole('button', { name: d }));
     fireEvent.change(screen.getByLabelText('Alimentação'), { target: { value: 'fornecida' } });
     fireEvent.change(screen.getByLabelText('Transporte'), { target: { value: 'vale_transporte' } });
+    fireEvent.change(screen.getByLabelText('Segmento da operação'), { target: { value: 'logistica' } });
+    fireEvent.change(screen.getByLabelText('Esforço físico'), { target: { value: 'moderado' } });
     fireEvent.click(screen.getByLabelText(/Bota de segurança/));
     fireEvent.change(screen.getByLabelText('Diária por ajudante (R$)'), { target: { value: '150' } });
     const resumo = screen.getByLabelText('Resumo da remuneração');
@@ -406,6 +448,7 @@ describe('ajudantes da empresa', () => {
     expect(enviada).toMatchObject({
       titulo: 'Descarga no CD', funcoes: ['carga_descarga'], quantidade: 3, local: { lat: -22.9071, lng: -47.0632 },
       diasDaSemana: [...TODOS], alimentacao: 'fornecida', transporte: 'vale_transporte', epis: ['bota'], episFornecidos: true, valorDiaria: 150,
+      segmento: 'logistica', esforco: 'moderado',
     });
     expect(enviada).not.toHaveProperty('status');
     expect(enviada).not.toHaveProperty('remuneracao');

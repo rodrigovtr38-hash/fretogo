@@ -139,7 +139,7 @@ async function main() {
       titulo: 'Descarga de caminhão no CD', descricao: 'Descarga de caixas e conferência da nota fiscal.',
       funcoes: ['carga_descarga'], quantidade: 3, cidade: 'São Paulo', uf: 'SP', local: { lat: -23.53, lng: -46.62 },
       inicio: daquiA(3), fim: daquiA(7), diasDaSemana: ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'], turno: { inicio: '07:00', fim: '16:00' },
-      alimentacao: 'fornecida', transporte: 'vale_transporte', epis: ['bota', 'luva', 'colete'], episFornecidos: true,
+      alimentacao: 'fornecida', transporte: 'vale_transporte', epis: ['bota', 'luva', 'colete'], episFornecidos: true, segmento: 'logistica', esforco: 'intenso',
       requisitos: 'Experiência com carga e descarga.', valorDiaria: 150, endereco: 'Rua do Armazém Fictício, 200', contato: 'Portaria (11) 0000-0001',
     },
   }, ctx('empresa-demo'));
@@ -169,7 +169,7 @@ async function main() {
       titulo: 'Inventário de fim de ano', descricao: 'Contagem de estoque (cancelado pela empresa no demo).',
       funcoes: ['conferente'], quantidade: 1, cidade: 'São Paulo', uf: 'SP', local: { lat: -23.54, lng: -46.64 },
       inicio: daquiA(20), fim: daquiA(21), diasDaSemana: ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'], turno: { inicio: '08:00', fim: '17:00' },
-      alimentacao: 'vale_refeicao', transporte: 'vale_transporte', epis: [], episFornecidos: false,
+      alimentacao: 'vale_refeicao', transporte: 'vale_transporte', epis: [], episFornecidos: false, segmento: 'varejo', esforco: 'leve',
       valorDiaria: 130, endereco: 'Rua do Estoque Fictício, 50',
     },
   }, ctx('empresa-demo'));

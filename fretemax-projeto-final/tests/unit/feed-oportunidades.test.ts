@@ -2,7 +2,7 @@
 // período (src/lib/feedOportunidades.ts).
 import { describe, it, expect } from 'vitest';
 
-import { aconteceEm, dataLocalISO, ordenarVagas, rotuloDias } from '../../src/lib/feedOportunidades';
+import { aconteceEm, dataLocalISO, faixaDoTurno, naDuracao, noTurno, ordenarVagas, rotuloDias } from '../../src/lib/feedOportunidades';
 
 const HOJE = '2026-12-27';
 const v = (id: string, inicio: string, fim: string, extra: { km?: number | null; diaria?: number | null } = {}) => ({ id, inicio, fim, ...extra });
@@ -64,5 +64,23 @@ describe('ordem', () => {
   it('rótulo de dias', () => {
     expect(rotuloDias(1)).toBe('1 dia');
     expect(rotuloDias(5)).toBe('5 dias');
+  });
+});
+
+describe('turno e duração (FEED-1)', () => {
+  it('faixa do turno pelo horário de início', () => {
+    expect(['04:59', '05:00', '11:59', '12:00', '17:59', '18:00', '23:30', '00:00', 'xx'].map(faixaDoTurno))
+      .toEqual(['noite', 'manha', 'manha', 'tarde', 'tarde', 'noite', 'noite', 'noite', null]);
+    expect(noTurno('07:00', 'todos')).toBe(true);
+    expect(noTurno('07:00', 'manha')).toBe(true);
+    expect(noTurno('07:00', 'tarde')).toBe(false);
+  });
+
+  it('duração pelos dias de trabalho', () => {
+    const faixas = (dias: number) => (['todas', 'um', 'semana', 'longa'] as const).filter(f => naDuracao(dias, f));
+    expect(faixas(1)).toEqual(['todas', 'um']);
+    expect(faixas(2)).toEqual(['todas', 'semana']);
+    expect(faixas(7)).toEqual(['todas', 'semana']);
+    expect(faixas(8)).toEqual(['todas', 'longa']);
   });
 });

@@ -18,7 +18,7 @@ import { MapPin } from 'lucide-react';
 
 import { useServicosVagas, type RespostaCandidatura } from '../../context/vagasContexto';
 import { mensagemDeErro } from '../../lib/empresa';
-import { NOME_CATEGORIA, NOME_COMPOSICAO } from '../../lib/frota';
+import { NOME_CATEGORIA, NOME_COMPOSICAO, ORDEM_CATEGORIAS } from '../../lib/frota';
 import { UFS } from '../../lib/prestador';
 import {
   CANDIDATURA_ATIVA,
@@ -32,7 +32,10 @@ import {
 import { Aviso, Marcacao, Pagina, Selecao, Selo, estiloBotao } from '../empresa/ui';
 import { Carregando } from '../../ui';
 import { Abas, CartaoOportunidade, Chips, DetalheOportunidade, Info, PainelAba, type TomSituacao } from '../../components/oportunidades/Feed';
-import { OPCOES_QUANDO, aconteceEm, dataLocalISO, ordenarVagas, rotuloDias, type Quando } from '../../lib/feedOportunidades';
+import {
+  OPCOES_DURACAO, OPCOES_QUANDO, OPCOES_TURNO, aconteceEm, dataLocalISO, naDuracao, noTurno, ordenarVagas, rotuloDias,
+  type FaixaDuracao, type FaixaTurno, type Quando,
+} from '../../lib/feedOportunidades';
 
 type Dados = { perfil: PerfilMotoristaSemVeiculo | null; vagas: VagaMotorista[]; candidaturas: CandidaturaMotorista[] };
 type Leitura = { estado: 'carregando' } | { estado: 'erro'; mensagem: string } | ({ estado: 'ok' } & Dados);
@@ -186,6 +189,10 @@ export default function VagasMotorista() {
   const [quando, setQuando] = useState<Quando>('todos');
   const [uf, setUf] = useState('');
   const [soAptas, setSoAptas] = useState(false);
+  const [categoria, setCategoria] = useState('');
+  const [turno, setTurno] = useState<FaixaTurno>('todos');
+  const [duracao, setDuracao] = useState<FaixaDuracao>('todas');
+  const filtrosExtras = [turno !== 'todos', duracao !== 'todas'].filter(Boolean).length;
   const [aberta, setAberta] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState<{ tom: 'ok' | 'erro'; texto: string } | null>(null);
@@ -210,10 +217,13 @@ export default function VagasMotorista() {
       leitura.vagas
         .filter(v => aconteceEm(v, quando, hoje))
         .filter(v => !uf || v.uf === uf)
+        .filter(v => !categoria || v.veiculo.categoria === categoria)
+        .filter(v => noTurno(v.horario.inicio, turno))
+        .filter(v => naDuracao(v.dias, duracao))
         .filter(v => !soAptas || motivoDeInelegibilidade(leitura.perfil, v) === null),
       'cedo',
     );
-  }, [leitura, quando, uf, soAptas]);
+  }, [leitura, quando, uf, soAptas, categoria, turno, duracao]);
 
   async function agir(acao: () => Promise<void>, texto: string, depois?: () => void) {
     setMensagem(null);
@@ -291,12 +301,23 @@ export default function VagasMotorista() {
           <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4">
             <Chips<Quando> rotulo="Quando" opcoes={OPCOES_QUANDO} valor={quando} aoMudar={setQuando} />
             <Selecao nome="filtroUf" rotulo="Estado" valor={uf} aoMudar={setUf} opcoes={[{ valor: '', rotulo: 'Todos' }, ...UFS.map(u => ({ valor: u, rotulo: u }))]} />
+            <Selecao nome="filtroCategoria" rotulo="Veículo" valor={categoria} aoMudar={setCategoria}
+              opcoes={[{ valor: '', rotulo: 'Todos' }, ...ORDEM_CATEGORIAS.map(c => ({ valor: c, rotulo: NOME_CATEGORIA[c] }))]} />
+            <details open={filtrosExtras > 0 || undefined}>
+              <summary className="cursor-pointer select-none text-sm font-bold text-marinho">
+                Mais filtros{filtrosExtras > 0 ? ` (${filtrosExtras})` : ''}
+              </summary>
+              <div className="mt-3 flex flex-col gap-3">
+                <Chips<FaixaTurno> rotulo="Turno" opcoes={OPCOES_TURNO} valor={turno} aoMudar={setTurno} />
+                <Chips<FaixaDuracao> rotulo="Duração" opcoes={OPCOES_DURACAO} valor={duracao} aoMudar={setDuracao} />
+              </div>
+            </details>
             <Marcacao nome="soAptas" rotulo="Só as que posso me candidatar" marcado={soAptas} aoMudar={setSoAptas} />
           </div>
           {vagasFiltradas.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
               <p className="font-bold text-tinta">Nenhuma vaga aberta com esses filtros agora.</p>
-              <p className="mt-1 text-sm text-slate-600">Tente outra data ou outro estado.</p>
+              <p className="mt-1 text-sm text-slate-600">Tente outra data, outro estado ou outro veículo.</p>
             </div>
           ) : (
             <ul className="flex flex-col gap-3" aria-label="Vagas abertas">

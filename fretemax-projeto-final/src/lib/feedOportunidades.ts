@@ -79,3 +79,46 @@ export function ordenarVagas<T extends PeriodoDaVaga>(
 export function rotuloDias(dias: number): string {
   return `${dias} dia${dias === 1 ? '' : 's'}`;
 }
+
+// ---------------------------------------------------------
+// FEED-1: turno e duração (servem aos dois feeds de Serviços)
+// ---------------------------------------------------------
+export type FaixaTurno = 'todos' | 'manha' | 'tarde' | 'noite';
+
+export const OPCOES_TURNO: ReadonlyArray<{ valor: FaixaTurno; rotulo: string }> = Object.freeze([
+  { valor: 'todos', rotulo: 'Qualquer horário' },
+  { valor: 'manha', rotulo: 'Começa de manhã' },
+  { valor: 'tarde', rotulo: 'Começa à tarde' },
+  { valor: 'noite', rotulo: 'Começa à noite' },
+]);
+
+/** Pelo horário de início (HH:MM): manhã de 05:00 a 11:59, tarde de 12:00 a 17:59, noite no resto. */
+export function faixaDoTurno(inicio: string): Exclude<FaixaTurno, 'todos'> | null {
+  const m = /^([01]\d|2[0-3]):[0-5]\d$/.exec(inicio || '');
+  if (!m) return null;
+  const hora = Number(m[1]);
+  if (hora >= 5 && hora < 12) return 'manha';
+  if (hora >= 12 && hora < 18) return 'tarde';
+  return 'noite';
+}
+
+export function noTurno(inicio: string, faixa: FaixaTurno): boolean {
+  return faixa === 'todos' || faixaDoTurno(inicio) === faixa;
+}
+
+export type FaixaDuracao = 'todas' | 'um' | 'semana' | 'longa';
+
+export const OPCOES_DURACAO: ReadonlyArray<{ valor: FaixaDuracao; rotulo: string }> = Object.freeze([
+  { valor: 'todas', rotulo: 'Qualquer duração' },
+  { valor: 'um', rotulo: '1 dia' },
+  { valor: 'semana', rotulo: '2 a 7 dias' },
+  { valor: 'longa', rotulo: 'Mais de 7 dias' },
+]);
+
+/** Pelos dias de trabalho da vaga (não pelos dias corridos). */
+export function naDuracao(dias: number, faixa: FaixaDuracao): boolean {
+  if (faixa === 'todas') return true;
+  if (faixa === 'um') return dias <= 1;
+  if (faixa === 'semana') return dias >= 2 && dias <= 7;
+  return dias > 7;
+}

@@ -16,6 +16,7 @@ import { lerResumoContrato } from '../lib/contrato';
 import type { ServicosAjudantes } from '../context/ajudantesContexto';
 import { lerPerfilPrestador } from '../lib/prestador';
 import type { CandidaturaAjudante, PerfilAjudante, VagaAjudante } from '../lib/vagasAjudante';
+import { ESFORCOS, SEGMENTOS } from '../lib/vagasAjudante';
 import type { StatusCandidatura, StatusVaga } from '../lib/vagasMotorista';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
@@ -53,6 +54,8 @@ export function lerVagaAjudante(id: string, d: Record<string, any>): VagaAjudant
     epis: lista(d.epis),
     episFornecidos: d.episFornecidos === true,
     requisitos: texto(d.requisitos),
+    segmento: (SEGMENTOS as readonly string[]).includes(d.segmento) ? d.segmento : null,
+    esforco: (ESFORCOS as readonly string[]).includes(d.esforco) ? d.esforco : null,
     remuneracao: {
       forma: 'diaria',
       valorDiaria: numero(r.valorDiaria),

@@ -27,6 +27,11 @@ import {
   NOME_ALIMENTACAO_VAGA,
   NOME_DIA_CURTO,
   NOME_EPI,
+  NOME_ESFORCO,
+  NOME_SEGMENTO,
+  DESCRICAO_ESFORCO,
+  ESFORCOS,
+  SEGMENTOS,
   NOME_STATUS_CANDIDATURA,
   NOME_TRANSPORTE_VAGA,
   distanciaKm,
@@ -40,7 +45,10 @@ import {
 import { Aviso, Marcacao, Pagina, Selecao, Selo, estiloBotao } from '../empresa/ui';
 import { Carregando } from '../../ui';
 import { Abas, CartaoOportunidade, Chips, DetalheOportunidade, Info, PainelAba, type TomSituacao } from '../../components/oportunidades/Feed';
-import { NOME_ORDEM, OPCOES_QUANDO, aconteceEm, dataLocalISO, ordenarVagas, rotuloDias, type Ordem, type Quando } from '../../lib/feedOportunidades';
+import {
+  NOME_ORDEM, OPCOES_DURACAO, OPCOES_QUANDO, OPCOES_TURNO, aconteceEm, dataLocalISO, naDuracao, noTurno, ordenarVagas, rotuloDias,
+  type FaixaDuracao, type FaixaTurno, type Ordem, type Quando,
+} from '../../lib/feedOportunidades';
 
 type Dados = { perfil: PerfilAjudante | null; vagas: VagaAjudante[]; candidaturas: CandidaturaAjudante[] };
 type Leitura = { estado: 'carregando' } | { estado: 'erro'; mensagem: string } | ({ estado: 'ok' } & Dados);
@@ -77,6 +85,8 @@ function CartaoVaga({ vaga, perfil, motivo, jaCandidatou, aoAbrir }: {
         periodo(vaga),
         `${vaga.turno.inicio} às ${vaga.turno.fim}`,
         rotuloDias(vaga.dias),
+        ...(vaga.segmento ? [NOME_SEGMENTO[vaga.segmento]] : []),
+        ...(vaga.esforco ? [NOME_ESFORCO[vaga.esforco]] : []),
         `${restantes} de ${vaga.quantidade} vaga${vaga.quantidade > 1 ? 's' : ''}`,
       ]}
       situacao={situacaoNaVaga(motivo, jaCandidatou)}
@@ -122,6 +132,8 @@ function DetalheVaga({ vaga, perfil, motivo, jaCandidatou, ocupado, aoCandidatar
         <Info rotulo="Quando">{periodo(vaga)} · {rotuloDias(vaga.dias)} de trabalho</Info>
         <Info rotulo="Turno">{vaga.turno.inicio} às {vaga.turno.fim} · {vaga.diasDaSemana.map(d => NOME_DIA_CURTO[d]).join(', ')}</Info>
         <Info rotulo="Atividades">{vaga.funcoes.map(f => NOME_FUNCAO[f] || f).join(', ')}</Info>
+        {vaga.segmento && <Info rotulo="Segmento">{NOME_SEGMENTO[vaga.segmento]}</Info>}
+        {vaga.esforco && <Info rotulo="Esforço físico">{NOME_ESFORCO[vaga.esforco]}. {DESCRICAO_ESFORCO[vaga.esforco]}</Info>}
         <Info rotulo="Vagas">{restantes} de {vaga.quantidade}</Info>
         <Info rotulo="Alimentação">{NOME_ALIMENTACAO_VAGA[vaga.alimentacao] || '—'}</Info>
         <Info rotulo="Transporte">{NOME_TRANSPORTE_VAGA[vaga.transporte] || '—'}</Info>
@@ -207,6 +219,11 @@ export default function VagasAjudante() {
   const [ordem, setOrdem] = useState<Ordem>('cedo');
   const [funcao, setFuncao] = useState('');
   const [soAptas, setSoAptas] = useState(false);
+  const [turno, setTurno] = useState<FaixaTurno>('todos');
+  const [duracao, setDuracao] = useState<FaixaDuracao>('todas');
+  const [segmento, setSegmento] = useState('');
+  const [esforco, setEsforco] = useState('');
+  const filtrosExtras = [turno !== 'todos', duracao !== 'todas', Boolean(segmento), Boolean(esforco)].filter(Boolean).length;
   const [aberta, setAberta] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState<{ tom: 'ok' | 'erro'; texto: string } | null>(null);
@@ -231,9 +248,13 @@ export default function VagasAjudante() {
     const filtradas = leitura.vagas
       .filter(v => aconteceEm(v, quando, hoje))
       .filter(v => !funcao || (v.funcoes as string[]).includes(funcao))
+      .filter(v => noTurno(v.turno.inicio, turno))
+      .filter(v => naDuracao(v.dias, duracao))
+      .filter(v => !segmento || v.segmento === segmento)
+      .filter(v => !esforco || v.esforco === esforco)
       .filter(v => !soAptas || motivoDeInelegibilidadeAjudante(perfil, v) === null);
     return ordenarVagas(filtradas, ordem, { distancia: v => distanciaDaVaga(perfil, v), valor: v => v.remuneracao.valorDiaria });
-  }, [leitura, quando, funcao, soAptas, ordem]);
+  }, [leitura, quando, funcao, soAptas, ordem, turno, duracao, segmento, esforco]);
 
   async function agir(acao: () => Promise<void>, texto: string, depois?: () => void) {
     setMensagem(null);
@@ -315,6 +336,19 @@ export default function VagasAjudante() {
             <Chips<Ordem> rotulo="Ordenar por" opcoes={(['cedo', 'perto', 'valor'] as Ordem[]).map(o => ({ valor: o, rotulo: NOME_ORDEM[o] }))} valor={ordem} aoMudar={setOrdem} />
             <Selecao nome="filtroFuncao" rotulo="Atividade" valor={funcao} aoMudar={setFuncao}
               opcoes={[{ valor: '', rotulo: 'Todas' }, ...FUNCOES_PRESTADOR.map(f => ({ valor: f, rotulo: NOME_FUNCAO[f] }))]} />
+            <details className="group" open={filtrosExtras > 0 || undefined}>
+              <summary className="cursor-pointer select-none text-sm font-bold text-marinho">
+                Mais filtros{filtrosExtras > 0 ? ` (${filtrosExtras})` : ''}
+              </summary>
+              <div className="mt-3 flex flex-col gap-3">
+                <Chips<FaixaTurno> rotulo="Turno" opcoes={OPCOES_TURNO} valor={turno} aoMudar={setTurno} />
+                <Chips<FaixaDuracao> rotulo="Duração" opcoes={OPCOES_DURACAO} valor={duracao} aoMudar={setDuracao} />
+                <Selecao nome="filtroSegmento" rotulo="Segmento" valor={segmento} aoMudar={setSegmento}
+                  opcoes={[{ valor: '', rotulo: 'Todos' }, ...SEGMENTOS.map(x => ({ valor: x, rotulo: NOME_SEGMENTO[x] }))]} />
+                <Selecao nome="filtroEsforco" rotulo="Esforço físico" valor={esforco} aoMudar={setEsforco}
+                  opcoes={[{ valor: '', rotulo: 'Qualquer' }, ...ESFORCOS.map(x => ({ valor: x, rotulo: NOME_ESFORCO[x] }))]} />
+              </div>
+            </details>
             <Marcacao nome="soAptas" rotulo="Só os que posso me candidatar" marcado={soAptas} aoMudar={setSoAptas} />
           </div>
           {vagasFiltradas.length === 0 ? (

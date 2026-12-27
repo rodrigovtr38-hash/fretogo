@@ -111,6 +111,8 @@ await etapa('empresa', 'Publica serviço para ajudantes (formulário completo, c
   }
   await f.getByLabel('Alimentação').selectOption('fornecida');
   await f.getByLabel('Transporte').selectOption('vale_transporte');
+  await f.getByLabel('Segmento da operação').selectOption('logistica');
+  await f.getByLabel('Esforço físico').selectOption('moderado');
   await f.getByText('Luva', { exact: true }).click();
   await f.getByLabel('Diária por ajudante (R$)').fill('140');
   await f.getByRole('button', { name: 'Publicar serviço', exact: true }).click();
