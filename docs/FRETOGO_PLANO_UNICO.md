@@ -104,6 +104,71 @@ A frota da empresa (M3) usa as telas de Minha frota, Meus motoristas e Fretes pa
 
 As etapas 6 a 8 podem andar nas branches enquanto os merges 1 a 5 acontecem.
 
+
+## 1.5 Auditoria das regras do Firestore (27/12/2026, depois do Grupo 1)
+
+**Publicado hoje em produção:** `allow read, write: if false` para tudo (informado pelo responsável). O app em produção (`/cliente`, `/motorista`, `/admin`) não lê nem grava o Firestore pelo navegador; só as Cloud Functions (Admin SDK) funcionam.
+
+**Na `main` (`47855b4`, 193 linhas, testes 52/52):**
+
+| Coleção | Quem lê | Quem grava pelo app | Perfil |
+|---|---|---|---|
+| `motoristas_cadastros/{uid}` | o próprio motorista, Torre, QA | criar só como `pendente`, sem campos de privilégio; editar sem mudar status/score | Transportador (M1) |
+| `motoristas_online/{uid}` | o próprio motorista, Torre, QA | o próprio motorista e a Torre | Transportador |
+| `fretes/{id}` | cliente dono, motorista do frete, motorista **aprovado** no feed (pago e disponível), Torre, QA | ninguém cria; o motorista só grava GPS/heartbeat; Torre e QA sem campos de liquidação | Empresa/cliente, transportador, Torre |
+| `fretes/{id}/secrets` | cliente dono, Torre, QA | ninguém | PINs |
+| `fretes/{id}/chat` | participantes do frete | participantes, com regras de autor | Cliente e motorista |
+| `ofertas/{id}` | o motorista da oferta | o motorista da oferta (resposta) | Transportador |
+| `analytics_demand` | Torre, QA | ninguém | Torre |
+| todo o resto | ninguém | ninguém | — |
+
+- **O que a `main` cobre:** tudo o que o app atual usa, menos `clientes/{uid}` (conflito conhecido, falha silenciosa já existente) e `analytics_ia_logs` (serviço antigo de matching, sem uso comprovado na 0.4).
+- **Recomendação R0:** publicar o `firestore.rules` da `main`. Isso devolve o funcionamento do app atual com as proteções F1, F4 e F5. Depende de aprovação específica.
+- **Coleções que ainda não estão na `main`:** `usuarios`, `organizacoes` (+ `membros`, `veiculos`, `motoristas`), `organizacoes_documentos`, `prestadores`, `verificacoes`, `auditoria_cadastro`, `dispositivos`, `frota_placas`, `motoristas_sem_veiculo`, `vagas` (+ `privado`), `candidaturas`. Estão no fim da cadeia (#34, 345 linhas). Cada grupo que entrar na `main` traz as suas regras e pede nova publicação, sempre depois dos testes do grupo.
+- **Por perfil, no fim da cadeia:**
+  - **Empresa:** lê a própria organização e a equipe; dados privados de outra organização, nunca.
+  - **Transportador:** feed só de fretes pagos e compatíveis, se aprovado.
+  - **Motorista sem veículo:** só o próprio cadastro e vagas abertas da atividade `motoristaSemVeiculo`.
+  - **Ajudante:** só vagas abertas da atividade `prestador`, endereço exato só depois de selecionado.
+  - **Torre:** lê as filas e documentos por função auditada.
+  - **QA:** não lê as coleções do cadastro único.
+
+## 1.6 Telas do app da PX (conta do responsável, 27/12) × FRETOGO
+
+Fonte: capturas da conta de ajudante do responsável. Dados pessoais das capturas não são reproduzidos. Padrões funcionais apenas; marca, textos e visual não são copiados.
+
+| Tela ou recurso da PX (observado) | FRETOGO no fim da cadeia (#34) | Situação |
+|---|---|---|
+| Menu inferior: Contratos, Meu contrato, Loja, Cursos | `/vagas/ajudante` e `/perfil/prestador`, sem menu inferior próprio | PARCIAL: menu inferior por atividade na E4 (sem loja) |
+| Feed com filtros: dias da semana, início do turno, duração, hoje ou amanhã, com bônus, região, atividade, segmento, esforço; ordenar e buscar | Feed de vagas elegíveis (atividade, raio, disponibilidade) sem filtros na tela | PARCIAL: filtros, ordenação e busca na E4 |
+| Cartão: diária, total, datas, "dorme em casa", cidade e horário, função, segmento, atividade | Cartão com diária, total, datas, turno e cidade | PARCIAL: faltam segmento, esforço e pernoite |
+| Detalhe do contrato: valores (base e final "definido pela empresa"), início e fim, calendário, local aproximado com círculo e aviso "exato após seleção", nota e diferenciais da empresa, atividades, esforço físico, itens de segurança, "Me candidatar" fixo | Detalhe com diária, total, dias, turno, atividades, EPIs, alimentação, transporte; endereço só em `privado/local` | PARCIAL: faltam mapa aproximado, diferenciais e nota da empresa, esforço, botão fixo |
+| "Alta chance de ser selecionado" | — | AUSENTE: avaliar depois de haver histórico (não inventar o critério) |
+| Preferências: locomoção (6 opções, várias), refeição (3), disponibilidade semanal (dias, diurno/noturno, tanto faz), distância (0 a 3.000 km), duração (1–7, 8–15, 16–25, 26–45 dias, tanto faz) | Perfil do prestador: funções, região e raio, dias, transporte (3), alimentação (3) | PARCIAL: ampliar transporte, incluir duração e turno preferido |
+| Minha conta: foto, telefone, contato de emergência, e-mail, endereço, chave Pix (mascarada), **excluir minha conta** | Nome, e-mail e telefone; sem Pix, emergência ou exclusão | PARCIAL: exclusão de conta é obrigação LGPD (E4); Pix só na E5 |
+| "Destaque seu perfil (6/7)": lista do que falta (comprovante, notificações, Pix, foto, curso, preferências, telefone secundário) | — | AUSENTE: lista de completude na E4 (sem curso) |
+| Nota (estrelas), nível e pontos, conquistas | — | Nota: E4 (depois da conclusão). Nível e pontos: fora do escopo do lançamento |
+| Documentos, certificados | Envio de documentos para a Torre (1.4); certificado como tipo de documento | EXISTENTE (cadastro), PARCIAL (certificados) |
+| Assistente de suporte com "resolvido / não resolvido" e avaliação | Ajuda pública com busca; WhatsApp configurável pendente (UX-6) | PARCIAL: assistente com base de respostas e avaliação na E6 |
+| Academia (cursos NR-06, NR-20, DSS) | — | Fora do escopo do lançamento |
+| Loja | — | Não será feito (decisão do responsável) |
+| Valor base + bônus (total maior que a diária) | Remuneração só informativa, sem bônus | PROPOSTA: bônus como campo opcional da vaga, com a taxa da E5 |
+
+## 1.7 Sequência de execução até o lançamento (atualizada em 27/12)
+
+| Passo | Conteúdo | Depende de | Aprovação | Vercel / domínio |
+|---|---|---|---|---|
+| R0 | Publicar as regras da `main` | auditoria 1.5 | **sua, específica** | O app atual volta a funcionar no domínio |
+| G2 | PRs #5 a #11: cadastro único, `/entrar` e `/inicio`, PWA único, área da empresa, prestador e Torre, empresa nos fretes, correções A1–A5 | R0 recomendado | um merge por vez | Domínio passa a ter `/inicio`, `/empresa`, `/perfil/prestador`; A1–A3 corrigidos. Exige publicar as regras do G2 |
+| G3 | #12 a #19, #21 a #23 (UX, cookies, Home nova, páginas comerciais); #20 fica de fora | G2 | um merge por vez | **Home nova no domínio oficial** |
+| G4 | #24 a #34: capacidades, cadastros em passos, frota, motorista sem veículo, fretes para a frota, ajudantes e "Publicar oportunidade" | G3 | um merge por vez | Três modalidades no domínio; regras do G4 publicadas |
+| E4 | Experiência profissional no nível da PX: menu inferior por atividade, filtros e cartões do feed, detalhe da vaga com mapa aproximado, preferências ampliadas, completude do perfil, exclusão de conta, "Meu contrato" (confirmação, check-in e check-out com foto e localização, conclusão), avaliação nas duas direções | G4 (pode começar em branch antes) | técnica: autonomia | Previews por PR |
+| E5 | Financeiro das contratações por período (valor do profissional + taxa FRETOGO + total), cobrança pelo Mercado Pago, repasse, nota fiscal | decisões CM1 a CM9, jurídico e contador | **sua, por decisão** | Só sandbox até a aprovação |
+| E6 | Notificações por evento, assistente de suporte com base de respostas, atendimento humano configurável pela Torre | E4 | técnica | Previews |
+| E7 | Homologação completa (aparelhos, ponta a ponta das três modalidades, segurança) e lançamento | E4 a E6 | **sua** | Domínio oficial |
+
+Critério de cada passo: CI verde, Functions publicadas sem exclusão, Vercel READY, regras do passo publicadas e testadas, smoke test das rotas antigas (`/cliente`, `/motorista`, `/admin`) e roteiro do passo executado por você no celular.
+
 ## 2. O que existe, onde está e como foi testado
 
 | Área | Onde está | Situação |

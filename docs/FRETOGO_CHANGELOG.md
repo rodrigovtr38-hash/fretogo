@@ -46,3 +46,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #2 | Regras F1, F4 e F5 no código e selo da Torre no chat (mesclado em 27/12; regras ainda não publicadas) | mesclado |
 | #3 | Correções das Cloud Functions: PIN, exceção, askFTI, watchdog, categoria e peso (mesclado e publicado em 27/12) | mesclado |
 | #4 | Torre e QA centralizados, auditoria financeira, código antigo (mesclado em 27/12; Grupo 1 concluído) | mesclado |
+| #34 (docs) | Auditoria das regras pós-Grupo 1, telas da PX × FRETOGO e sequência R0 → G2 → G3 → G4 → E4 a E7 | aberto |

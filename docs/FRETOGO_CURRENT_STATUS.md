@@ -4,6 +4,10 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Diagnóstico pós-Grupo 1 (27/12/2026):** auditoria das regras, telas da PX × FRETOGO e sequência até o lançamento estão no `FRETOGO_PLANO_UNICO.md`, §1.5 a §1.7.
+- **Próximo passo exato:** com a aprovação do responsável, R0 (publicar as regras da `main`) e o Grupo 2, um PR por vez, começando pelo #5.
+- Nenhuma regra foi publicada, nenhuma permissão foi concedida e não houve merge desde o #4.
+
 **Merge do PR #4, que conclui o Grupo 1 (27/12/2026)**: `main` em `47855b4`.
 - **Vercel:** READY.
 - **Functions:** 32 atualizadas, nenhuma excluída.
