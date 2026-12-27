@@ -39,6 +39,11 @@ import {
   problemasDaVagaAjudante,
   reais,
   vagaAjudanteDoFormulario,
+  SEGMENTOS,
+  ESFORCOS,
+  NOME_SEGMENTO,
+  NOME_ESFORCO,
+  DESCRICAO_ESFORCO,
   type CandidaturaAjudante,
   type Epi,
   type FormularioVagaAjudante,
@@ -168,6 +173,12 @@ function FormularioPublicacao({ org, aoPublicar, aoCancelar }: {
 
       <Secao titulo="Condições">
         <div className="flex flex-col gap-4">
+          <Selecao nome="segmento" rotulo="Segmento da operação" valor={f.segmento} aoMudar={mudar('segmento')}
+            opcoes={[{ valor: '', rotulo: 'Escolha' }, ...SEGMENTOS.map(x => ({ valor: x, rotulo: NOME_SEGMENTO[x] }))]} />
+          {mostrar('segmento') && <Aviso tom="erro">{mostrar('segmento')}</Aviso>}
+          <Selecao nome="esforco" rotulo="Esforço físico" valor={f.esforco} aoMudar={mudar('esforco')}
+            opcoes={[{ valor: '', rotulo: 'Escolha' }, ...ESFORCOS.map(x => ({ valor: x, rotulo: `${NOME_ESFORCO[x]}: ${DESCRICAO_ESFORCO[x]}` }))]} />
+          {mostrar('esforco') && <Aviso tom="erro">{mostrar('esforco')}</Aviso>}
           <Selecao nome="alimentacao" rotulo="Alimentação" valor={f.alimentacao} aoMudar={mudar('alimentacao')}
             opcoes={[{ valor: '', rotulo: 'Escolha' }, ...ALIMENTACAO_VAGA.map(a => ({ valor: a, rotulo: NOME_ALIMENTACAO_VAGA[a] }))]} />
           {mostrar('alimentacao') && <Aviso tom="erro">{mostrar('alimentacao')}</Aviso>}

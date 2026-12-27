@@ -158,6 +158,7 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Regras em `functions/lib/vagas-ajudante.js` (cópia em `src/lib/vagasAjudante.ts`, comparada em `tests/unit/vagas-ajudante.test.tsx`). Functions em `functions/modulos/vagas-ajudante.js`; `functions/modulos/vagas.js` (motorista) não muda.
 - Vaga `tipo 'ajudante'`, `atividadeExigida 'prestador'`, capacidade `contrataAjudante`. Elegível: cadastro aprovado, atividade em comum, dentro do raio, livre no turno em todos os dias da vaga. Coordenada exata e endereço só em `privado/local`.
 - Remuneração por diária só informativa (`cobranca: 'nenhuma'`); taxa e pagamento só na E5 (CM3 a CM5). O servidor recusa campos que não conhece.
+- FEED-1: `segmento` (`SEGMENTOS`) e `esforco` (`ESFORCOS`) na vaga de ajudante, opcionais no servidor (vaga antiga = `null`) e obrigatórios na tela da empresa. Filtros de turno e duração em `src/lib/feedOportunidades.ts`, usados pelos dois feeds de Serviços; o feed de Fretes (`/motorista`) não usa esses componentes. Comparação com as referências: `docs/auditoria-referencias-feeds.md`.
 - App: contexto `src/context/ajudantesContexto.ts` (real: `src/services/ajudantesService.ts`), separado do de motorista. Telas `/vagas/ajudante`, `/empresa/:orgId/ajudantes` e `/empresa/:orgId/publicar` (as três modalidades, regra `opcoesDePublicacao` em `src/lib/empresa.ts`).
 
 ## Modalidades de transporte (tarefa T1, só documentação; nada aprovado)

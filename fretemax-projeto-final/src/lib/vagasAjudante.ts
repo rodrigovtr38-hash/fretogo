@@ -16,6 +16,9 @@ export { CANDIDATURA_ATIVA, NOME_STATUS_CANDIDATURA, NOME_STATUS_VAGA, dataBr, p
 export const ALIMENTACAO_VAGA = ['fornecida', 'vale_refeicao', 'nao_fornecida'] as const;
 export const TRANSPORTE_VAGA = ['fornecido', 'vale_transporte', 'nao_fornecido'] as const;
 export const EPIS = ['bota', 'luva', 'capacete', 'colete', 'oculos', 'protetor_auricular', 'uniforme', 'mascara'] as const;
+/** FEED-1: segmento da operação e esforço físico (opcionais no servidor; a tela pede os dois). */
+export const SEGMENTOS = ['logistica', 'varejo', 'industria', 'alimentos', 'construcao', 'eventos', 'agronegocio', 'outro'] as const;
+export const ESFORCOS = ['leve', 'moderado', 'intenso'] as const;
 export const LIMITE_QUANTIDADE = 50;
 export const DIARIA_MINIMA = 30;
 export const DIARIA_MAXIMA = 3000;
@@ -24,6 +27,22 @@ const LIMITE_DIAS_VAGA = 366;
 export type AlimentacaoVaga = typeof ALIMENTACAO_VAGA[number];
 export type TransporteVaga = typeof TRANSPORTE_VAGA[number];
 export type Epi = typeof EPIS[number];
+export type Segmento = typeof SEGMENTOS[number];
+export type Esforco = typeof ESFORCOS[number];
+
+export const NOME_SEGMENTO: Record<Segmento, string> = {
+  logistica: 'Logística e armazém', varejo: 'Varejo e supermercado', industria: 'Indústria', alimentos: 'Alimentos e bebidas',
+  construcao: 'Construção', eventos: 'Eventos', agronegocio: 'Agronegócio', outro: 'Outro',
+};
+export const NOME_ESFORCO: Record<Esforco, string> = {
+  leve: 'Esforço leve', moderado: 'Esforço moderado', intenso: 'Esforço intenso',
+};
+/** Explicação curta para a empresa e para o ajudante. */
+export const DESCRICAO_ESFORCO: Record<Esforco, string> = {
+  leve: 'Pouco peso, a maior parte do tempo em pé ou andando.',
+  moderado: 'Volumes de até cerca de 20 kg, com pausas.',
+  intenso: 'Volumes pesados ou carga e descarga contínua.',
+};
 
 export const NOME_ALIMENTACAO_VAGA: Record<AlimentacaoVaga, string> = {
   fornecida: 'Alimentação no local', vale_refeicao: 'Vale-refeição', nao_fornecida: 'Sem alimentação (levar a sua)',
@@ -68,6 +87,8 @@ export interface VagaAjudante {
   epis: Epi[];
   episFornecidos: boolean;
   requisitos: string | null;
+  segmento: Segmento | null;
+  esforco: Esforco | null;
   remuneracao: Remuneracao;
   status: StatusVaga;
 }
@@ -199,12 +220,15 @@ export interface FormularioVagaAjudante {
   episFornecidos: boolean;
   requisitos: string;
   valorDiaria: string;
+  segmento: Segmento | '';
+  esforco: Esforco | '';
 }
 
 export const VAGA_AJUDANTE_VAZIA: FormularioVagaAjudante = {
   titulo: '', descricao: '', funcoes: [], quantidade: '1', cidade: '', uf: '', lat: null, lng: null, endereco: '', contato: '',
   inicio: '', fim: '', diasDaSemana: ['seg', 'ter', 'qua', 'qui', 'sex'], turnoInicio: '07:00', turnoFim: '16:00',
   alimentacao: '', transporte: '', epis: [], episFornecidos: true, requisitos: '', valorDiaria: '',
+  segmento: '', esforco: '',
 };
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -245,6 +269,8 @@ export function problemasDaVagaAjudante(f: FormularioVagaAjudante): Partial<Reco
   else if (f.turnoInicio >= f.turnoFim) p.turnoInicio = 'O turno precisa terminar depois de começar, no mesmo dia.';
   if (!f.alimentacao) p.alimentacao = 'Diga se a alimentação é fornecida.';
   if (!f.transporte) p.transporte = 'Diga se o transporte é fornecido.';
+  if (!f.segmento) p.segmento = 'Escolha o segmento da operação.';
+  if (!f.esforco) p.esforco = 'Diga qual é o esforço físico.';
   const diaria = numeroDoTexto(f.valorDiaria);
   if (!Number.isFinite(diaria) || diaria < DIARIA_MINIMA || diaria > DIARIA_MAXIMA) p.valorDiaria = `De R$ ${DIARIA_MINIMA} a R$ ${DIARIA_MAXIMA} por ajudante.`;
   return p;
@@ -271,5 +297,7 @@ export function vagaAjudanteDoFormulario(f: FormularioVagaAjudante): Record<stri
     episFornecidos: f.epis.length > 0 && f.episFornecidos,
     ...(f.requisitos.trim() ? { requisitos: f.requisitos.trim() } : {}),
     valorDiaria: numeroDoTexto(f.valorDiaria),
+    ...(f.segmento ? { segmento: f.segmento } : {}),
+    ...(f.esforco ? { esforco: f.esforco } : {}),
   };
 }

@@ -35,6 +35,10 @@ const DIARIA_MAXIMA = 3000;
 const ALIMENTACAO_VAGA = Object.freeze(['fornecida', 'vale_refeicao', 'nao_fornecida']);
 const TRANSPORTE_VAGA = Object.freeze(['fornecido', 'vale_transporte', 'nao_fornecido']);
 const EPIS = Object.freeze(['bota', 'luva', 'capacete', 'colete', 'oculos', 'protetor_auricular', 'uniforme', 'mascara']);
+// FEED-1: segmento da operação e esforço físico (opcionais: vagas antigas e o
+// app antigo não mandam; a tela da empresa pede os dois).
+const SEGMENTOS = Object.freeze(['logistica', 'varejo', 'industria', 'alimentos', 'construcao', 'eventos', 'agronegocio', 'outro']);
+const ESFORCOS = Object.freeze(['leve', 'moderado', 'intenso']);
 // getUTCDay(): 0 = domingo.
 const DIA_POR_NUMERO = Object.freeze(['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab']);
 const NOME_DIA_CURTO = Object.freeze({ seg: 'Seg', ter: 'Ter', qua: 'Qua', qui: 'Qui', sex: 'Sex', sab: 'Sáb', dom: 'Dom' });
@@ -106,6 +110,7 @@ function validarVagaAjudante(entrada, hoje = new Date()) {
   permitirSo(entrada, [
     'titulo', 'descricao', 'funcoes', 'quantidade', 'cidade', 'uf', 'local', 'inicio', 'fim', 'diasDaSemana', 'turno',
     'alimentacao', 'transporte', 'epis', 'episFornecidos', 'requisitos', 'valorDiaria', 'endereco', 'contato',
+    'segmento', 'esforco',
   ], 'vaga');
   const titulo = texto(entrada.titulo, 80, 'titulo', { obrigatorio: true });
   const funcoes = listaDe(entrada.funcoes, FUNCOES_PRESTADOR, 'funcoes', { minimo: 1, mensagem: 'Escolha ao menos uma atividade.' });
@@ -142,6 +147,14 @@ function validarVagaAjudante(entrada, hoje = new Date()) {
   const epis = listaDe(entrada.epis, EPIS, 'epis');
   if (entrada.episFornecidos !== undefined && typeof entrada.episFornecidos !== 'boolean') falhar('Campo inválido: episFornecidos.', 'episFornecidos');
 
+  const opcional = (valor, permitidos, campo, mensagem) => {
+    if (valor === undefined || valor === null || valor === '') return null;
+    if (!permitidos.includes(valor)) falhar(mensagem, campo);
+    return valor;
+  };
+  const segmento = opcional(entrada.segmento, SEGMENTOS, 'segmento', 'Segmento não reconhecido.');
+  const esforco = opcional(entrada.esforco, ESFORCOS, 'esforco', 'Esforço físico não reconhecido.');
+
   const valorDiaria = Number(entrada.valorDiaria);
   if (!Number.isFinite(valorDiaria) || valorDiaria < DIARIA_MINIMA || valorDiaria > DIARIA_MAXIMA) {
     falhar(`Diária por ajudante: de R$ ${DIARIA_MINIMA} a R$ ${DIARIA_MAXIMA}.`, 'valorDiaria');
@@ -166,6 +179,8 @@ function validarVagaAjudante(entrada, hoje = new Date()) {
     epis,
     episFornecidos: epis.length > 0 && entrada.episFornecidos === true,
     requisitos: texto(entrada.requisitos, 500, 'requisitos'),
+    segmento,
+    esforco,
     remuneracao: remuneracaoDaVaga(valorDiaria, datas.length, quantidade),
     privado: {
       endereco: texto(entrada.endereco, 200, 'endereco', { obrigatorio: true }),
@@ -227,6 +242,8 @@ module.exports = {
   ALIMENTACAO_VAGA,
   TRANSPORTE_VAGA,
   EPIS,
+  SEGMENTOS,
+  ESFORCOS,
   LIMITE_QUANTIDADE,
   DIARIA_MINIMA,
   DIARIA_MAXIMA,
