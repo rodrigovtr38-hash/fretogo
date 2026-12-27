@@ -26,6 +26,7 @@ import type { OperationalFreight } from '../components/driver/dashboard/DriverDa
 import { Download, Search, MapPin, Flame, Clock, ThumbsUp, Star, Share2, Truck, Power, WifiOff, Activity, CalendarDays, Ruler, Loader2 } from 'lucide-react'; 
 import { NotificationService } from '../services/notificationService';
 import { useDriverRealtime } from '../hooks/useDriverRealtime';
+import { categoriasCompativeis } from '../lib/categoriasVeiculo';
 
 interface DriverData { 
   id?: string; 
@@ -70,24 +71,11 @@ const timestampToMillis = (value: unknown): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-const isCategoriaCompativel = (freightCat: string, driverCat: string): boolean => {
-  if (!freightCat || !driverCat) return false;
-  if (freightCat === driverCat) return true;
-
-  const gruposDeCompatibilidade = [
-    ['moto', 'motocicleta'],
-    ['carro', 'passeio', 'sedan', 'hatch'],
-    ['utilitario', 'fiorino', 'van', 'vuc', 'caminhonete', 'pickup', 'hr', 'kombi'],
-    ['caminhao', 'toco', 'truck', 'carreta', 'bau', 'sider', 'bitrem']
-  ];
-
-  for (const grupo of gruposDeCompatibilidade) {
-    const fMatch = grupo.some(alias => freightCat.includes(alias));
-    const dMatch = grupo.some(alias => driverCat.includes(alias));
-    if (fMatch && dMatch) return true;
-  }
-  return false;
-};
+// ETAPA 0.3: mesma regra do servidor (aceite e despacho). Antes o feed usava grupos
+// amplos (ex.: toco, truck e carreta juntos) e mostrava fretes que o motorista não
+// poderia aceitar.
+const isCategoriaCompativel = (freightCat: string, driverCat: string): boolean =>
+  categoriasCompativeis(freightCat, driverCat);
 
 const FeedSkeleton = () => (
   <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-5 animate-pulse mb-4">
@@ -199,7 +187,8 @@ export default function Motorista() {
   };
 
   const normalizeFreight = useCallback((id: string, data: any): OperationalFreight => {
-    const categoriaBruta = data.veiculo || data.categoria || 'carro';
+    // categoria primeiro: no aceite o servidor grava em 'veiculo' o modelo do carro do motorista.
+    const categoriaBruta = data.categoria || data.veiculo || 'carro';
     const categoriaFormatada = categoriaBruta.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
     const valorCliente = Number(data.valorCliente || data.valorTotal || data.valorFreteBruto || data.valor || 0); 
