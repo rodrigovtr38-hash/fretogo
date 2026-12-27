@@ -11,6 +11,12 @@ import type { ItemContrato, PresencaDoDia, ResumoContrato, TipoPresenca, VagaDoC
 
 export type TipoVagaContrato = 'ajudante' | 'motorista';
 
+/** Média de 1 a 5 (uma casa) e quantas avaliações. Sem comentários nem autores. */
+export interface ResumoReputacao {
+  media: number;
+  quantidade: number;
+}
+
 /** Tudo o que a tela "Meu contrato" do profissional precisa. */
 export interface DetalheContrato {
   vagaId: string;
@@ -47,6 +53,10 @@ export interface ServicosContratos {
   listarMeusContratos: () => Promise<ItemContrato[]>;
   /** E4-2: contratos da empresa (membro ativo consulta). */
   listarContratosDaEmpresa: (organizacaoId: string) => Promise<ItemContrato[]>;
+  /** FEED-2: nota média das empresas (qualquer pessoa logada). */
+  reputacaoDasEmpresas: (organizacaoIds: string[]) => Promise<Record<string, ResumoReputacao | null>>;
+  /** FEED-2: nota média dos candidatos de uma vaga (só a empresa da vaga). */
+  reputacaoDosCandidatos: (vagaId: string, uids: string[]) => Promise<Record<string, ResumoReputacao | null>>;
 }
 
 const indisponivel = () => Promise.reject(new Error('Contratos indisponíveis.'));
@@ -60,6 +70,9 @@ export const ContratosContexto = createContext<ServicosContratos>({
   avaliar: indisponivel,
   listarMeusContratos: indisponivel,
   listarContratosDaEmpresa: indisponivel,
+  // A nota é complemento: sem o serviço, a tela segue sem ela.
+  reputacaoDasEmpresas: () => Promise.resolve({}),
+  reputacaoDosCandidatos: () => Promise.resolve({}),
 });
 
 export const useServicosContratos = () => useContext(ContratosContexto);

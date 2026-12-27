@@ -2,7 +2,18 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 27/12/2026, auditoria Fretebras e FEED-1
+## Última atualização: 27/12/2026, FEED-2
+
+**FEED-2, reputação e preferências (27/12/2026)**: branch `claude/feed-2-reputacao-perfil` (base: FEED-1).
+- Nota da empresa (média e quantidade) no cartão e no detalhe dos feeds de ajudante e de motorista sem veículo; nota do profissional na lista de candidatos da empresa. Função nova `resumoReputacao` (exports: 73; o deploy da `main` cria a função, não apaga nenhuma). A coleção `reputacao` continua fechada ao app; nenhum comentário nem autor sai.
+- Perfil do prestador: turno (só de dia, só à noite, tanto faz), duração (curtinho 1–7, curto 8–15, médio 16–25, longo 26+, tanto faz) e feriados. Opcionais no servidor: perfis antigos continuam válidos. No feed, "Combina com você" só destaca.
+- Lista "Seu perfil: N de 7" (o que falta), sem mudar a elegibilidade.
+- Filtro de duração dos dois feeds com as mesmas faixas da preferência.
+- Ainda não feito da especificação de preferências: refeição "marmita" e distância por rota (Routes API, depende do painel do Google e de custo).
+- Testes: unitários 430, regras 82, funções 59, integração 118, type-check e build ok, homologação 18/18, capturas de celular e computador sem erro de página.
+- **Próximo passo exato:** auditoria e classificação da especificação mestra (contrato digital, agenda e limite de 10, PIN de entrada, conclusão com todos os dias, fiscal) e o desenho do contrato digital; depois Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
+
+## Atualização anterior: 27/12/2026, auditoria Fretebras e FEED-1
 
 **Auditoria Fretebras × PX × FRETOGO (27/12/2026)**: `docs/auditoria-referencias-feeds.md`, branch `claude/auditoria-fretebras-feeds` (base: E4-2), só documentação.
 - O que contém: a sequência completa do transportador e da empresa na Fretebras, separando o OBSERVADO no site público do DESCRITO em loja e imprensa; a matriz por feed (ajudante, motorista sem veículo, transportador, área da empresa); a arquitetura definitiva dos três feeds; o plano FEED-1, FEED-2, UX-4 e F-Mural.
@@ -16,7 +27,7 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 - Regras puras em `src/lib/feedOportunidades.ts` (`faixaDoTurno`, `noTurno`, `naDuracao`).
 - Nada muda em Fretes, regras do Firestore, exports (72) ou cobrança.
 - Testes: unitários 426, regras 82, funções 59, integração 118, type-check e build ok, homologação pelas telas 18/18.
-- **Próximo passo exato:** FEED-2 (nota da empresa no detalhe e do profissional na lista de candidatos, turno e duração preferidos no perfil, completude do perfil). Em seguida: Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
+- Próximo passo (na época): FEED-2 (nota da empresa no detalhe e do profissional na lista de candidatos, turno e duração preferidos no perfil, completude do perfil). Em seguida: Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
 
 ## Atualização anterior: 27/12/2026, E4-2
 

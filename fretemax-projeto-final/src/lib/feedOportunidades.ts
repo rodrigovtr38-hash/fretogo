@@ -106,19 +106,43 @@ export function noTurno(inicio: string, faixa: FaixaTurno): boolean {
   return faixa === 'todos' || faixaDoTurno(inicio) === faixa;
 }
 
-export type FaixaDuracao = 'todas' | 'um' | 'semana' | 'longa';
+export type FaixaDuracao = 'todas' | 'curtinho' | 'curto' | 'medio' | 'longo';
 
+/** Mesmas faixas da preferência do profissional (FEED-2). */
 export const OPCOES_DURACAO: ReadonlyArray<{ valor: FaixaDuracao; rotulo: string }> = Object.freeze([
   { valor: 'todas', rotulo: 'Qualquer duração' },
-  { valor: 'um', rotulo: '1 dia' },
-  { valor: 'semana', rotulo: '2 a 7 dias' },
-  { valor: 'longa', rotulo: 'Mais de 7 dias' },
+  { valor: 'curtinho', rotulo: '1 a 7 dias' },
+  { valor: 'curto', rotulo: '8 a 15 dias' },
+  { valor: 'medio', rotulo: '16 a 25 dias' },
+  { valor: 'longo', rotulo: '26 dias ou mais' },
 ]);
 
 /** Pelos dias de trabalho da vaga (não pelos dias corridos). */
 export function naDuracao(dias: number, faixa: FaixaDuracao): boolean {
   if (faixa === 'todas') return true;
-  if (faixa === 'um') return dias <= 1;
-  if (faixa === 'semana') return dias >= 2 && dias <= 7;
-  return dias > 7;
+  if (faixa === 'curtinho') return dias <= 7;
+  if (faixa === 'curto') return dias >= 8 && dias <= 15;
+  if (faixa === 'medio') return dias >= 16 && dias <= 25;
+  return dias >= 26;
+}
+
+/**
+ * FEED-2: a vaga combina com as preferências de turno e duração? null quando a
+ * pessoa não declarou preferência (nada a destacar). Preferência só destaca,
+ * nunca esconde vaga.
+ */
+export function combinaComPreferencias(
+  vaga: { turnoInicio: string; dias: number },
+  pref: { turno?: string; duracao?: string } | undefined,
+): boolean | null {
+  const turno = pref?.turno && pref.turno !== 'indiferente' ? pref.turno : null;
+  const duracao = pref?.duracao && pref.duracao !== 'indiferente' ? pref.duracao : null;
+  if (!turno && !duracao) return null;
+  if (turno) {
+    const faixa = faixaDoTurno(vaga.turnoInicio);
+    const diurno = faixa === 'manha' || faixa === 'tarde';
+    if (turno === 'diurno' ? !diurno : diurno) return false;
+  }
+  if (duracao && !naDuracao(vaga.dias, duracao as FaixaDuracao)) return false;
+  return true;
 }

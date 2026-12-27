@@ -188,6 +188,19 @@ describe('meu contrato (E4-1)', () => {
     expect(final.avaliacaoDaEmpresa).toMatchObject({ nota: 4, comentario: null, por: 'dono' });
     expect(await doc(`reputacao/prestadores_aj1`)).toMatchObject({ soma: 4, quantidade: 1 });
     expect(await doc(`reputacao/organizacoes_${orgId}`)).toMatchObject({ soma: 5, quantidade: 1 });
+
+    // FEED-2: resumo da reputação. Empresa: qualquer pessoa logada vê média e quantidade.
+    expect(await fns.resumoReputacao.run({ organizacoes: [orgId, 'org_sem_nota'] }, ctx('intruso')))
+      .toEqual({ organizacoes: { [orgId]: { media: 5, quantidade: 1 }, org_sem_nota: null } });
+    // Profissional: só a empresa da vaga, só de quem se candidatou; nunca comentário nem autor.
+    expect(await fns.resumoReputacao.run({ vagaId, profissionais: ['aj1'] }, ctx('dono')))
+      .toEqual({ profissionais: { aj1: { media: 4, quantidade: 1 } } });
+    expect((await erroDe(fns.resumoReputacao.run({ vagaId, profissionais: ['aj1'] }, ctx('dono_b')))).code).toBe('permission-denied');
+    expect((await erroDe(fns.resumoReputacao.run({ vagaId, profissionais: ['aj1'] }, ctx('aj1')))).code).toBe('permission-denied');
+    expect((await erroDe(fns.resumoReputacao.run({ vagaId, profissionais: ['intruso'] }, ctx('dono')))).code).toBe('permission-denied');
+    expect((await erroDe(fns.resumoReputacao.run({ organizacoes: [orgId] }, { auth: null }))).code).toBe('unauthenticated');
+    expect((await erroDe(fns.resumoReputacao.run({ organizacoes: [] }, ctx('aj1')))).code).toBe('invalid-argument');
+    expect((await erroDe(fns.resumoReputacao.run({ organizacoes: Array.from({ length: 31 }, (_, i) => `o${i}`) }, ctx('aj1')))).code).toBe('invalid-argument');
   });
 
   it('presença recusada: sem confirmar, fora dos dias, saída sem entrada; foto falsa não grava arquivo', async () => {

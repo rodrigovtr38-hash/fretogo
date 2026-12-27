@@ -2,7 +2,7 @@
 // período (src/lib/feedOportunidades.ts).
 import { describe, it, expect } from 'vitest';
 
-import { aconteceEm, dataLocalISO, faixaDoTurno, naDuracao, noTurno, ordenarVagas, rotuloDias } from '../../src/lib/feedOportunidades';
+import { aconteceEm, combinaComPreferencias, dataLocalISO, faixaDoTurno, naDuracao, noTurno, ordenarVagas, rotuloDias } from '../../src/lib/feedOportunidades';
 
 const HOJE = '2026-12-27';
 const v = (id: string, inicio: string, fim: string, extra: { km?: number | null; diaria?: number | null } = {}) => ({ id, inicio, fim, ...extra });
@@ -76,11 +76,27 @@ describe('turno e duração (FEED-1)', () => {
     expect(noTurno('07:00', 'tarde')).toBe(false);
   });
 
-  it('duração pelos dias de trabalho', () => {
-    const faixas = (dias: number) => (['todas', 'um', 'semana', 'longa'] as const).filter(f => naDuracao(dias, f));
-    expect(faixas(1)).toEqual(['todas', 'um']);
-    expect(faixas(2)).toEqual(['todas', 'semana']);
-    expect(faixas(7)).toEqual(['todas', 'semana']);
-    expect(faixas(8)).toEqual(['todas', 'longa']);
+  it('duração pelos dias de trabalho, nas faixas da preferência', () => {
+    const faixas = (dias: number) => (['todas', 'curtinho', 'curto', 'medio', 'longo'] as const).filter(f => naDuracao(dias, f));
+    expect(faixas(1)).toEqual(['todas', 'curtinho']);
+    expect(faixas(7)).toEqual(['todas', 'curtinho']);
+    expect(faixas(8)).toEqual(['todas', 'curto']);
+    expect(faixas(15)).toEqual(['todas', 'curto']);
+    expect(faixas(16)).toEqual(['todas', 'medio']);
+    expect(faixas(25)).toEqual(['todas', 'medio']);
+    expect(faixas(26)).toEqual(['todas', 'longo']);
+    expect(faixas(200)).toEqual(['todas', 'longo']);
+  });
+
+  it('combina com as preferências (FEED-2): só destaca; sem preferência, null', () => {
+    const v = (turnoInicio: string, dias: number) => ({ turnoInicio, dias });
+    expect(combinaComPreferencias(v('07:00', 5), undefined)).toBeNull();
+    expect(combinaComPreferencias(v('07:00', 5), { turno: 'indiferente', duracao: 'indiferente' })).toBeNull();
+    expect(combinaComPreferencias(v('07:00', 5), { turno: 'diurno', duracao: 'curtinho' })).toBe(true);
+    expect(combinaComPreferencias(v('13:00', 5), { turno: 'diurno' })).toBe(true);
+    expect(combinaComPreferencias(v('19:00', 5), { turno: 'diurno' })).toBe(false);
+    expect(combinaComPreferencias(v('22:00', 5), { turno: 'noturno' })).toBe(true);
+    expect(combinaComPreferencias(v('07:00', 20), { duracao: 'curtinho' })).toBe(false);
+    expect(combinaComPreferencias(v('07:00', 20), { turno: 'indiferente', duracao: 'medio' })).toBe(true);
   });
 });

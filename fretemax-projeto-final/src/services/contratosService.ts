@@ -25,6 +25,16 @@ async function presencas(vagaId: string, uid: string) {
 }
 
 export const servicosContratosFirebase: ServicosContratos = {
+  async reputacaoDasEmpresas(organizacaoIds) {
+    const ids = [...new Set(organizacaoIds.filter(Boolean))].slice(0, 30);
+    if (ids.length === 0) return {};
+    return (await chamar('resumoReputacao', { organizacoes: ids })).organizacoes || {};
+  },
+  async reputacaoDosCandidatos(vagaId, uids) {
+    const ids = [...new Set(uids.filter(Boolean))].slice(0, 30);
+    if (ids.length === 0) return {};
+    return (await chamar('resumoReputacao', { vagaId, profissionais: ids })).profissionais || {};
+  },
   async lerMeuContrato(vagaId) {
     const uid = auth.currentUser?.uid;
     if (!uid) return null;

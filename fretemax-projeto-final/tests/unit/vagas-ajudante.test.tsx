@@ -38,6 +38,8 @@ const estado = vi.hoisted(() => ({
     listarCandidaturasDaVaga: vi.fn(),
     decidirCandidatura: vi.fn(),
   },
+  // FEED-2: só a reputação; as outras operações de contrato ficam como no padrão.
+  reputacao: { reputacaoDasEmpresas: vi.fn(), reputacaoDosCandidatos: vi.fn() },
 }));
 
 function marcador(nome: string) {
@@ -53,6 +55,8 @@ vi.mock('../../src/context/ContaLayout', async () => {
   const { EmpresaContexto } = await import('../../src/context/empresaContexto');
   const { CadastroContexto } = await import('../../src/context/cadastroContexto');
   const { AjudantesContexto } = await import('../../src/context/ajudantesContexto');
+  const { ContratosContexto } = await import('../../src/context/contratosContexto');
+  const React = await import('react');
   const nada = async () => undefined;
   return {
     default: function ContaLayoutSimulado() {
@@ -60,9 +64,11 @@ vi.mock('../../src/context/ContaLayout', async () => {
         <ContaContexto.Provider value={{ conta: estado.conta, entrar: nada, sair: nada, registrar: nada, recarregarOrganizacoes: nada }}>
           <EmpresaContexto.Provider value={estado.empresa as any}>
             <CadastroContexto.Provider value={estado.cadastro as any}>
+              <ContratosContexto.Provider value={{ ...React.useContext(ContratosContexto), ...estado.reputacao } as any}>
               <AjudantesContexto.Provider value={estado.ajudantes}>
                 <Outlet />
               </AjudantesContexto.Provider>
+              </ContratosContexto.Provider>
             </CadastroContexto.Provider>
           </EmpresaContexto.Provider>
         </ContaContexto.Provider>
@@ -127,6 +133,8 @@ beforeEach(() => {
   estado.ajudantes.lerLocalDaVagaAjudante.mockResolvedValue(null);
   estado.ajudantes.listarVagasAjudanteDaEmpresa.mockResolvedValue([]);
   estado.ajudantes.listarCandidaturasDaVaga.mockResolvedValue([]);
+  estado.reputacao.reputacaoDasEmpresas.mockReset().mockResolvedValue({});
+  estado.reputacao.reputacaoDosCandidatos.mockReset().mockResolvedValue({});
 });
 afterEach(cleanup);
 
@@ -341,10 +349,10 @@ describe('feed de serviços para ajudante', () => {
     expect(screen.queryByRole('listitem', { name: 'Descarga no CD' })).toBeNull();
     expect(screen.getByText('Mais filtros (1)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Qualquer horário' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Mais de 7 dias' }));
+    fireEvent.click(screen.getByRole('button', { name: '8 a 15 dias' }));
     expect(screen.queryByRole('listitem', { name: 'Inventário noturno' })).toBeNull();
     expect(screen.queryByRole('listitem', { name: 'Descarga no CD' })).toBeNull(); // 7 dias
-    fireEvent.click(screen.getByRole('button', { name: '2 a 7 dias' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 a 7 dias' }));
     expect(screen.getByRole('listitem', { name: 'Descarga no CD' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Qualquer duração' }));
     fireEvent.change(screen.getByLabelText('Segmento'), { target: { value: 'varejo' } });
@@ -353,6 +361,29 @@ describe('feed de serviços para ajudante', () => {
     fireEvent.change(screen.getByLabelText('Esforço físico'), { target: { value: 'moderado' } });
     expect(screen.getByRole('listitem', { name: 'Descarga no CD' })).toBeTruthy();
     expect(screen.queryByRole('listitem', { name: 'Vaga antiga' })).toBeNull();
+  });
+
+  it('FEED-2: nota da empresa no cartão e no detalhe; sem nota, "Sem avaliações ainda"; falha da nota não quebra o feed', async () => {
+    estado.ajudantes.feedVagasAjudante.mockResolvedValue([vaga(), vaga({ id: 'vaga_b', titulo: 'Outra empresa', organizacaoId: 'org_b' })]);
+    estado.reputacao.reputacaoDasEmpresas.mockResolvedValue({ org_a: { media: 4.6, quantidade: 12 }, org_b: null });
+    estado.ajudantes.meuPerfilAjudante.mockResolvedValue(perfil({ preferencias: { turno: 'diurno', duracao: 'curtinho' } }));
+    abrir('/vagas/ajudante');
+    const cartao = await screen.findByRole('listitem', { name: 'Descarga no CD' });
+    expect(await within(cartao).findByText('★ 4,6 empresa')).toBeTruthy();
+    expect(within(cartao).getByText('Combina com você')).toBeTruthy();
+    expect(estado.reputacao.reputacaoDasEmpresas).toHaveBeenCalledWith(['org_a', 'org_b']);
+    expect(within(screen.getByRole('listitem', { name: 'Outra empresa' })).queryByText(/★/)).toBeNull();
+    fireEvent.click(within(cartao).getByRole('button'));
+    const detalhe = await screen.findByRole('dialog', { name: 'Descarga no CD' });
+    expect(within(detalhe).getByText('4,6 de 5 (12 avaliações)')).toBeTruthy();
+    fireEvent.click(within(detalhe).getByRole('button', { name: /Voltar aos serviços/ }));
+    fireEvent.click(within(screen.getByRole('listitem', { name: 'Outra empresa' })).getByRole('button'));
+    expect(within(await screen.findByRole('dialog', { name: 'Outra empresa' })).getByText('Sem avaliações ainda')).toBeTruthy();
+    cleanup();
+
+    estado.reputacao.reputacaoDasEmpresas.mockRejectedValue(new Error('fora do ar'));
+    abrir('/vagas/ajudante');
+    expect(await screen.findByRole('listitem', { name: 'Descarga no CD' })).toBeTruthy();
   });
 
   it('filtros: por atividade, só os que posso me candidatar e por data', async () => {

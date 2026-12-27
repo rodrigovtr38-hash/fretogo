@@ -12,6 +12,9 @@
 // Sem valores nem taxas (fase E5).
 // =========================================================
 
+import type { ResumoReputacao } from '../../context/contratosContexto';
+import { useReputacaoDosCandidatos } from '../../hooks/useReputacao';
+import { textoReputacao } from '../../lib/contrato';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -144,7 +147,8 @@ function FormularioPublicacao({ org, veiculos, aoPublicar, aoCancelar }: {
   );
 }
 
-function Candidato({ c, podeDecidir, vagaAberta, ocupado, aoDecidir, aoMudar }: {
+function Candidato({ c, nota, podeDecidir, vagaAberta, ocupado, aoDecidir, aoMudar }: {
+  nota: ResumoReputacao | null | undefined;
   c: CandidaturaMotorista;
   podeDecidir: boolean;
   vagaAberta: boolean;
@@ -167,6 +171,7 @@ function Candidato({ c, podeDecidir, vagaAberta, ocupado, aoDecidir, aoMudar }: 
         </div>
         <Selo tom={tom}>{NOME_STATUS_CANDIDATURA[c.status]}</Selo>
       </div>
+      <p className="text-xs font-semibold text-slate-700">Avaliação: {textoReputacao(nota)}</p>
       {podeDecidir && c.status === 'enviada' && (
         <div className="flex flex-col gap-2 sm:flex-row">
           {vagaAberta && <button type="button" disabled={ocupado} onClick={() => aoDecidir('selecionar')} className={estiloBotao.principal}>Selecionar</button>}
@@ -192,6 +197,7 @@ function CartaoVaga({ vaga, org, podeGerir, ocupado, aoAgir }: {
   const [candidatos, setCandidatos] = useState<CandidaturaMotorista[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [confirmarCancelamento, setConfirmarCancelamento] = useState(false);
+  const notas = useReputacaoDosCandidatos(vaga.id, candidatos ? candidatos.map(c => c.profissionalUid) : null);
   const ativa = VAGA_ATIVA.includes(vaga.status);
 
   const carregarCandidatos = useCallback(async () => {
@@ -233,7 +239,7 @@ function CartaoVaga({ vaga, org, podeGerir, ocupado, aoAgir }: {
           {candidatos !== null && candidatos.length > 0 && (
             <ul>
               {candidatos.map(c => (
-                <Candidato key={c.id} c={c} podeDecidir={podeGerir} vagaAberta={vaga.status === 'aberta'} ocupado={ocupado} aoMudar={() => void carregarCandidatos()}
+                <Candidato key={c.id} c={c} nota={notas[c.profissionalUid]} podeDecidir={podeGerir} vagaAberta={vaga.status === 'aberta'} ocupado={ocupado} aoMudar={() => void carregarCandidatos()}
                   aoDecidir={d => void aoAgir(() => servicos.decidirCandidatura(vaga.id, c.profissionalUid, d), d === 'selecionar' ? `${c.perfil.nome || 'Motorista'} foi selecionado e já recebeu o endereço.` : 'Candidatura encerrada.')} />
               ))}
             </ul>

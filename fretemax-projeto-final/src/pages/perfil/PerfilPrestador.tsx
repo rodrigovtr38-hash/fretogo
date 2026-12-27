@@ -18,6 +18,13 @@ import {
   DIAS_SEMANA,
   FUNCOES_PRESTADOR,
   NOME_ALIMENTACAO,
+  NOME_DURACAO_PREFERIDA,
+  NOME_TURNO_PREFERIDO,
+  DURACAO_PREFERIDA,
+  TURNO_PREFERIDO,
+  completudeDoPerfil,
+  type DuracaoPreferida,
+  type TurnoPreferido,
   NOME_DIA,
   NOME_FUNCAO,
   NOME_TRANSPORTE,
@@ -166,9 +173,10 @@ export default function PerfilPrestador() {
         <div className="flex flex-col gap-2">
           <Selo tom={tomDaSituacao(situacao.status)}>{textos.titulo}</Selo>
           {textos.detalhe && <p className="text-sm text-slate-700">{textos.detalhe}</p>}
-          <p className="text-xs text-slate-600">Os serviços para prestadores começam em breve. Seu perfil já fica pronto para isso.</p>
         </div>
       </Secao>
+
+      <CompletudePerfil itens={completudeDoPerfil(perfil, situacao, { documentoEnviado: false, telefone: Boolean(conta.usuario?.telefone) })} />
 
       <form onSubmit={salvar} className="flex flex-col gap-4" noValidate>
         <Secao titulo="O que você faz">
@@ -261,6 +269,28 @@ export default function PerfilPrestador() {
           </div>
         </Secao>
 
+        <Secao titulo="Que serviços você prefere">
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-slate-700">Ajuda a mostrar primeiro o que combina com você. Não esconde nenhum serviço.</p>
+            <Selecao
+              nome="turnoPreferido"
+              rotulo="Turno"
+              valor={perfil.preferencias.turno}
+              aoMudar={turno => mudar({ preferencias: { ...perfil.preferencias, turno: turno as TurnoPreferido } })}
+              opcoes={TURNO_PREFERIDO.map(t => ({ valor: t, rotulo: NOME_TURNO_PREFERIDO[t] }))}
+            />
+            <Selecao
+              nome="duracaoPreferida"
+              rotulo="Duração do serviço"
+              valor={perfil.preferencias.duracao}
+              aoMudar={duracao => mudar({ preferencias: { ...perfil.preferencias, duracao: duracao as DuracaoPreferida } })}
+              opcoes={DURACAO_PREFERIDA.map(d => ({ valor: d, rotulo: NOME_DURACAO_PREFERIDA[d] }))}
+            />
+            <Marcacao nome="feriados" rotulo="Aceito trabalhar em feriados" marcado={perfil.preferencias.feriados}
+              aoMudar={feriados => mudar({ preferencias: { ...perfil.preferencias, feriados } })} />
+          </div>
+        </Secao>
+
         <Secao titulo="Como você atua">
           <div className="flex flex-col gap-3">
             <Selecao
@@ -307,5 +337,25 @@ export default function PerfilPrestador() {
         </Secao>
       )}
     </Pagina>
+  );
+}
+
+function CompletudePerfil({ itens }: { itens: ReturnType<typeof completudeDoPerfil> }) {
+  const feitos = itens.filter(i => i.feito).length;
+  return (
+    <Secao titulo={`Seu perfil: ${feitos} de ${itens.length}`}>
+      <div className="flex flex-col gap-2">
+        <div className="h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Perfil completo" aria-valuemin={0} aria-valuemax={itens.length} aria-valuenow={feitos}>
+          <div className="h-full rounded-full bg-marinho" style={{ width: `${Math.round((feitos / itens.length) * 100)}%` }} />
+        </div>
+        <ul className="flex flex-col gap-1 text-sm" aria-label="O que falta no perfil">
+          {itens.map(i => (
+            <li key={i.id} className={i.feito ? 'text-slate-600' : 'font-semibold text-tinta'}>
+              <span aria-hidden="true">{i.feito ? '✓ ' : '○ '}</span>{i.texto}<span className="sr-only">{i.feito ? ': feito' : ': falta'}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Secao>
   );
 }

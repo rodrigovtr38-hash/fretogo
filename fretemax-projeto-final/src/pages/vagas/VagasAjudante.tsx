@@ -21,6 +21,9 @@ import { MapPin } from 'lucide-react';
 import { useServicosAjudantes } from '../../context/ajudantesContexto';
 import type { RespostaCandidatura } from '../../context/vagasContexto';
 import { mensagemDeErro } from '../../lib/empresa';
+import { notaCurta, textoReputacao } from '../../lib/contrato';
+import type { ResumoReputacao } from '../../context/contratosContexto';
+import { useReputacaoDasEmpresas } from '../../hooks/useReputacao';
 import { FUNCOES_PRESTADOR, NOME_FUNCAO } from '../../lib/prestador';
 import {
   CANDIDATURA_ATIVA,
@@ -46,7 +49,7 @@ import { Aviso, Marcacao, Pagina, Selecao, Selo, estiloBotao } from '../empresa/
 import { Carregando } from '../../ui';
 import { Abas, CartaoOportunidade, Chips, DetalheOportunidade, Info, PainelAba, type TomSituacao } from '../../components/oportunidades/Feed';
 import {
-  NOME_ORDEM, OPCOES_DURACAO, OPCOES_QUANDO, OPCOES_TURNO, aconteceEm, dataLocalISO, naDuracao, noTurno, ordenarVagas, rotuloDias,
+  NOME_ORDEM, OPCOES_DURACAO, combinaComPreferencias, OPCOES_QUANDO, OPCOES_TURNO, aconteceEm, dataLocalISO, naDuracao, noTurno, ordenarVagas, rotuloDias,
   type FaixaDuracao, type FaixaTurno, type Ordem, type Quando,
 } from '../../lib/feedOportunidades';
 
@@ -65,9 +68,10 @@ function situacaoNaVaga(motivo: string | null, jaCandidatou: boolean): { tom: To
   return { tom: 'ok', texto: 'Você pode se candidatar' };
 }
 
-function CartaoVaga({ vaga, perfil, motivo, jaCandidatou, aoAbrir }: {
+function CartaoVaga({ vaga, perfil, nota, motivo, jaCandidatou, aoAbrir }: {
   vaga: VagaAjudante;
   perfil: PerfilAjudante;
+  nota: ResumoReputacao | null | undefined;
   motivo: string | null;
   jaCandidatou: boolean;
   aoAbrir: () => void;
@@ -82,6 +86,8 @@ function CartaoVaga({ vaga, perfil, motivo, jaCandidatou, aoAbrir }: {
       destaque={{ valor: reais(vaga.remuneracao.valorDiaria), legenda: 'por dia' }}
       etiquetas={[
         ...(km !== null ? [`a ${km} km de você`] : []),
+        ...(combinaComPreferencias({ turnoInicio: vaga.turno.inicio, dias: vaga.dias }, perfil.preferencias) ? ['Combina com você'] : []),
+        ...(notaCurta(nota) ? [notaCurta(nota)!] : []),
         periodo(vaga),
         `${vaga.turno.inicio} às ${vaga.turno.fim}`,
         rotuloDias(vaga.dias),
@@ -95,9 +101,10 @@ function CartaoVaga({ vaga, perfil, motivo, jaCandidatou, aoAbrir }: {
   );
 }
 
-function DetalheVaga({ vaga, perfil, motivo, jaCandidatou, ocupado, aoCandidatar, aoFechar, aoVerCandidaturas }: {
+function DetalheVaga({ vaga, perfil, nota, motivo, jaCandidatou, ocupado, aoCandidatar, aoFechar, aoVerCandidaturas }: {
   vaga: VagaAjudante;
   perfil: PerfilAjudante;
+  nota: ResumoReputacao | null | undefined;
   motivo: string | null;
   jaCandidatou: boolean;
   ocupado: boolean;
@@ -129,6 +136,7 @@ function DetalheVaga({ vaga, perfil, motivo, jaCandidatou, ocupado, aoCandidatar
       <p className="mt-2 text-xs text-slate-600">O pagamento, por enquanto, é combinado direto com a empresa.</p>
 
       <dl className="mt-4 rounded-2xl bg-white px-4 shadow-sm">
+        <Info rotulo="Avaliação da empresa">{textoReputacao(nota)}</Info>
         <Info rotulo="Quando">{periodo(vaga)} · {rotuloDias(vaga.dias)} de trabalho</Info>
         <Info rotulo="Turno">{vaga.turno.inicio} às {vaga.turno.fim} · {vaga.diasDaSemana.map(d => NOME_DIA_CURTO[d]).join(', ')}</Info>
         <Info rotulo="Atividades">{vaga.funcoes.map(f => NOME_FUNCAO[f] || f).join(', ')}</Info>
@@ -255,6 +263,7 @@ export default function VagasAjudante() {
       .filter(v => !soAptas || motivoDeInelegibilidadeAjudante(perfil, v) === null);
     return ordenarVagas(filtradas, ordem, { distancia: v => distanciaDaVaga(perfil, v), valor: v => v.remuneracao.valorDiaria });
   }, [leitura, quando, funcao, soAptas, ordem, turno, duracao, segmento, esforco]);
+  const notas = useReputacaoDasEmpresas(leitura.estado === 'ok' ? leitura.vagas.map(v => v.organizacaoId) : []);
 
   async function agir(acao: () => Promise<void>, texto: string, depois?: () => void) {
     setMensagem(null);
@@ -359,7 +368,7 @@ export default function VagasAjudante() {
           ) : (
             <ul className="flex flex-col gap-3" aria-label="Serviços abertos">
               {vagasFiltradas.map(v => (
-                <CartaoVaga key={v.id} vaga={v} perfil={perfil} motivo={motivoDeInelegibilidadeAjudante(perfil, v)} jaCandidatou={candidatou.has(v.id)} aoAbrir={() => setAberta(v.id)} />
+                <CartaoVaga key={v.id} vaga={v} perfil={perfil} nota={notas[v.organizacaoId]} motivo={motivoDeInelegibilidadeAjudante(perfil, v)} jaCandidatou={candidatou.has(v.id)} aoAbrir={() => setAberta(v.id)} />
               ))}
             </ul>
           )}
@@ -395,6 +404,7 @@ export default function VagasAjudante() {
         <DetalheVaga
           vaga={vagaAberta}
           perfil={perfil}
+          nota={notas[vagaAberta.organizacaoId]}
           motivo={motivoDeInelegibilidadeAjudante(perfil, vagaAberta)}
           jaCandidatou={candidatou.has(vagaAberta.id)}
           ocupado={ocupado}
