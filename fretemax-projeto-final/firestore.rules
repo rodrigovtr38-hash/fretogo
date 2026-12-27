@@ -335,6 +335,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // FASE E4 (E4-2): pedido de exclusão de conta (LGPD). Id = uid de quem pede.
+    // A pessoa e a Torre leem; só o servidor grava (solicitarExclusaoConta,
+    // cancelarExclusaoConta e decidirExclusaoConta).
+    match /solicitacoes_exclusao/{uid} {
+      allow read: if isAdmin() || (isAuthenticated() && request.auth.uid == uid);
+      allow write: if false;
+    }
+
     // FASE E3 (T5): perfil do motorista sem veículo (CNH, experiência, região).
     // Só a própria pessoa e a Torre leem; a empresa vê só o resumo gravado na
     // candidatura. Grava só salvarPerfilMotoristaSemVeiculo e a Torre.

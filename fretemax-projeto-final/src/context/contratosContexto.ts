@@ -7,7 +7,7 @@
 // =========================================================
 
 import { createContext, useContext } from 'react';
-import type { PresencaDoDia, ResumoContrato, TipoPresenca, VagaDoContrato } from '../lib/contrato';
+import type { ItemContrato, PresencaDoDia, ResumoContrato, TipoPresenca, VagaDoContrato } from '../lib/contrato';
 
 export type TipoVagaContrato = 'ajudante' | 'motorista';
 
@@ -43,6 +43,10 @@ export interface ServicosContratos {
   concluir: (vagaId: string, uid: string) => Promise<void>;
   /** Sem `uid`: o profissional avalia a empresa. Com `uid`: a empresa avalia o profissional. */
   avaliar: (vagaId: string, avaliacao: { nota: number; comentario: string }, uid?: string) => Promise<void>;
+  /** E4-2: contratos da própria pessoa (as duas modalidades). */
+  listarMeusContratos: () => Promise<ItemContrato[]>;
+  /** E4-2: contratos da empresa (membro ativo consulta). */
+  listarContratosDaEmpresa: (organizacaoId: string) => Promise<ItemContrato[]>;
 }
 
 const indisponivel = () => Promise.reject(new Error('Contratos indisponíveis.'));
@@ -54,6 +58,8 @@ export const ContratosContexto = createContext<ServicosContratos>({
   lerFotoPresenca: indisponivel,
   concluir: indisponivel,
   avaliar: indisponivel,
+  listarMeusContratos: indisponivel,
+  listarContratosDaEmpresa: indisponivel,
 });
 
 export const useServicosContratos = () => useContext(ContratosContexto);

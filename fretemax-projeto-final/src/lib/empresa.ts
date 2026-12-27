@@ -221,7 +221,7 @@ export function opcoesDePublicacao(org: Pick<DadosOrganizacao, 'id' | 'capacidad
 // Painel
 // ---------------------------------------------------------
 export interface CartaoPainel {
-  id: 'publicar_oportunidade' | 'publicar_frete' | 'contratar_motorista' | 'solicitar_ajudantes' | 'oportunidades' | 'minha_frota' | 'motoristas_frota' | 'fretes_frota' | 'prestar_servicos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
+  id: 'publicar_oportunidade' | 'publicar_frete' | 'contratar_motorista' | 'solicitar_ajudantes' | 'oportunidades' | 'minha_frota' | 'motoristas_frota' | 'fretes_frota' | 'prestar_servicos' | 'contratos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
   titulo: string;
   descricao: string;
   /** Rota interna; null quando ainda não existe (em breve). */
@@ -289,6 +289,16 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'capacidades'
       titulo: 'Minhas oportunidades',
       descricao: 'Vagas de motorista e de ajudantes da equipe em um só lugar.',
       destino: null,
+    });
+  }
+  // Fase E4 (E4-2): histórico dos contratos de motoristas e ajudantes (consulta
+  // para todo membro ativo; concluir e avaliar continuam com quem publica).
+  if (c.contrataMotorista || c.contrataAjudante) {
+    cartoes.push({
+      id: 'contratos',
+      titulo: 'Contratos',
+      descricao: 'Motoristas e ajudantes contratados: presença de cada dia, conclusão e avaliações.',
+      destino: `/empresa/${org.id}/contratos`,
     });
   }
   if (c.prestaFrete) {

@@ -12,6 +12,8 @@
 
 import { Outlet } from 'react-router-dom';
 import ContaProvider from './ContaProvider';
+import { PrivacidadeContexto } from './privacidadeContexto';
+import { servicosPrivacidadeFirebase } from '../services/privacidadeService';
 import AreaLogada from '../components/AreaLogada';
 import { EmpresaContexto } from './empresaContexto';
 import { servicosEmpresaFirebase } from '../services/empresaService';
@@ -35,9 +37,11 @@ export default function ContaLayout() {
             <VagasContexto.Provider value={servicosVagasFirebase}>
               <AjudantesContexto.Provider value={servicosAjudantesFirebase}>
                 <ContratosContexto.Provider value={servicosContratosFirebase}>
-                <AreaLogada>
-                  <Outlet />
-                </AreaLogada>
+                  <PrivacidadeContexto.Provider value={servicosPrivacidadeFirebase}>
+                    <AreaLogada>
+                      <Outlet />
+                    </AreaLogada>
+                  </PrivacidadeContexto.Provider>
                 </ContratosContexto.Provider>
               </AjudantesContexto.Provider>
             </VagasContexto.Provider>

@@ -274,6 +274,8 @@ export default function VagasMotorista() {
         </Aviso>
       )}
 
+      <Link to="/vagas/motorista/contratos" className="self-end text-sm font-bold text-marinho underline underline-offset-2">Meus contratos e histórico</Link>
+
       <Abas<'vagas' | 'candidaturas'>
         rotulo="Vagas e candidaturas"
         ativa={abaAtual}

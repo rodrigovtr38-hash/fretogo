@@ -161,3 +161,73 @@ export function rotuloDia(data: string): string {
   const d = new Date(`${data}T12:00:00Z`);
   return `${DIA_POR_NUMERO[d.getUTCDay()]}, ${data.slice(8, 10)}/${data.slice(5, 7)}`;
 }
+
+// ---------------------------------------------------------
+// E4-2: histórico dos contratos
+// ---------------------------------------------------------
+export type TipoContrato = 'ajudante' | 'motorista';
+
+/** Uma linha do histórico (lista da empresa ou do profissional). */
+export interface ItemContrato {
+  vagaId: string;
+  tipo: TipoContrato;
+  profissionalUid: string;
+  profissionalNome: string;
+  organizacaoId: string;
+  organizacaoNome: string;
+  titulo: string;
+  cidade: string;
+  uf: string;
+  inicio: string;
+  fim: string;
+  status: 'confirmada' | 'concluida';
+  contrato: ResumoContrato;
+}
+
+/** Candidatura que já virou contrato (confirmada ou concluída), ou null. */
+export function lerItemContrato(d: Record<string, any>): ItemContrato | null {
+  if (d.status !== 'confirmada' && d.status !== 'concluida') return null;
+  const v = d.vaga || {};
+  const texto = (x: unknown, padrao = '') => (typeof x === 'string' && x.trim() ? x.trim() : padrao);
+  return {
+    vagaId: String(d.vagaId || ''),
+    tipo: d.tipo === 'motorista' ? 'motorista' : 'ajudante',
+    profissionalUid: String(d.profissionalUid || ''),
+    profissionalNome: texto(d.perfil?.nome, d.tipo === 'motorista' ? 'Motorista' : 'Ajudante'),
+    organizacaoId: String(d.organizacaoId || ''),
+    organizacaoNome: texto(v.organizacaoNome, 'Empresa'),
+    titulo: texto(v.titulo, 'Serviço'),
+    cidade: texto(v.cidade),
+    uf: texto(v.uf),
+    inicio: String(v.inicio || ''),
+    fim: String(v.fim || ''),
+    status: d.status,
+    contrato: lerResumoContrato(d),
+  };
+}
+
+export interface HistoricoContratos {
+  andamento: ItemContrato[];
+  concluidos: ItemContrato[];
+}
+
+/** Em andamento primeiro pelo início mais próximo; concluídos do mais recente ao mais antigo. */
+export function separarContratos(itens: readonly ItemContrato[], tipo?: TipoContrato): HistoricoContratos {
+  const doTipo = tipo ? itens.filter(i => i.tipo === tipo) : [...itens];
+  return {
+    andamento: doTipo.filter(i => i.status === 'confirmada').sort((a, b) => a.inicio.localeCompare(b.inicio) || a.titulo.localeCompare(b.titulo)),
+    concluidos: doTipo.filter(i => i.status === 'concluida').sort((a, b) => b.fim.localeCompare(a.fim) || a.titulo.localeCompare(b.titulo)),
+  };
+}
+
+/** Situação em uma frase, para a lista. */
+export function situacaoDoContrato(i: ItemContrato, eu: 'empresa' | 'profissional'): string {
+  const { presenca, avaliacaoDaEmpresa, avaliacaoDoProfissional } = i.contrato;
+  if (i.status === 'confirmada') {
+    if (presenca.dias === 0) return 'Confirmado. Nenhum dia registrado ainda.';
+    const sem = presenca.dias - presenca.completos;
+    return `${presenca.completos} dia(s) completo(s)${sem > 0 ? `, ${sem} sem saída` : ''}.`;
+  }
+  const minha = eu === 'empresa' ? avaliacaoDaEmpresa : avaliacaoDoProfissional;
+  return minha ? `Concluído com ${presenca.completos} dia(s). Avaliação enviada.` : `Concluído com ${presenca.completos} dia(s). Falta a sua avaliação.`;
+}

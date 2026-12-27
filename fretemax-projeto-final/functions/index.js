@@ -3218,3 +3218,9 @@ Object.assign(exports, require('./modulos/contratos')({
   // Aviso de conclusão: aparelhos da conta (melhor esforço).
   enviarPush: sendPushInternal,
 }));
+
+// Fase E4 (E4-2): exclusão de conta (LGPD), pedida pela pessoa e decidida pela
+// Torre. Apaga e anonimiza dados pessoais; fretes, pagamentos e auditoria ficam.
+Object.assign(exports, require('./modulos/conta')({
+  functions, admin, db, FieldValue, runtimeOpts, isAdminAuth,
+}));

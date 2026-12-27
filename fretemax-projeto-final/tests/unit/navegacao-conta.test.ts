@@ -9,13 +9,13 @@ const destinos = (caminho: string) => menuDaArea(caminho)?.itens.map(i => i.para
 
 describe('menu inferior por atividade', () => {
   it('ajudante: só serviços e o perfil de prestador, nunca vagas de motorista', () => {
-    for (const c of ['/vagas/ajudante', '/perfil/prestador', '/vagas/ajudante/', '/vagas/ajudante/contrato/v1']) {
+    for (const c of ['/vagas/ajudante', '/perfil/prestador', '/vagas/ajudante/', '/vagas/ajudante/contrato/v1', '/vagas/ajudante/contratos']) {
       expect(destinos(c)).toEqual(['/inicio', '/vagas/ajudante', '/perfil/prestador']);
     }
   });
 
   it('motorista sem veículo: só vagas de motorista e o cadastro dele', () => {
-    for (const c of ['/vagas/motorista', '/perfil/motorista-sem-veiculo', '/vagas/motorista/contrato/v1']) {
+    for (const c of ['/vagas/motorista', '/perfil/motorista-sem-veiculo', '/vagas/motorista/contrato/v1', '/vagas/motorista/contratos']) {
       expect(destinos(c)).toEqual(['/inicio', '/vagas/motorista', '/perfil/motorista-sem-veiculo']);
     }
   });
@@ -25,8 +25,8 @@ describe('menu inferior por atividade', () => {
   });
 
   it('empresa: painel, publicar e equipe da própria empresa, em qualquer tela dela', () => {
-    const esperado = ['/inicio', '/empresa/org_1', '/empresa/org_1/publicar', '/empresa/org_1/equipe'];
-    for (const c of ['/empresa/org_1', '/empresa/org_1/frota', '/empresa/org_1/ajudantes', '/empresa/org_1/vagas']) {
+    const esperado = ['/inicio', '/empresa/org_1', '/empresa/org_1/publicar', '/empresa/org_1/contratos', '/empresa/org_1/equipe'];
+    for (const c of ['/empresa/org_1', '/empresa/org_1/frota', '/empresa/org_1/ajudantes', '/empresa/org_1/vagas', '/empresa/org_1/contratos']) {
       expect(destinos(c)).toEqual(esperado);
     }
   });

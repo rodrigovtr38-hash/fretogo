@@ -171,6 +171,9 @@ async function main() {
   });
   await db.doc('fretes/frete-demo-1/secrets/pins').set({ pinColeta: '4321', pinEntregas: ['1111'] });
 
+  passo('Pedido de exclusão de conta (LGPD) do transportador, para a fila da Torre');
+  await fns.solicitarExclusaoConta.run({ confirmacao: 'EXCLUIR', motivo: 'Pedido de demonstração.' }, ctx('transportador-demo'));
+
   passo(`Pronto. Contas: empresa-demo, transportador-demo, motorista-demo, ajudante-demo, torre-demo (@exemplo.test), senha ${SENHA}.`);
 }
 

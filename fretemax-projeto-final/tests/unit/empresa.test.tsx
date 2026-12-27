@@ -171,6 +171,7 @@ describe('regras da área da empresa', () => {
       ['publicar_frete', '/cliente?org=org_a'],
       ['solicitar_ajudantes', '/empresa/org_a/ajudantes'],
       ['oportunidades', '/empresa/org_a/fretes'],
+      ['contratos', '/empresa/org_a/contratos'],
       ['prestar_servicos', null],
       ['equipe', '/empresa/org_a/equipe'],
       ['financeiro', null],
@@ -181,10 +182,10 @@ describe('regras da área da empresa', () => {
 
   it('painel por papel: operador publica, financeiro só acompanha', () => {
     const ids = (papel: string) => cartoesDoPainel(dados({ meuPapel: papel })).map(c => c.id);
-    expect(ids('operador')).toEqual(['publicar_oportunidade', 'publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'minha_empresa']);
+    expect(ids('operador')).toEqual(['publicar_oportunidade', 'publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'contratos', 'minha_empresa']);
     // Etapa 1.5: o financeiro também consulta os fretes da empresa (só leitura).
-    expect(ids('financeiro')).toEqual(['oportunidades', 'financeiro', 'minha_empresa']);
-    expect(ids('gestor')).toEqual(['publicar_oportunidade', 'publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'equipe', 'minha_empresa', 'configuracoes']);
+    expect(ids('financeiro')).toEqual(['oportunidades', 'contratos', 'financeiro', 'minha_empresa']);
+    expect(ids('gestor')).toEqual(['publicar_oportunidade', 'publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'contratos', 'equipe', 'minha_empresa', 'configuracoes']);
   });
 
   it('painel respeita módulos, atuação e vínculo suspenso', () => {

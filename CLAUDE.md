@@ -99,7 +99,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 68). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 72). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
@@ -201,3 +201,10 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Depois do primeiro dia registrado, `desistir` é recusado (fala-se com a empresa). Concluir exige um dia completo. Avaliação uma vez por lado, depois da conclusão.
 - Telas: `/vagas/ajudante/contrato/:vagaId` e `/vagas/motorista/contrato/:vagaId` (`src/pages/contratos/MeuContrato.tsx`); na empresa, `src/components/contratos/ContratoNaEmpresa.tsx` dentro do cartão do contratado. Serviços pelo contexto `src/context/contratosContexto.ts` (real: `src/services/contratosService.ts`).
 - Sem valores nem cobrança: pagamento da contratação por período é da E5 (CM3 a CM5).
+
+## Histórico de contratos e exclusão de conta (fase E4, E4-2)
+- Histórico: `/vagas/ajudante/contratos` e `/vagas/motorista/contratos` (cada um só a sua modalidade; `src/pages/contratos/HistoricoContratos.tsx`) e `/empresa/:orgId/contratos` (`src/pages/empresa/ContratosEmpresa.tsx`, cartão "Contratos" no painel e item no menu da empresa). Contrato = candidatura `confirmada` ou `concluida` (`lerItemContrato`, `separarContratos`, `situacaoDoContrato` em `src/lib/contrato.ts`). Consultas sem filtro de status (sem índice composto). Qualquer membro ativo consulta; concluir e avaliar continuam com `operacoes.publicar` na modalidade contratada.
+- Exclusão de conta (LGPD): a pessoa pede em `/conta` (`src/pages/MinhaConta.tsx`, link no `/inicio`) escrevendo `EXCLUIR`; a Torre decide na aba Frota (`src/pages/torre/FilaExclusoes.tsx`). Functions em `functions/modulos/conta.js` (`solicitarExclusaoConta`, `cancelarExclusaoConta`, `listarSolicitacoesExclusao`, `decidirExclusaoConta`); regras puras em `functions/lib/exclusao-conta.js`. Contexto `src/context/privacidadeContexto.ts` (real: `src/services/privacidadeService.ts`).
+- Impedimentos (conferidos de novo na execução): frete em andamento (cliente ou motorista), contrato `confirmada`, única pessoa dona de empresa.
+- Executar apaga: `prestadores/{uid}`, `motoristas_sem_veiculo/{uid}`, arquivos pessoais em `verificacoes/{uid}/` (os de verificação de organização e veículo ficam), fotos em `contratos/*/{uid}/`, `dispositivos`, login. Anonimiza: `usuarios/{uid}` (nome "Conta excluída", sem e-mail e telefone), `perfil` das candidaturas, foto e posição da presença, vínculos de equipe e frota (`removido`). Guarda: fretes, pagamentos, auditoria e `motoristas_cadastros` (retido até validação jurídica; a Torre vê o aviso).
+- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72.

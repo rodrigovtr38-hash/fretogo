@@ -10,7 +10,7 @@
 // não tem menu inferior.
 // =========================================================
 
-export type IconeMenu = 'inicio' | 'servicos' | 'vagas' | 'perfil' | 'painel' | 'publicar' | 'equipe' | 'frotas';
+export type IconeMenu = 'inicio' | 'servicos' | 'vagas' | 'perfil' | 'painel' | 'publicar' | 'equipe' | 'frotas' | 'contratos';
 
 export interface ItemMenuConta {
   rotulo: string;
@@ -57,6 +57,7 @@ function menuDaEmpresa(orgId: string): MenuConta {
       INICIO,
       { rotulo: 'Painel', para: base, icone: 'painel' },
       { rotulo: 'Publicar', para: `${base}/publicar`, icone: 'publicar' },
+      { rotulo: 'Contratos', para: `${base}/contratos`, icone: 'contratos' },
       { rotulo: 'Equipe', para: `${base}/equipe`, icone: 'equipe' },
     ],
   };
@@ -69,8 +70,8 @@ function semBarraFinal(caminho: string): string {
 /** Menu inferior da área em que a pessoa está, ou null quando a tela não tem menu. */
 export function menuDaArea(caminho: string): MenuConta | null {
   const p = semBarraFinal(caminho);
-  if (p === '/vagas/ajudante' || p.startsWith('/vagas/ajudante/contrato/') || p === '/perfil/prestador') return MENU_AJUDANTE;
-  if (p === '/vagas/motorista' || p.startsWith('/vagas/motorista/contrato/') || p === '/perfil/motorista-sem-veiculo') return MENU_MOTORISTA_SEM_VEICULO;
+  if (p === '/vagas/ajudante' || p.startsWith('/vagas/ajudante/contrato') || p === '/perfil/prestador') return MENU_AJUDANTE;
+  if (p === '/vagas/motorista' || p.startsWith('/vagas/motorista/contrato') || p === '/perfil/motorista-sem-veiculo') return MENU_MOTORISTA_SEM_VEICULO;
   if (p === '/perfil/frotas') return MENU_MOTORISTA_DE_FROTA;
 
   const empresa = /^\/empresa\/([^/]+)(?:\/.*)?$/.exec(p);
