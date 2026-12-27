@@ -6,6 +6,7 @@
 // então os dados têm exatamente o formato que o app espera.
 // =========================================================
 
+import fs from 'fs';
 import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -146,6 +147,19 @@ async function main() {
   passo('Uma vaga de cada já com candidatura (para a empresa ver candidatos)');
   await fns.candidatarVagaMotorista.run({ vagaId: vm.vagaId }, ctx('motorista-demo'));
   await fns.candidatarVagaAjudante.run({ vagaId: va.vagaId }, ctx('ajudante-demo'));
+
+  passo('Contrato em andamento: ajudante escolhido, confirmado e com a entrada de hoje registrada');
+  await fns.decidirCandidaturaAjudante.run({ vagaId: va.vagaId, uid: 'ajudante-demo', decisao: 'selecionar' }, ctx('empresa-demo'));
+  await fns.responderCandidaturaAjudante.run({ vagaId: va.vagaId, resposta: 'confirmar' }, ctx('ajudante-demo'));
+  // A publicação não aceita data passada; para registrar hoje, o período começa hoje (só no demo).
+  const hojeSP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  await db.doc(`vagas/${va.vagaId}`).update({ inicio: hojeSP, turno: { inicio: '00:00', fim: '23:59' } });
+  await fns.registrarPresenca.run({
+    vagaId: va.vagaId, tipo: 'entrada',
+    posicao: { lat: -23.5302, lng: -46.6203, precisao: 18 },
+    // Imagem desenhada para o demo (scripts/demo-foto-presenca.jpg), sem pessoas nem dados reais.
+    foto: { contentType: 'image/jpeg', conteudoBase64: fs.readFileSync(path.join(aqui, 'demo-foto-presenca.jpg')).toString('base64') },
+  }, ctx('ajudante-demo'));
 
   passo('Frete pago e disponível (truck) para o transportador e para a frota');
   await db.doc('fretes/frete-demo-1').set({

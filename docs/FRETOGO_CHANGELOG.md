@@ -9,7 +9,7 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #3 | Etapa 0.3: correções nas Cloud Functions (PIN, exceção, askFTI, watchdog, aceite) | aberto |
 | #4 | Etapa 0.4: segurança administrativa, auditoria financeira e código antigo | aberto |
 | #5 | Etapa 1.1: cadastro único (dados, autorização, regras e testes) | aberto |
-| #6 | Etapa 1.2: área inicial da conta única (/entrar, /inicio, rotas protegidas) | aberto |
+| #6 | Etapa 1.2: área inicial da conta única (/entrar, /inicio, rotas protegidas) | mesclado em 27/12 (`1ef8f2a`) |
 | #7 | PWA-1: manifesto e service worker únicos, push e atualização segura | aberto |
 | #8 | Etapa 1.3: área da empresa ligada ao cadastro único | aberto |
 | #9 | Etapa 1.4: perfil do prestador, documentos privados e Torre | aberto |
@@ -50,3 +50,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #5 | Cadastro único: dados, autorização, regras e 8 funções (mesclado em 27/12) | mesclado |
 | E4-0 | Ambiente de demonstração local (emuladores + dados fictícios + tour visual) e correção da tela de carregamento infinita do `/motorista` | aberto |
 | UX-3 | Áreas logadas no novo padrão: casca com menu inferior por atividade, tema claro da marca nas telas novas, FTI só nas rotas antigas, `/inicio` com prioridade e feeds do ajudante e do motorista sem veículo com abas, filtros e detalhe (X1 a X4) | aberto |
+| E4-1 | "Meu contrato" (ajudante e motorista sem veículo): entrada e saída com hora do servidor, foto e localização opcionais e privadas, distância do local, desistência bloqueada depois de começar, conclusão pela empresa com confirmação, avaliação dos dois lados e reputação fechada; 4 funções novas (68 no total) | aberto |

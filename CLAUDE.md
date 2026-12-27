@@ -99,7 +99,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 64). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 68). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
@@ -192,3 +192,12 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Feeds de contratação por período (ajudante e motorista sem veículo) usam `src/components/oportunidades/Feed.tsx`: `Abas`/`PainelAba`, `Chips`, `CartaoOportunidade` (resumo, abre o detalhe) e `DetalheOportunidade` (tela cheia por portal no `body`, Esc fecha, botão de ação fixo no rodapé). Filtros de data e ordem em `src/lib/feedOportunidades.ts` (data local, nunca UTC). A candidatura acontece só no detalhe.
 - O tour (`scripts/demo-tour.mjs`) aceita `#detalhe` numa rota de feed para capturar o detalhe aberto.
 
+
+## "Meu contrato" (fase E4, E4-1)
+- O contrato da contratação por período (ajudante e motorista sem veículo) é a própria candidatura confirmada: não criar coleção paralela. Estado novo `concluida` (`functions/lib/contratacoes.js`), só a partir de `confirmada`.
+- Regras puras em `functions/lib/contratos.js` (cópia de `momentoLocal`, `ehDiaDeTrabalho` e `motivoPresencaRecusada` em `src/lib/contrato.ts`, comparada em `tests/unit/contrato.test.tsx`). Functions em `functions/modulos/contratos.js`: `registrarPresenca`, `lerFotoPresenca`, `concluirContratacao`, `avaliarContratacao`.
+- Hora sempre do servidor, no fuso `America/Sao_Paulo`. Foto e localização são opcionais (negar a permissão não bloqueia); a foto vai para `contratos/{vagaId}/{uid}/` pelo Admin SDK, sem link público, e só sai por `lerFotoPresenca` (profissional, empresa da vaga, Torre). O app nunca recebe o caminho da foto.
+- Presença em `candidaturas/{id}/presencas/{dia}` (só o servidor grava; a regra confere a candidatura). Reputação em `reputacao/{prestadores|motoristas_sem_veiculo|organizacoes}_{id}`, fechada ao app.
+- Depois do primeiro dia registrado, `desistir` é recusado (fala-se com a empresa). Concluir exige um dia completo. Avaliação uma vez por lado, depois da conclusão.
+- Telas: `/vagas/ajudante/contrato/:vagaId` e `/vagas/motorista/contrato/:vagaId` (`src/pages/contratos/MeuContrato.tsx`); na empresa, `src/components/contratos/ContratoNaEmpresa.tsx` dentro do cartão do contratado. Serviços pelo contexto `src/context/contratosContexto.ts` (real: `src/services/contratosService.ts`).
+- Sem valores nem cobrança: pagamento da contratação por período é da E5 (CM3 a CM5).

@@ -15,10 +15,10 @@ const SAIDA = path.resolve(process.argv[2] || 'demo-telas');
 fs.mkdirSync(SAIDA, { recursive: true });
 
 const PERFIS = [
-  { email: 'empresa-demo@exemplo.test', nome: 'empresa', rotas: ['/inicio', '/empresa', 'ORG', 'ORG/publicar', 'ORG/vagas', 'ORG/ajudantes', 'ORG/frota', 'ORG/motoristas', 'ORG/fretes', 'ORG/equipe', '/cliente'] },
+  { email: 'empresa-demo@exemplo.test', nome: 'empresa', rotas: ['/inicio', '/empresa', 'ORG', 'ORG/publicar', 'ORG/vagas', 'ORG/ajudantes', 'ORG/ajudantes#candidatos', 'ORG/frota', 'ORG/motoristas', 'ORG/fretes', 'ORG/equipe', '/cliente'] },
   { email: 'transportador-demo@exemplo.test', nome: 'transportador', rotas: ['/inicio', '/motorista'] },
   { email: 'motorista-demo@exemplo.test', nome: 'motorista-sem-veiculo', rotas: ['/inicio', '/perfil/motorista-sem-veiculo', '/vagas/motorista', '/vagas/motorista#detalhe'] },
-  { email: 'ajudante-demo@exemplo.test', nome: 'ajudante', rotas: ['/inicio', '/perfil/prestador', '/vagas/ajudante', '/vagas/ajudante#detalhe'] },
+  { email: 'ajudante-demo@exemplo.test', nome: 'ajudante', rotas: ['/inicio', '/perfil/prestador', '/vagas/ajudante', '/vagas/ajudante#detalhe', '/vagas/ajudante#contrato'] },
   { email: 'torre-demo@exemplo.test', nome: 'torre', rotas: ['/admin'] },
 ];
 
@@ -45,8 +45,11 @@ for (const perfil of PERFIS) {
       if (!org) { relatorio.push(`${perfil.nome}: organização não encontrada`); break; }
     }
     // "#detalhe": abre o detalhe da primeira oportunidade do feed (etapa UX-3).
-    const detalhe = rota.endsWith('#detalhe');
-    const destino = rota.replace('#detalhe', '').replace('ORG', org || '');
+    // "#contrato": abre "Meu contrato" pela aba de candidaturas (E4-1).
+    // "#candidatos": abre os candidatos da primeira vaga da empresa (E4-1).
+    const [caminho, acao = ''] = rota.split('#');
+    const detalhe = acao === 'detalhe';
+    const destino = caminho.replace('ORG', org || '');
     await pagina.goto(`${BASE}${destino}`);
     await pagina.waitForTimeout(3000);
     if (detalhe) {
@@ -54,11 +57,21 @@ for (const perfil of PERFIS) {
       await pagina.waitForSelector('[role="dialog"]', { timeout: 10000 });
       await pagina.waitForTimeout(500);
     }
+    if (acao === 'contrato') {
+      await pagina.getByRole('tab', { name: /Candidaturas/ }).click();
+      await pagina.getByRole('link', { name: /meu contrato|Ver contrato/ }).first().click();
+      await pagina.waitForURL((url) => url.pathname.includes('/contrato/'), { timeout: 10000 });
+      await pagina.waitForTimeout(2500);
+    }
+    if (acao === 'candidatos') {
+      await pagina.getByRole('button', { name: 'Ver candidatos' }).first().click();
+      await pagina.waitForTimeout(2500);
+    }
     n += 1;
-    const arquivo = `${perfil.nome}-${String(n).padStart(2, '0')}${destino.replace(/\/empresa\/[^/]+/, '/empresa-org').replace(/[\/?=]+/g, '-')}${detalhe ? '-detalhe' : ''}.png`;
+    const arquivo = `${perfil.nome}-${String(n).padStart(2, '0')}${destino.replace(/\/empresa\/[^/]+/, '/empresa-org').replace(/[\/?=]+/g, '-')}${acao ? `-${acao}` : ''}.png`;
     await pagina.screenshot({ path: path.join(SAIDA, arquivo), fullPage: !detalhe });
     const titulo = (await pagina.locator(detalhe ? '[role="dialog"] h2' : 'h1').first().textContent().catch(() => ''))?.trim();
-    relatorio.push(`${perfil.nome} ${destino}${detalhe ? ' (detalhe)' : ''} → ${titulo || '(sem h1)'}`);
+    relatorio.push(`${perfil.nome} ${destino}${acao ? ` (${acao})` : ''} → ${titulo || '(sem h1)'}`);
   }
   if (erros.length) relatorio.push(`${perfil.nome}: erros de página: ${[...new Set(erros)].join(' | ')}`);
   await contexto.close();

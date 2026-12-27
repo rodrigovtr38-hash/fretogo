@@ -9,6 +9,7 @@
 
 import { DIAS_SEMANA, FUNCOES_PRESTADOR, NOME_FUNCAO, UFS, type DiaSemana, type FuncaoPrestador } from './prestador';
 import type { StatusCandidatura, StatusVaga, StatusVerificacao } from './vagasMotorista';
+import type { ResumoContrato } from './contrato';
 
 export { CANDIDATURA_ATIVA, NOME_STATUS_CANDIDATURA, NOME_STATUS_VAGA, dataBr, periodo } from './vagasMotorista';
 
@@ -97,6 +98,8 @@ export interface CandidaturaAjudante {
     porEmpresa: boolean;
   };
   vaga: { titulo: string; organizacaoNome: string; cidade: string; uf: string; inicio: string; fim: string; turno: { inicio: string; fim: string }; diasDaSemana: DiaSemana[]; valorDiaria: number | null };
+  /** E4-1: presença e avaliações (zerados antes da confirmação). */
+  contrato: ResumoContrato;
 }
 
 // ---------------------------------------------------------

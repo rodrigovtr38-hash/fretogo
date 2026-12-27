@@ -104,6 +104,7 @@ const candidatura = (extra: Partial<app.CandidaturaAjudante> = {}): app.Candidat
   id: 'vaga_1_u_aj', vagaId: 'vaga_1', organizacaoId: 'org_a', profissionalUid: 'u_aj', status: 'enviada',
   perfil: { nome: 'Caio', funcoes: ['carga_descarga'], cidade: 'Campinas', uf: 'SP', distanciaKm: 1, transporte: 'publico', alimentacao: null, porEmpresa: false },
   vaga: { titulo: 'Descarga no CD', organizacaoNome: 'Logística A', cidade: 'Campinas', uf: 'SP', inicio: daquiA(3), fim: daquiA(9), turno: { inicio: '07:00', fim: '16:00' }, diasDaSemana: [...TODOS], valorDiaria: 150 },
+  contrato: { presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null },
   ...extra,
 });
 

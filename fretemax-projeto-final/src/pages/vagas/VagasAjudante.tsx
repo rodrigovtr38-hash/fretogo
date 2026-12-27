@@ -155,6 +155,9 @@ function MinhaCandidatura({ c, ocupado, aoResponder }: { c: CandidaturaAjudante;
     if (!selecionado) return;
     servicos.lerLocalDaVagaAjudante(c.vagaId).then(setLocal).catch(() => setLocal(null));
   }, [servicos, c.vagaId, selecionado]);
+  const emContrato = c.status === 'confirmada' || c.status === 'concluida';
+  // E4-1: depois do primeiro dia registrado, desistir é com a empresa.
+  const jaComecou = (c.contrato?.presenca.dias ?? 0) > 0;
   const tom = selecionado ? 'ok' : c.status === 'enviada' ? 'atencao' : 'neutro';
   return (
     <li aria-label={`Candidatura ${c.vaga.titulo}`} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -174,7 +177,13 @@ function MinhaCandidatura({ c, ocupado, aoResponder }: { c: CandidaturaAjudante;
           Apresentar-se em: <strong>{local.endereco}</strong>{local.contato ? ` · Contato: ${local.contato}` : ''}
         </p>
       )}
-      {CANDIDATURA_ATIVA.includes(c.status) && (
+      {emContrato && (
+        <Link to={`/vagas/ajudante/contrato/${c.vagaId}`} className={estiloBotao.principal}>
+          {c.status === 'concluida' ? 'Ver contrato e avaliar' : 'Abrir meu contrato'}
+        </Link>
+      )}
+      {jaComecou && c.status === 'confirmada' && <p className="text-xs text-slate-600">Você já começou este serviço. Para encerrar antes do fim, fale com a empresa.</p>}
+      {CANDIDATURA_ATIVA.includes(c.status) && !jaComecou && (
         <div className="flex flex-col gap-2 sm:flex-row">
           {c.status === 'selecionada' && <button type="button" disabled={ocupado} onClick={() => aoResponder('confirmar')} className={estiloBotao.principal}>Confirmar</button>}
           {!confirmarSaida && <button type="button" disabled={ocupado} onClick={() => setConfirmarSaida(true)} className={estiloBotao.perigo}>Desistir</button>}

@@ -69,8 +69,8 @@ function semBarraFinal(caminho: string): string {
 /** Menu inferior da área em que a pessoa está, ou null quando a tela não tem menu. */
 export function menuDaArea(caminho: string): MenuConta | null {
   const p = semBarraFinal(caminho);
-  if (p === '/vagas/ajudante' || p === '/perfil/prestador') return MENU_AJUDANTE;
-  if (p === '/vagas/motorista' || p === '/perfil/motorista-sem-veiculo') return MENU_MOTORISTA_SEM_VEICULO;
+  if (p === '/vagas/ajudante' || p.startsWith('/vagas/ajudante/contrato/') || p === '/perfil/prestador') return MENU_AJUDANTE;
+  if (p === '/vagas/motorista' || p.startsWith('/vagas/motorista/contrato/') || p === '/perfil/motorista-sem-veiculo') return MENU_MOTORISTA_SEM_VEICULO;
   if (p === '/perfil/frotas') return MENU_MOTORISTA_DE_FROTA;
 
   const empresa = /^\/empresa\/([^/]+)(?:\/.*)?$/.exec(p);

@@ -10,6 +10,7 @@
 // =========================================================
 
 import { DIAS_SEMANA, UFS, type DiaSemana } from './prestador';
+import type { ResumoContrato } from './contrato';
 import {
   CATEGORIAS_VEICULO,
   cnhAtende,
@@ -25,7 +26,7 @@ export const LIMITE_QUANTIDADE = 50;
 
 export type StatusVerificacao = 'pendente' | 'aprovada' | 'recusada' | 'suspensa';
 export type StatusVaga = 'rascunho' | 'aberta' | 'preenchida' | 'em_execucao' | 'concluida' | 'cancelada';
-export type StatusCandidatura = 'enviada' | 'selecionada' | 'confirmada' | 'recusada' | 'desistiu' | 'cancelada';
+export type StatusCandidatura = 'enviada' | 'selecionada' | 'confirmada' | 'concluida' | 'recusada' | 'desistiu' | 'cancelada';
 
 export interface PerfilMotoristaSemVeiculo {
   cnh: { categoria: string; validade: string; ear: boolean; conferida: boolean };
@@ -88,13 +89,15 @@ export interface CandidaturaMotorista {
     apresentacao: string | null;
   };
   vaga: { titulo: string; organizacaoNome: string; cidade: string; uf: string; inicio: string; fim: string; horario: { inicio: string; fim: string }; cnhExigida: string };
+  /** E4-1: presença e avaliações (zerados antes da confirmação). */
+  contrato: ResumoContrato;
 }
 
 export const NOME_STATUS_VAGA: Record<StatusVaga, string> = {
   rascunho: 'Rascunho', aberta: 'Recebendo candidaturas', preenchida: 'Preenchida', em_execucao: 'Em andamento', concluida: 'Concluída', cancelada: 'Cancelada',
 };
 export const NOME_STATUS_CANDIDATURA: Record<StatusCandidatura, string> = {
-  enviada: 'Enviada', selecionada: 'Selecionado', confirmada: 'Confirmado', recusada: 'Não selecionado', desistiu: 'Desistiu', cancelada: 'Vaga cancelada',
+  enviada: 'Enviada', selecionada: 'Selecionado', confirmada: 'Confirmado', concluida: 'Concluído', recusada: 'Não selecionado', desistiu: 'Desistiu', cancelada: 'Vaga cancelada',
 };
 export const NOME_VERIFICACAO: Record<StatusVerificacao, string> = {
   pendente: 'Em análise', aprovada: 'Aprovado', recusada: 'Recusado', suspensa: 'Suspenso',

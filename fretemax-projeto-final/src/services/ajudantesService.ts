@@ -12,6 +12,7 @@ import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { app, auth, db } from '../firebase';
+import { lerResumoContrato } from '../lib/contrato';
 import type { ServicosAjudantes } from '../context/ajudantesContexto';
 import { lerPerfilPrestador } from '../lib/prestador';
 import type { CandidaturaAjudante, PerfilAjudante, VagaAjudante } from '../lib/vagasAjudante';
@@ -93,6 +94,7 @@ export function lerCandidaturaAjudante(id: string, d: Record<string, any>): Cand
       diasDaSemana: lista(v.diasDaSemana),
       valorDiaria: typeof v.valorDiaria === 'number' ? v.valorDiaria : null,
     },
+    contrato: lerResumoContrato(d),
   };
 }
 
