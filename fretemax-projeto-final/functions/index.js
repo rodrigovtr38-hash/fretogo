@@ -3068,3 +3068,11 @@ exports.askFTI = functions.runWith({ timeoutSeconds: 60, memory: '512MB' }).http
      return { text: '{ "status": "error", "type": "error", "content": "Aviso (FTI): Instabilidade pontual na rede neural. Tente novamente.", "actionRequired": false }' };
   }
 });
+
+// =========================================================
+// Etapa 1.1: cadastro único (usuários, organizações, membros, prestadores e
+// verificações). Módulo separado para não misturar com as funções de frete.
+// =========================================================
+Object.assign(exports, require('./modulos/cadastro')({
+  functions, admin, db, FieldValue, isAdminAuth, runtimeOpts,
+}));
