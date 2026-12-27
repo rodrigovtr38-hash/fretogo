@@ -4,6 +4,12 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Merge do PR #35 (27/12/2026)**: `main` em `9aa6171`.
+- **Cloud Functions:** publicadas pela primeira vez desde 12/10, com as 32 funções no Node 22 e nenhuma exclusão.
+- **Vercel:** produção READY.
+- **Domínio:** `/`, `/cliente`, `/motorista`, `/admin`, o manifesto e o `sw.js` respondem 200, e as telas carregam sem erro de código.
+- **Próximo:** PR #2 (trocar a base para `main` e mesclar), com a sua autorização. As regras continuam sem publicar.
+
 **Merge do PR #1 (26/12/2026)**: mesclado na `main` com merge commit, `c3477a2`.
 - **Vercel:** produção READY, com as páginas `/`, `/cliente`, `/motorista` e `/admin` funcionando.
 - **Cloud Functions:** o deploy **falhou antes de enviar qualquer função**, com o erro "Runtime Node.js 20 was decommissioned on 2026-10-30". Produção segue com as funções de 12/10.

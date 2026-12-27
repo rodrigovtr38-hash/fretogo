@@ -4,6 +4,12 @@
 | PR | Merge | Vercel | Functions |
 |---|---|---|---|
 | #1 | 26/12, `c3477a2` | READY | ❌ "Node.js 20 decommissioned"; nada enviado. Corrigir com o #35 antes do #3 |
+| #35 | 27/12, `9aa6171` | READY | ✅ 32 funções atualizadas no Node 22 (`Successful update` ×32), nenhuma criada ou apagada |
+
+Avisos do deploy de 27/12 (não impedem nada; já existiam antes):
+- `firebase-functions` desatualizado: atualizar é mudança com quebra de compatibilidade e fica para uma etapa própria, com testes.
+- `functions.config()` descontinuado em março de 2027: o código não usa essa chamada (busca sem resultado no `functions/`), então o aviso não afeta o FRETOGO.
+- 4 funções com gatilho em `southamerica-east1` e função em `us-central1` (`workerNotificacoes`, `iniciarDespachoAutomatico`, `notificarEntregaConcluida`, `recalcularAutoBid`): configuração antiga, sem mudança.
 
 ## 0. Diagnóstico de 23/12/2026: por que www.fretogo.com.br mostra a versão antiga
 

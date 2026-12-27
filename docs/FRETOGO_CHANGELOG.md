@@ -42,3 +42,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #34 | Diagnóstico e plano único de 26/12/2026 (`FRETOGO_PLANO_UNICO.md`), só documentação | aberto |
 | #34 | Auditoria da Vercel pela API e achados V1–V4, F-REGRAS (só documentação) | aberto |
 | #34 | Resultados das verificações do Grupo 1, visão por perfil e plano com critérios de validação (só documentação) | aberto |
+| #35 | Runtime das Cloud Functions para Node 22 (mesclado em 27/12, deploy das 32 funções ok) | mesclado |
