@@ -31,17 +31,42 @@ service cloud.firestore {
       );
     }
 
+    // Motorista com cadastro aprovado (status definido apenas por Admin/Functions).
+    function isApprovedDriver() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/motoristas_cadastros/$(request.auth.uid)).data.get('status', '') == 'aprovado';
+    }
+
+    // Campos de privilégio do cadastro do motorista: só Admin/Functions definem.
+    // isQA / isQADriver separam o ambiente QA da produção no aceite (functions/index.js).
+    function camposProtegidosMotorista() {
+      return [
+        'score', 'taxaAceite', 'totalCorridas', 'aprovado', 'status',
+        'riscoFraude', 'validacaoManual', 'isQA', 'isQADriver'
+      ];
+    }
+
     // =========================================================
     // 🚚 MOTORISTAS CADASTROS (APROVAÇÃO)
     // =========================================================
 
     match /motoristas_cadastros/{userId} {
       allow read: if isOwner(userId) || isAdmin() || isQATester();
-      allow create: if isOwner(userId);
+
+      // ETAPA 0.2 (F1): o cadastro nasce sempre 'pendente' e sem campos de privilégio.
+      // Fluxo legítimo: DriverCadastro.tsx grava status 'pendente' + dados e documentos.
+      allow create: if isOwner(userId)
+        && request.resource.data.get('status', '') == 'pendente'
+        && !request.resource.data.keys().hasAny([
+          'score', 'taxaAceite', 'totalCorridas', 'aprovado',
+          'riscoFraude', 'validacaoManual', 'isQA', 'isQADriver'
+        ])
+        && request.resource.data.get('uid', userId) == userId;
+
       allow update: if
-        (isOwner(userId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'score', 'taxaAceite', 'totalCorridas', 'aprovado', 'status', 'riscoFraude', 'validacaoManual'
-        ])) 
+        (isOwner(userId)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(camposProtegidosMotorista())
+          && request.resource.data.get('uid', userId) == userId)
         || isAdmin() || isQATester();
       allow delete: if false;
     }
@@ -51,7 +76,9 @@ service cloud.firestore {
     // =========================================================
 
     match /motoristas_online/{userId} {
-      allow read: if isAuthenticated();
+      // ETAPA 0.2 (F5): localização em tempo real só para o próprio motorista e a Torre.
+      // Leitores legítimos no app: driverStateService (próprio doc) e Admin.tsx (painel).
+      allow read: if isOwner(userId) || isAdmin() || isQATester();
       allow create, update: if isOwner(userId) || isAdmin();
       allow delete: if isOwner(userId) || isAdmin();
     }
@@ -64,8 +91,11 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         resource.data.clienteId == request.auth.uid ||
         resource.data.motoristaId == request.auth.uid ||
+        // ETAPA 0.2 (F5): o feed de fretes pagos e disponíveis é visível só para
+        // motoristas APROVADOS (mesma condição já exigida pelo radar em Motorista.tsx).
         ((resource.data.status == 'disponivel' || resource.data.status == 'buscando_motorista') &&
-          resource.data.pagamentoStatus == 'aprovado') ||
+          resource.data.pagamentoStatus == 'aprovado' &&
+          isApprovedDriver()) ||
         isAdmin() || isQATester()
       );
 
@@ -94,11 +124,39 @@ service cloud.firestore {
       }
 
       match /chat/{mensagemId} {
-        allow read, create: if isAuthenticated() && (
-          get(/databases/$(database)/documents/fretes/$(freteId)).data.clienteId == request.auth.uid ||
-          get(/databases/$(database)/documents/fretes/$(freteId)).data.motoristaId == request.auth.uid ||
-          isAdmin() || isQATester()
+        function freteDoChat() {
+          return get(/databases/$(database)/documents/fretes/$(freteId)).data;
+        }
+
+        function ehClienteDoFrete() {
+          return freteDoChat().get('clienteId', '') == request.auth.uid;
+        }
+
+        function ehMotoristaDoFrete() {
+          return freteDoChat().get('motoristaId', '') == request.auth.uid;
+        }
+
+        allow read: if isAuthenticated() && (
+          ehClienteDoFrete() || ehMotoristaDoFrete() || isAdmin() || isQATester()
         );
+
+        // ETAPA 0.2 (F4): mensagem humana com formato fixo (ChatFrete.tsx) e papel real.
+        // 'admin' só pela Torre (isAdmin); as mensagens oficiais das Functions e da
+        // API usam o Admin SDK e não passam por estas regras.
+        allow create: if isAuthenticated()
+          && request.resource.data.keys().hasOnly(['texto', 'nome', 'tipoUsuario', 'createdAt'])
+          && request.resource.data.texto is string
+          && request.resource.data.texto.size() > 0
+          && request.resource.data.texto.size() <= 2000
+          && request.resource.data.nome is string
+          && request.resource.data.nome.size() <= 120
+          && !request.resource.data.nome.lower().trim().matches('^torre de controle.*')
+          && request.resource.data.createdAt == request.time
+          && (
+            (request.resource.data.tipoUsuario == 'cliente' && ehClienteDoFrete()) ||
+            (request.resource.data.tipoUsuario == 'motorista' && ehMotoristaDoFrete()) ||
+            (request.resource.data.tipoUsuario == 'admin' && isAdmin())
+          );
         allow update, delete: if false;
       }
     }

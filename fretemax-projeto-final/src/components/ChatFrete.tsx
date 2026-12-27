@@ -137,7 +137,9 @@ export default function ChatFrete({ freteId, nome, tipoUsuario }: ChatFreteProps
           <div className="space-y-4">
             {messages.map((message) => {
               
-              if (message.tipoUsuario === 'admin' || message.nome.includes('Torre')) {
+              // ETAPA 0.2 (F4): o selo oficial da Torre depende só do papel gravado
+              // (tipoUsuario 'admin', exclusivo das Functions/Torre), nunca do nome digitado.
+              if (message.tipoUsuario === 'admin') {
                  return (
                    <div key={message.id} className="flex justify-center my-3 animate-in fade-in zoom-in duration-300">
                      <div className="bg-slate-950 border border-cyan-500/30 px-4 py-2 rounded-full shadow-[0_0_15px_rgba(34,211,238,0.1)] flex items-center gap-2 max-w-[95%]">
