@@ -161,3 +161,107 @@ export function rotuloDia(data: string): string {
   const d = new Date(`${data}T12:00:00Z`);
   return `${DIA_POR_NUMERO[d.getUTCDay()]}, ${data.slice(8, 10)}/${data.slice(5, 7)}`;
 }
+
+// ---------------------------------------------------------
+// E4-2: histórico dos contratos
+// ---------------------------------------------------------
+export type TipoContrato = 'ajudante' | 'motorista';
+
+/** Uma linha do histórico (lista da empresa ou do profissional). */
+export interface ItemContrato {
+  vagaId: string;
+  tipo: TipoContrato;
+  profissionalUid: string;
+  profissionalNome: string;
+  organizacaoId: string;
+  organizacaoNome: string;
+  titulo: string;
+  cidade: string;
+  uf: string;
+  inicio: string;
+  fim: string;
+  /** 'cancelado': a empresa cancelou a vaga ou o profissional desistiu depois de confirmar. */
+  status: 'confirmada' | 'concluida' | 'cancelado';
+  /** Só em 'cancelado': quem encerrou. */
+  canceladoPor: 'empresa' | 'profissional' | null;
+  contrato: ResumoContrato;
+}
+
+/**
+ * Candidatura que virou contrato (confirmada, concluída ou cancelada depois
+ * de confirmada), ou null. Cancelamentos anteriores à E4-2 não guardam o
+ * estado anterior e por isso não aparecem como contrato.
+ */
+export function lerItemContrato(d: Record<string, any>): ItemContrato | null {
+  const cancelado = (d.status === 'cancelada' || d.status === 'desistiu') && d.statusAnterior === 'confirmada';
+  if (d.status !== 'confirmada' && d.status !== 'concluida' && !cancelado) return null;
+  const v = d.vaga || {};
+  const texto = (x: unknown, padrao = '') => (typeof x === 'string' && x.trim() ? x.trim() : padrao);
+  return {
+    vagaId: String(d.vagaId || ''),
+    tipo: d.tipo === 'motorista' ? 'motorista' : 'ajudante',
+    profissionalUid: String(d.profissionalUid || ''),
+    profissionalNome: texto(d.perfil?.nome, d.tipo === 'motorista' ? 'Motorista' : 'Ajudante'),
+    organizacaoId: String(d.organizacaoId || ''),
+    organizacaoNome: texto(v.organizacaoNome, 'Empresa'),
+    titulo: texto(v.titulo, 'Serviço'),
+    cidade: texto(v.cidade),
+    uf: texto(v.uf),
+    inicio: String(v.inicio || ''),
+    fim: String(v.fim || ''),
+    status: cancelado ? 'cancelado' : d.status,
+    canceladoPor: cancelado ? (d.status === 'desistiu' ? 'profissional' : 'empresa') : null,
+    contrato: lerResumoContrato(d),
+  };
+}
+
+export interface HistoricoContratos {
+  andamento: ItemContrato[];
+  concluidos: ItemContrato[];
+  cancelados: ItemContrato[];
+}
+
+/** Em andamento primeiro pelo início mais próximo; concluídos do mais recente ao mais antigo. */
+export function separarContratos(itens: readonly ItemContrato[], tipo?: TipoContrato): HistoricoContratos {
+  const doTipo = tipo ? itens.filter(i => i.tipo === tipo) : [...itens];
+  return {
+    andamento: doTipo.filter(i => i.status === 'confirmada').sort((a, b) => a.inicio.localeCompare(b.inicio) || a.titulo.localeCompare(b.titulo)),
+    concluidos: doTipo.filter(i => i.status === 'concluida').sort((a, b) => b.fim.localeCompare(a.fim) || a.titulo.localeCompare(b.titulo)),
+    cancelados: doTipo.filter(i => i.status === 'cancelado').sort((a, b) => b.inicio.localeCompare(a.inicio) || a.titulo.localeCompare(b.titulo)),
+  };
+}
+
+/** Situação em uma frase, para a lista. */
+export function situacaoDoContrato(i: ItemContrato, eu: 'empresa' | 'profissional'): string {
+  const { presenca, avaliacaoDaEmpresa, avaliacaoDoProfissional } = i.contrato;
+  if (i.status === 'cancelado') {
+    const quem = i.canceladoPor === 'empresa' ? 'A empresa cancelou o serviço' : eu === 'profissional' ? 'Você desistiu' : 'O profissional desistiu';
+    return `${quem}${presenca.dias > 0 ? ` depois de ${presenca.dias} dia(s) registrado(s)` : ' antes do início'}.`;
+  }
+  if (i.status === 'confirmada') {
+    if (presenca.dias === 0) return 'Confirmado. Nenhum dia registrado ainda.';
+    const sem = presenca.dias - presenca.completos;
+    return `${presenca.completos} dia(s) completo(s)${sem > 0 ? `, ${sem} sem saída` : ''}.`;
+  }
+  const minha = eu === 'empresa' ? avaliacaoDaEmpresa : avaliacaoDoProfissional;
+  return minha ? `Concluído com ${presenca.completos} dia(s). Avaliação enviada.` : `Concluído com ${presenca.completos} dia(s). Falta a sua avaliação.`;
+}
+
+/** Rótulo e tom do selo de cada contrato (mesma regra nas telas da empresa e do profissional). */
+export function seloDoContrato(i: ItemContrato): { texto: string; tom: 'ok' | 'neutro' | 'erro' } {
+  if (i.status === 'cancelado') return { texto: 'Cancelado', tom: 'erro' };
+  if (i.status === 'concluida') return { texto: 'Concluído', tom: 'neutro' };
+  return { texto: 'Em andamento', tom: 'ok' };
+}
+
+/** Seções do histórico, na ordem da tela. Cancelados só aparecem quando existem. */
+export function secoesDoHistorico(h: HistoricoContratos): { id: 'andamento' | 'concluidos' | 'cancelados'; titulo: string; itens: ItemContrato[]; vazio: string }[] {
+  const secoes: { id: 'andamento' | 'concluidos' | 'cancelados'; titulo: string; itens: ItemContrato[]; vazio: string }[] = [
+    { id: 'andamento', titulo: 'Em andamento', itens: h.andamento, vazio: 'Nenhum contrato em andamento.' },
+    { id: 'concluidos', titulo: 'Concluídos', itens: h.concluidos, vazio: 'Nenhum contrato concluído ainda.' },
+  ];
+  if (h.cancelados.length > 0) secoes.push({ id: 'cancelados', titulo: 'Cancelados', itens: h.cancelados, vazio: '' });
+  return secoes;
+}
+
+export const historicoVazio = (h: HistoricoContratos): boolean => h.andamento.length + h.concluidos.length + h.cancelados.length === 0;

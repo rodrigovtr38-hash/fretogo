@@ -1,6 +1,6 @@
 // O modo de demonstração só liga com a variável E em localhost: nunca na Vercel.
 import { describe, it, expect } from 'vitest';
-import { modoDemoAtivo, CONTAS_DEMO } from '../../src/lib/ambienteDemo';
+import { modoDemoAtivo, CONTAS_DEMO, cidadeDemo } from '../../src/lib/ambienteDemo';
 
 describe('ambiente de demonstração', () => {
   it('desligado sem a variável, mesmo em localhost', () => {
@@ -19,5 +19,12 @@ describe('ambiente de demonstração', () => {
   it('contas fictícias usam só o domínio reservado exemplo.test', () => {
     expect(CONTAS_DEMO.length).toBe(5);
     for (const c of CONTAS_DEMO) expect(c.email.endsWith('@exemplo.test')).toBe(true);
+  });
+
+  it('cidades fixas do demo (sem Google Maps): acento e caixa não importam; cidade fora da tabela não inventa coordenada', () => {
+    expect(cidadeDemo('São Paulo', 'sp')).toEqual({ lat: -23.5505, lng: -46.6333 });
+    expect(cidadeDemo(' campinas ', 'SP')).toEqual({ lat: -22.9071, lng: -47.0632 });
+    expect(cidadeDemo('Campinas', 'MG')).toBeNull();
+    expect(cidadeDemo('Manaus', 'AM')).toBeNull();
   });
 });

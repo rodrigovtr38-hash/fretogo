@@ -55,6 +55,9 @@ const VagasEmpresa = lazy(() => import('../pages/empresa/VagasEmpresa'));
 // Fase E3 (T9): vagas de ajudante (feed e empresa) e a escolha "Publicar oportunidade".
 const VagasAjudante = lazy(() => import('../pages/vagas/VagasAjudante'));
 const MeuContrato = lazy(() => import('../pages/contratos/MeuContrato'));
+const HistoricoContratos = lazy(() => import('../pages/contratos/HistoricoContratos'));
+const ContratosEmpresa = lazy(() => import('../pages/empresa/ContratosEmpresa'));
+const MinhaConta = lazy(() => import('../pages/MinhaConta'));
 const AjudantesEmpresa = lazy(() => import('../pages/empresa/AjudantesEmpresa'));
 const PublicarOportunidade = lazy(() => import('../pages/empresa/PublicarOportunidade'));
 const PaginaCookies = lazy(() => import('../publico/paginas/Cookies'));
@@ -134,6 +137,7 @@ export default function AppRoutes() {
           />
 
           {/* Área da empresa (etapa 1.3) */}
+          <Route path="/conta" element={comRegistro(<MinhaConta />)} />
           <Route path="/empresa" element={comRegistro(<ListaEmpresas />)} />
           <Route path="/empresa/nova" element={comRegistro(<NovaEmpresa />)} />
           <Route path="/empresa/:orgId" element={comRegistro(<PainelEmpresa />)} />
@@ -149,6 +153,7 @@ export default function AppRoutes() {
           <Route path="/empresa/:orgId/fretes-frota" element={comRegistro(<FretesFrota />)} />
           <Route path="/empresa/:orgId/vagas" element={comRegistro(<VagasEmpresa />)} />
           <Route path="/empresa/:orgId/ajudantes" element={comRegistro(<AjudantesEmpresa />)} />
+          <Route path="/empresa/:orgId/contratos" element={comRegistro(<ContratosEmpresa />)} />
           <Route path="/empresa/:orgId/publicar" element={comRegistro(<PublicarOportunidade />)} />
           {/* Perfil do prestador de serviços operacionais (etapa 1.4) */}
           <Route path="/perfil/prestador" element={comRegistro(<PerfilPrestador />)} />
@@ -156,6 +161,8 @@ export default function AppRoutes() {
           <Route path="/perfil/motorista-sem-veiculo" element={comRegistro(<PerfilMotoristaSemVeiculo />)} />
           <Route path="/vagas/motorista" element={comRegistro(<VagasMotorista />)} />
           <Route path="/vagas/ajudante" element={comRegistro(<VagasAjudante />)} />
+          <Route path="/vagas/ajudante/contratos" element={comRegistro(<HistoricoContratos />)} />
+          <Route path="/vagas/motorista/contratos" element={comRegistro(<HistoricoContratos />)} />
           <Route path="/vagas/ajudante/contrato/:vagaId" element={comRegistro(<MeuContrato />)} />
           <Route path="/vagas/motorista/contrato/:vagaId" element={comRegistro(<MeuContrato />)} />
         </Route>

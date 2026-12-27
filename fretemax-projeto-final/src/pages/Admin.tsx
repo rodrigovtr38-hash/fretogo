@@ -23,6 +23,9 @@ import { ftiAnalytics } from '../core/ai/analytics/ia.metrics';
 import { isAdminUsuario, lerClaims } from '../lib/autorizacao';
 // Etapa 1.4: fila de cadastros da aba Frota (motoristas, prestadores e empresas).
 import FilaCadastros from './torre/FilaCadastros';
+import FilaExclusoes from './torre/FilaExclusoes';
+import { PrivacidadeContexto } from '../context/privacidadeContexto';
+import { servicosPrivacidadeFirebase } from '../services/privacidadeService';
 import { TorreContexto } from '../context/torreContexto';
 import { servicosTorreFirebase } from '../services/torreService';
 
@@ -676,6 +679,10 @@ export default function Admin() {
         {tab === 'motoristas' && (
           <TorreContexto.Provider value={servicosTorreFirebase}>
             <FilaCadastros motoristasPendentes={motoristasPendentes} contagemFrota={contagemFrota} />
+            {/* Fase E4 (E4-2): pedidos de exclusão de conta (LGPD) */}
+            <PrivacidadeContexto.Provider value={servicosPrivacidadeFirebase}>
+              <div className="mt-8"><FilaExclusoes /></div>
+            </PrivacidadeContexto.Provider>
           </TorreContexto.Provider>
         )}
 

@@ -8,7 +8,7 @@
 
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Briefcase, Building2, Home, PlusCircle, Search, Truck, User, Users } from 'lucide-react';
+import { Briefcase, Building2, FileCheck2, Home, PlusCircle, Search, Truck, User, Users } from 'lucide-react';
 
 import { NavegacaoInferior } from '../ui';
 import { menuDaArea, type IconeMenu } from '../lib/navegacaoConta';
@@ -22,6 +22,7 @@ const ICONES: Record<IconeMenu, ReactNode> = {
   painel: <Building2 size={TAMANHO} />,
   publicar: <PlusCircle size={TAMANHO} />,
   equipe: <Users size={TAMANHO} />,
+  contratos: <FileCheck2 size={TAMANHO} />,
   frotas: <Truck size={TAMANHO} />,
 };
 

@@ -9,6 +9,7 @@
 // =========================================================
 
 import { FormEvent, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useConta } from '../context/contaContexto';
 import { opcoesDoInicio, separarGruposDoInicio, type AcaoInicio, type GrupoInicio } from '../lib/conta';
@@ -195,6 +196,12 @@ export default function Inicio() {
               {outros.map(grupo => <CartaoGrupo key={grupo.id} grupo={grupo} destaque={false} />)}
             </div>
           </details>
+        )}
+
+        {conta.estado === 'pronto' && (
+          <p className="mt-6 text-center text-sm">
+            <Link to="/conta" className="font-semibold text-marinho underline underline-offset-2">Minha conta e privacidade</Link>
+          </p>
         )}
       </main>
     </>

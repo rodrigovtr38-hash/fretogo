@@ -15,17 +15,17 @@ const SAIDA = path.resolve(process.argv[2] || 'demo-telas');
 fs.mkdirSync(SAIDA, { recursive: true });
 
 const PERFIS = [
-  { email: 'empresa-demo@exemplo.test', nome: 'empresa', rotas: ['/inicio', '/empresa', 'ORG', 'ORG/publicar', 'ORG/vagas', 'ORG/ajudantes', 'ORG/ajudantes#candidatos', 'ORG/frota', 'ORG/motoristas', 'ORG/fretes', 'ORG/equipe', '/cliente'] },
-  { email: 'transportador-demo@exemplo.test', nome: 'transportador', rotas: ['/inicio', '/motorista'] },
-  { email: 'motorista-demo@exemplo.test', nome: 'motorista-sem-veiculo', rotas: ['/inicio', '/perfil/motorista-sem-veiculo', '/vagas/motorista', '/vagas/motorista#detalhe'] },
-  { email: 'ajudante-demo@exemplo.test', nome: 'ajudante', rotas: ['/inicio', '/perfil/prestador', '/vagas/ajudante', '/vagas/ajudante#detalhe', '/vagas/ajudante#contrato'] },
-  { email: 'torre-demo@exemplo.test', nome: 'torre', rotas: ['/admin'] },
+  { email: 'empresa-demo@exemplo.test', nome: 'empresa', rotas: ['/inicio', '/empresa', 'ORG', 'ORG/publicar', 'ORG/vagas', 'ORG/ajudantes', 'ORG/ajudantes#candidatos', 'ORG/contratos#abrir', 'ORG/frota', 'ORG/motoristas', 'ORG/fretes', 'ORG/equipe', '/cliente'] },
+  { email: 'transportador-demo@exemplo.test', nome: 'transportador', rotas: ['/inicio', '/conta', '/motorista'] },
+  { email: 'motorista-demo@exemplo.test', nome: 'motorista-sem-veiculo', rotas: ['/inicio', '/perfil/motorista-sem-veiculo', '/vagas/motorista', '/vagas/motorista#detalhe', '/vagas/motorista/contratos'] },
+  { email: 'ajudante-demo@exemplo.test', nome: 'ajudante', rotas: ['/inicio', '/perfil/prestador', '/vagas/ajudante', '/vagas/ajudante#detalhe', '/vagas/ajudante#contrato', '/vagas/ajudante/contratos', '/conta#excluir'] },
+  { email: 'torre-demo@exemplo.test', nome: 'torre', rotas: ['/admin', '/admin#frota'] },
 ];
 
 const browser = await chromium.launch();
 const relatorio = [];
 for (const perfil of PERFIS) {
-  const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'pt-BR' });
+  const contexto = await browser.newContext({ viewport: process.env.DEMO_COMPUTADOR ? { width: 1366, height: 900 } : { width: 390, height: 844 }, deviceScaleFactor: process.env.DEMO_COMPUTADOR ? 1 : 2, locale: 'pt-BR' });
   const pagina = await contexto.newPage();
   const erros = [];
   pagina.on('pageerror', (e) => erros.push(String(e.message).slice(0, 160)));
@@ -62,6 +62,20 @@ for (const perfil of PERFIS) {
       await pagina.getByRole('link', { name: /meu contrato|Ver contrato/ }).first().click();
       await pagina.waitForURL((url) => url.pathname.includes('/contrato/'), { timeout: 10000 });
       await pagina.waitForTimeout(2500);
+    }
+    // E4-2: "#abrir" abre o painel do primeiro contrato da empresa; "#excluir"
+    // abre o formulário de exclusão em /conta; "#frota" abre a aba Frota da Torre.
+    if (acao === 'abrir') {
+      await pagina.getByRole('button', { name: 'Ver presença e avaliação' }).first().click();
+      await pagina.waitForTimeout(2000);
+    }
+    if (acao === 'excluir') {
+      await pagina.getByRole('button', { name: 'Quero excluir minha conta' }).click();
+      await pagina.waitForTimeout(500);
+    }
+    if (acao === 'frota') {
+      await pagina.getByRole('button', { name: /Frota/ }).first().click();
+      await pagina.waitForTimeout(3000);
     }
     if (acao === 'candidatos') {
       await pagina.getByRole('button', { name: 'Ver candidatos' }).first().click();

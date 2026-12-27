@@ -120,6 +120,8 @@ describe('o que a empresa vê', () => {
       // Fase E3 (T9): vagas de ajudante já funcionam.
       ['solicitar_ajudantes', '/empresa/org_a/ajudantes'],
       ['oportunidades', '/empresa/org_a/fretes'],
+      // Fase E4 (E4-2): histórico dos contratos de motoristas e ajudantes.
+      ['contratos', '/empresa/org_a/contratos'],
       // Fase E3 (T4): frota e motoristas da frota já funcionam.
       ['minha_frota', '/empresa/org_a/frota'],
       ['motoristas_frota', '/empresa/org_a/motoristas'],
@@ -144,7 +146,7 @@ describe('o que a empresa vê', () => {
 
   it('só motorista: oportunidades em breve; financeiro não publica', () => {
     expect(cartoesDoPainel(org({ contrataMotorista: true })).find(c => c.id === 'oportunidades')?.destino).toBeNull();
-    expect(ids(org({ contrataMotorista: true, contrataAjudante: true }, 'financeiro'))).toEqual(['financeiro', 'minha_empresa']);
+    expect(ids(org({ contrataMotorista: true, contrataAjudante: true }, 'financeiro'))).toEqual(['contratos', 'financeiro', 'minha_empresa']);
   });
 
   it('início da conta: atalhos por capacidade, o que não existe em breve', () => {

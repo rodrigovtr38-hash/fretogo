@@ -296,6 +296,8 @@ export default function VagasAjudante() {
         </Aviso>
       )}
 
+      <Link to="/vagas/ajudante/contratos" className="self-end text-sm font-bold text-marinho underline underline-offset-2">Meus contratos e histórico</Link>
+
       <Abas<'servicos' | 'candidaturas'>
         rotulo="Serviços e candidaturas"
         ativa={abaAtual}

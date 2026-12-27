@@ -823,6 +823,29 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
     await assertFails(setDoc(doc(db(DONO_A), 'reputacao/organizacoes_org_e3_a'), { soma: 50, quantidade: 10 }));
   });
 
+  it('fase E4 (E4-2): histórico de contratos por profissional e por empresa; pedido de exclusão só da pessoa e da Torre', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const adm = ctx.firestore();
+      await setDoc(doc(adm, `solicitacoes_exclusao/${AJUDANTE}`), { uid: AJUDANTE, status: 'pendente' });
+    });
+    const t = torre();
+    // /vagas/ajudante/contratos e /empresa/:orgId/contratos: as consultas que o app faz.
+    await assertSucceeds(getDocs(query(collection(db(AJUDANTE), 'candidaturas'), where('profissionalUid', '==', AJUDANTE))));
+    await assertSucceeds(getDocs(query(collection(db(OPERADOR_A), 'candidaturas'), where('organizacaoId', '==', 'org_e3_a'))));
+    await assertFails(getDocs(query(collection(db(DONO_B), 'candidaturas'), where('organizacaoId', '==', 'org_e3_a'))));
+    await assertFails(getDocs(query(collection(db(SUSPENSO_A), 'candidaturas'), where('organizacaoId', '==', 'org_e3_a'))));
+    await assertFails(getDocs(query(collection(db(AJUDANTE_2), 'candidaturas'), where('profissionalUid', '==', AJUDANTE))));
+    // Pedido de exclusão: só a própria pessoa e a Torre leem; ninguém grava pelo app.
+    await assertSucceeds(getDoc(doc(db(AJUDANTE), `solicitacoes_exclusao/${AJUDANTE}`)));
+    await assertSucceeds(getDoc(doc(t, `solicitacoes_exclusao/${AJUDANTE}`)));
+    await assertFails(getDoc(doc(db(AJUDANTE_2), `solicitacoes_exclusao/${AJUDANTE}`)));
+    await assertFails(getDoc(doc(db(DONO_A), `solicitacoes_exclusao/${AJUDANTE}`)));
+    await assertFails(getDocs(collection(db(AJUDANTE), 'solicitacoes_exclusao')));
+    await assertFails(setDoc(doc(db(AJUDANTE), `solicitacoes_exclusao/${AJUDANTE}`), { uid: AJUDANTE, status: 'concluida' }));
+    await assertFails(setDoc(doc(db(AJUDANTE_2), `solicitacoes_exclusao/${AJUDANTE_2}`), { uid: AJUDANTE_2, status: 'pendente' }));
+    await assertFails(updateDoc(doc(t, `solicitacoes_exclusao/${AJUDANTE}`), { status: 'concluida' }));
+  });
+
   it('fase E3 (T6): a empresa da frota acompanha o frete que atende; PINs continuam fechados', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const f = ctx.firestore();

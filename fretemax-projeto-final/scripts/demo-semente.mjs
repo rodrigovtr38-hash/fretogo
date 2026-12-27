@@ -154,12 +154,29 @@ async function main() {
   // A publicação não aceita data passada; para registrar hoje, o período começa hoje (só no demo).
   const hojeSP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   await db.doc(`vagas/${va.vagaId}`).update({ inicio: hojeSP, turno: { inicio: '00:00', fim: '23:59' } });
+  await db.doc(`candidaturas/${va.vagaId}_ajudante-demo`).update({ 'vaga.inicio': hojeSP, 'vaga.turno': { inicio: '00:00', fim: '23:59' } });
   await fns.registrarPresenca.run({
     vagaId: va.vagaId, tipo: 'entrada',
     posicao: { lat: -23.5302, lng: -46.6203, precisao: 18 },
     // Imagem desenhada para o demo (scripts/demo-foto-presenca.jpg), sem pessoas nem dados reais.
     foto: { contentType: 'image/jpeg', conteudoBase64: fs.readFileSync(path.join(aqui, 'demo-foto-presenca.jpg')).toString('base64') },
   }, ctx('ajudante-demo'));
+
+  passo('Contrato cancelado pela empresa (aparece em "Cancelados" no histórico)');
+  const vc = await fns.publicarVagaAjudante.run({
+    organizacaoId,
+    vaga: {
+      titulo: 'Inventário de fim de ano', descricao: 'Contagem de estoque (cancelado pela empresa no demo).',
+      funcoes: ['conferente'], quantidade: 1, cidade: 'São Paulo', uf: 'SP', local: { lat: -23.54, lng: -46.64 },
+      inicio: daquiA(20), fim: daquiA(21), diasDaSemana: ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'], turno: { inicio: '08:00', fim: '17:00' },
+      alimentacao: 'vale_refeicao', transporte: 'vale_transporte', epis: [], episFornecidos: false,
+      valorDiaria: 130, endereco: 'Rua do Estoque Fictício, 50',
+    },
+  }, ctx('empresa-demo'));
+  await fns.candidatarVagaAjudante.run({ vagaId: vc.vagaId }, ctx('ajudante-demo'));
+  await fns.decidirCandidaturaAjudante.run({ vagaId: vc.vagaId, uid: 'ajudante-demo', decisao: 'selecionar' }, ctx('empresa-demo'));
+  await fns.responderCandidaturaAjudante.run({ vagaId: vc.vagaId, resposta: 'confirmar' }, ctx('ajudante-demo'));
+  await fns.cancelarVagaAjudante.run({ vagaId: vc.vagaId }, ctx('empresa-demo'));
 
   passo('Frete pago e disponível (truck) para o transportador e para a frota');
   await db.doc('fretes/frete-demo-1').set({
@@ -170,6 +187,9 @@ async function main() {
     criadoEm: admin.firestore.FieldValue.serverTimestamp(),
   });
   await db.doc('fretes/frete-demo-1/secrets/pins').set({ pinColeta: '4321', pinEntregas: ['1111'] });
+
+  passo('Pedido de exclusão de conta (LGPD) do transportador, para a fila da Torre');
+  await fns.solicitarExclusaoConta.run({ confirmacao: 'EXCLUIR', motivo: 'Pedido de demonstração.' }, ctx('transportador-demo'));
 
   passo(`Pronto. Contas: empresa-demo, transportador-demo, motorista-demo, ajudante-demo, torre-demo (@exemplo.test), senha ${SENHA}.`);
 }

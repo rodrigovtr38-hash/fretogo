@@ -12,6 +12,7 @@ Próximo da fila: **#7** (PWA-1), já atualizado com a `main` (cabeça `4c2ae71`
 | #4 | 27/12, `47855b4` | READY | ✅ 32 funções atualizadas, nenhuma criada ou apagada. `/api/pagamento` e `/api/reembolso`: 405 com GET, 401 sem login e 401 com token falso (nenhuma chamada ao Mercado Pago) |
 | #5 | 27/12, `fe63d59` | READY | ✅ 8 funções criadas (cadastro único) e 32 atualizadas, nenhuma apagada; total 40. Regras novas só acrescentam coleções, **não publicadas** |
 | #6 | 27/12, `1ef8f2a` | READY | ✅ "Skipped (No changes detected)" nas 40 funções, nenhuma apagada. Domínio: `/`, `/entrar`, `/inicio` (leva ao login), `/cliente?order=` (guarda o pedido e abre o painel), `/motorista`, `/admin`, `/motoristas` → `/motorista`; nenhum erro de página |
+| #7 | 27/12, `8e691db` | READY | ✅ "Skipped (No changes detected)" nas 40 funções, nenhuma apagada. Domínio: `/manifest.webmanifest` com `id` `fretogo-app-v2` e `start_url` `/inicio`; `/sw.js` registrado (com o Firebase Messaging); `/cliente?order=` guarda o pedido e **não** mostra "Nova versão disponível"; `/`, `/entrar`, `/inicio`, `/motorista`, `/admin`, `/motoristas` sem erro de página. Atualização em aparelho instalado: depende de homologação em aparelho real |
 
 Avisos do deploy de 27/12 (não impedem nada; já existiam antes):
 - `firebase-functions` desatualizado: atualizar é mudança com quebra de compatibilidade e fica para uma etapa própria, com testes.

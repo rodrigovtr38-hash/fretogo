@@ -141,7 +141,7 @@ module.exports = function criarModuloVagasAjudante({ functions, db, FieldValue, 
       const ativas = await transaction.get(candidaturas().where('vagaId', '==', vagaId).where('status', 'in', CANDIDATURA_ATIVA));
       const agora = FieldValue.serverTimestamp();
       transaction.update(vagaSnap.ref, { status: 'cancelada', canceladaPor: uid, atualizadoEm: agora });
-      ativas.docs.forEach(c => transaction.update(c.ref, { status: 'cancelada', atualizadoEm: agora }));
+      ativas.docs.forEach(c => transaction.update(c.ref, { status: 'cancelada', statusAnterior: c.data().status, atualizadoEm: agora }));
       auditar(transaction, { tipo: 'vaga_ajudante_cancelada', vagaId, organizacaoId: vaga.organizacaoId, uid });
       return ativas.docs.map(c => c.data().profissionalUid);
     });
@@ -274,7 +274,8 @@ module.exports = function criarModuloVagasAjudante({ functions, db, FieldValue, 
         throw new HttpsError('failed-precondition', 'Você já começou este serviço. Para encerrar, fale com a empresa.');
       }
       const agora = FieldValue.serverTimestamp();
-      transaction.update(candidaturaRef, { status: para, atualizadoEm: agora });
+      // E4-2: o estado anterior separa "contrato cancelado" de candidatura que nunca virou contrato.
+      transaction.update(candidaturaRef, { status: para, ...(para === 'desistiu' ? { statusAnterior: atual } : {}), atualizadoEm: agora });
       if (para === 'desistiu' && contratacoes.CANDIDATURA_COM_ENDERECO.includes(atual)) {
         const vaga = vagaSnap.data();
         // Um selecionado a menos: a vaga volta a receber candidaturas.

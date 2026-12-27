@@ -5,12 +5,12 @@
 // pelas Cloud Functions (functions/modulos/contratos.js).
 // =========================================================
 
-import { collection, doc, getDoc, getDocs, limit, query } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { app, auth, db } from '../firebase';
 import type { DetalheContrato, ServicosContratos, TipoVagaContrato } from '../context/contratosContexto';
-import { lerPresencaDoDia, lerResumoContrato } from '../lib/contrato';
+import { lerItemContrato, lerPresencaDoDia, lerResumoContrato, type ItemContrato } from '../lib/contrato';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
   const resultado = await httpsCallable(getFunctions(app), nome)(dados);
@@ -71,4 +71,17 @@ export const servicosContratosFirebase: ServicosContratos = {
 
   concluir: async (vagaId, uid) => { await chamar('concluirContratacao', { vagaId, uid }); },
   avaliar: async (vagaId, avaliacao, uid) => { await chamar('avaliarContratacao', { vagaId, ...avaliacao, ...(uid ? { uid } : {}) }); },
+
+  // Sem filtro de status na consulta (evita índice composto); o filtro é feito aqui.
+  async listarMeusContratos() {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return [];
+    const snap = await getDocs(query(collection(db, 'candidaturas'), where('profissionalUid', '==', uid), limit(300)));
+    return snap.docs.map(d => lerItemContrato(d.data())).filter((i): i is ItemContrato => i !== null);
+  },
+
+  async listarContratosDaEmpresa(organizacaoId) {
+    const snap = await getDocs(query(collection(db, 'candidaturas'), where('organizacaoId', '==', organizacaoId), limit(500)));
+    return snap.docs.map(d => lerItemContrato(d.data())).filter((i): i is ItemContrato => i !== null);
+  },
 };
