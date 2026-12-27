@@ -25,16 +25,16 @@ export default function PublicarOportunidade() {
     <Pagina titulo="Publicar oportunidade" subtitulo="O que a empresa precisa agora? Cada opção tem o seu formulário e chega só a quem faz esse trabalho." voltar={{ para: `/empresa/${orgId}`, rotulo: nomeDaEmpresa(org) }}>
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {opcoes.map(o => (
-          <li key={o.id} aria-label={o.titulo} className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-5">
-            <h2 className="text-lg font-bold text-white">{o.titulo}</h2>
-            <p className="text-sm text-slate-300">{o.descricao}</p>
-            <p className="text-xs text-slate-400">Quem vê: {o.publico}</p>
+          <li key={o.id} aria-label={o.titulo} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="text-lg font-bold text-tinta">{o.titulo}</h2>
+            <p className="text-sm text-slate-700">{o.descricao}</p>
+            <p className="text-xs text-slate-600">Quem vê: {o.publico}</p>
             <div className="mt-auto flex flex-col gap-2">
               {o.destino ? (
                 <Link to={o.destino} className={estiloBotao.principal}>Continuar</Link>
               ) : (
                 <>
-                  <p className="text-sm text-amber-200">{o.motivo}</p>
+                  <p className="text-sm text-amber-900">{o.motivo}</p>
                   {o.podeAtivar && <Link to={`/empresa/${org.id}/dados`} className={estiloBotao.secundario}>Ativar nos dados da empresa</Link>}
                 </>
               )}

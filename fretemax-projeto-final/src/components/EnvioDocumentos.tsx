@@ -83,7 +83,7 @@ export default function EnvioDocumentos({ alvo, aoEnviar }: {
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-slate-300">
+      <p className="text-sm text-slate-700">
         Envie fotos legíveis (JPG ou PNG) ou PDF de até 4 MB. Os arquivos ficam privados: só a equipe de análise vê.
       </p>
       <Selecao
@@ -94,7 +94,7 @@ export default function EnvioDocumentos({ alvo, aoEnviar }: {
         opcoes={ordem.map(t => ({ valor: t, rotulo: NOME_DOCUMENTO[t] }))}
       />
       <div className="flex flex-col gap-2">
-        <label htmlFor={idArquivo} className="text-sm font-semibold text-slate-200">Arquivo</label>
+        <label htmlFor={idArquivo} className="text-sm font-semibold text-slate-800">Arquivo</label>
         <input
           id={idArquivo}
           ref={entrada}
@@ -102,23 +102,23 @@ export default function EnvioDocumentos({ alvo, aoEnviar }: {
           accept={TIPOS_ARQUIVO_DOCUMENTO.join(',')}
           disabled={ocupado !== null || enviados.length >= LIMITE_POR_PEDIDO}
           onChange={e => escolherArquivo(e.target.files?.[0])}
-          className="min-h-12 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-600 file:px-3 file:py-2 file:font-bold file:text-white"
+          className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 file:mr-3 file:rounded-lg file:border-0 file:bg-amarelo file:px-3 file:py-2 file:font-bold file:text-marinho"
         />
-        {ocupado === 'arquivo' && <p role="status" className="text-sm text-cyan-200">Enviando arquivo…</p>}
+        {ocupado === 'arquivo' && <p role="status" className="text-sm text-marinho">Enviando arquivo…</p>}
       </div>
 
       {enviados.length > 0 && (
         <ul aria-label="Documentos prontos para análise" className="flex flex-col gap-2">
           {enviados.map((d, i) => (
-            <li key={d.caminho} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm">
+            <li key={d.caminho} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm">
               <span className="min-w-0">
-                <span className="block font-semibold text-white">{NOME_DOCUMENTO[d.tipo]}</span>
-                <span className="block truncate text-xs text-slate-400">{d.nomeArquivo}</span>
+                <span className="block font-semibold text-tinta">{NOME_DOCUMENTO[d.tipo]}</span>
+                <span className="block truncate text-xs text-slate-600">{d.nomeArquivo}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setEnviados(lista => lista.filter((_, j) => j !== i))}
-                className="min-h-11 shrink-0 rounded-lg px-3 text-xs font-bold text-slate-300 hover:text-white"
+                className="min-h-11 shrink-0 rounded-lg px-3 text-xs font-bold text-slate-700 hover:text-tinta"
                 aria-label={`Tirar ${NOME_DOCUMENTO[d.tipo]} da lista`}
               >
                 Tirar

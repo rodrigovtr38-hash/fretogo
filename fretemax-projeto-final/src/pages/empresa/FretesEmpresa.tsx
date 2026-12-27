@@ -25,14 +25,14 @@ const formatarData = (ms: number | null) =>
 function LinhaFrete({ frete, uid }: { frete: FreteDaEmpresa; uid: string | null }) {
   const situacao = situacaoDoFrete(frete.status);
   return (
-    <li className="flex flex-col gap-2 border-b border-white/5 py-4 last:border-0">
+    <li className="flex flex-col gap-2 border-b border-slate-200 py-4 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="min-w-0 break-words font-bold text-white">
+        <p className="min-w-0 break-words font-bold text-tinta">
           {frete.origem} <span aria-hidden="true">→</span><span className="sr-only">para</span> {frete.destino}
         </p>
         <Selo tom={situacao.tom}>{situacao.rotulo}</Selo>
       </div>
-      <p className="text-sm text-slate-300">
+      <p className="text-sm text-slate-700">
         {formatarData(frete.criadoEmMs)}
         {frete.categoria && <> · {frete.categoria}</>}
         {' · '}{formatarValor(frete.valorTotal)}
@@ -62,7 +62,7 @@ function Lista({ org }: { org: DadosOrganizacao }) {
 
   return (
     <Secao titulo="Fretes da empresa">
-      {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-300">Carregando fretes...</p>}
+      {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-700">Carregando fretes...</p>}
       {lista.estado === 'erro' && (
         <div className="flex flex-col gap-3">
           <Aviso tom="erro">{lista.mensagem}</Aviso>
@@ -70,7 +70,7 @@ function Lista({ org }: { org: DadosOrganizacao }) {
         </div>
       )}
       {lista.estado === 'ok' && lista.fretes.length === 0 && (
-        <p className="text-sm text-slate-300">Nenhum frete publicado em nome desta empresa ainda.</p>
+        <p className="text-sm text-slate-700">Nenhum frete publicado em nome desta empresa ainda.</p>
       )}
       {lista.estado === 'ok' && lista.fretes.length > 0 && (
         <ul>
@@ -90,7 +90,7 @@ export default function FretesEmpresa() {
   if (!org.capacidades.contrataFrete) {
     return (
       <Pagina titulo="Minhas oportunidades" voltar={voltar}>
-        <p className="text-sm text-slate-300">Esta empresa não está contratando fretes. Dá para ativar em Configurações.</p>
+        <p className="text-sm text-slate-700">Esta empresa não está contratando fretes. Dá para ativar em Configurações.</p>
       </Pagina>
     );
   }
@@ -101,7 +101,7 @@ export default function FretesEmpresa() {
         <Link to={`/cliente?org=${org.id}`} className={estiloBotao.principal}>Publicar frete</Link>
       )}
       <Lista org={org} />
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-slate-600">
         Para acompanhar, pagar ou cancelar um frete, use o “Publicar frete” com a conta de quem o publicou.
         Fretes publicados antes da ligação com a empresa continuam só na conta de quem publicou.
       </p>

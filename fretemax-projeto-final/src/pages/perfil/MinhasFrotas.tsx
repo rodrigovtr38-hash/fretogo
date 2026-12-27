@@ -42,7 +42,7 @@ function FormularioCnh({ inicial, rotuloBotao, ocupado, aoEnviar, aoCancelar }: 
         onChange={e => setCategoria(e.target.value)} ajuda={tentou && problemaCategoria ? problemaCategoria : 'Como está na sua carteira.'} aria-invalid={tentou && Boolean(problemaCategoria)} />
       <Campo rotulo="Validade da CNH" name="cnhValidade" type="date" value={validade} min={hoje}
         onChange={e => setValidade(e.target.value)} ajuda={tentou && problemaValidade ? problemaValidade : undefined} aria-invalid={tentou && Boolean(problemaValidade)} />
-      <p className="text-xs text-slate-400">A empresa vê a categoria e a validade. A conferência do documento pela Torre vem em uma etapa seguinte.</p>
+      <p className="text-xs text-slate-600">A empresa vê a categoria e a validade. A conferência do documento pela Torre vem em uma etapa seguinte.</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="submit" disabled={ocupado} className={estiloBotao.principal}>{ocupado ? 'Enviando…' : rotuloBotao}</button>
         {aoCancelar && <button type="button" disabled={ocupado} onClick={aoCancelar} className={estiloBotao.secundario}>Cancelar</button>}
@@ -137,7 +137,7 @@ export default function MinhasFrotas() {
   return (
     <Pagina titulo="Frotas em que dirijo" subtitulo="Empresas que convidaram você para dirigir os veículos delas. Tudo na mesma conta." voltar={{ para: '/inicio', rotulo: 'Início' }}>
       {mensagem && <Aviso tom={mensagem.tom}>{mensagem.texto}</Aviso>}
-      {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-300">Carregando…</p>}
+      {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-700">Carregando…</p>}
       {lista.estado === 'erro' && (
         <>
           <Aviso tom="erro">{lista.mensagem}</Aviso>
@@ -145,7 +145,7 @@ export default function MinhasFrotas() {
         </>
       )}
       {lista.estado === 'ok' && lista.frotas.length === 0 && (
-        <p className="text-sm text-slate-300">Nenhum convite no momento. Quando uma empresa convidar você pelo seu e-mail, o convite aparece aqui.</p>
+        <p className="text-sm text-slate-700">Nenhum convite no momento. Quando uma empresa convidar você pelo seu e-mail, o convite aparece aqui.</p>
       )}
       {lista.estado === 'ok' && lista.frotas.map(f => (
         <CartaoFrota key={f.organizacaoId} frota={f} ocupado={ocupado} aoResponder={(r, cnh) => void responder(f, r, cnh)} />

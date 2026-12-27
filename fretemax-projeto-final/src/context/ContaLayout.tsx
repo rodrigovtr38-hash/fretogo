@@ -7,10 +7,12 @@
 // Etapa 1.4: e as do perfil do prestador e do envio de documentos.
 // Fase E3 (T4): e as da frota (veículos e motoristas vinculados).
 // Fase E3 (T5 e T9): e as das vagas de motorista e das vagas de ajudante.
+// Etapa UX-3: tudo dentro da casca visual clara (src/components/AreaLogada.tsx).
 // =========================================================
 
 import { Outlet } from 'react-router-dom';
 import ContaProvider from './ContaProvider';
+import AreaLogada from '../components/AreaLogada';
 import { EmpresaContexto } from './empresaContexto';
 import { servicosEmpresaFirebase } from '../services/empresaService';
 import { CadastroContexto } from './cadastroContexto';
@@ -30,7 +32,9 @@ export default function ContaLayout() {
           <FrotaContexto.Provider value={servicosFrotaFirebase}>
             <VagasContexto.Provider value={servicosVagasFirebase}>
               <AjudantesContexto.Provider value={servicosAjudantesFirebase}>
-                <Outlet />
+                <AreaLogada>
+                  <Outlet />
+                </AreaLogada>
               </AjudantesContexto.Provider>
             </VagasContexto.Provider>
           </FrotaContexto.Provider>

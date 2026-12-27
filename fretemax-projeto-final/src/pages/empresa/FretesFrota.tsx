@@ -69,31 +69,31 @@ function CartaoFrete({ orgId, frete, veiculos, motoristas, podeAceitar, aoAceita
   }
 
   return (
-    <li aria-label={rota} className="flex flex-col gap-3 border-b border-white/5 py-4 last:border-0">
+    <li aria-label={rota} className="flex flex-col gap-3 border-b border-slate-200 py-4 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-bold text-white">{rota}</p>
-          <p className="text-xs text-slate-400">
+          <p className="break-words font-bold text-tinta">{rota}</p>
+          <p className="text-xs text-slate-600">
             {nomeCategoria(frete.categoria)}
             {frete.pesoKg !== null && ` · ${frete.pesoKg.toLocaleString('pt-BR')} kg`}
             {frete.distanciaKm !== null && ` · ${Math.round(frete.distanciaKm).toLocaleString('pt-BR')} km`}
             {frete.quantidadeEntregas > 1 && ` · ${frete.quantidadeEntregas} entregas`}
           </p>
-          {(frete.tipoCarga || frete.tipoMaterial) && <p className="text-xs text-slate-400">{[frete.tipoCarga, frete.tipoMaterial].filter(Boolean).join(' · ')}</p>}
-          <p className="text-xs text-slate-400">{quando(frete)}</p>
+          {(frete.tipoCarga || frete.tipoMaterial) && <p className="text-xs text-slate-600">{[frete.tipoCarga, frete.tipoMaterial].filter(Boolean).join(' · ')}</p>}
+          <p className="text-xs text-slate-600">{quando(frete)}</p>
         </div>
         <div className="text-right">
-          <p className="text-lg font-black text-white">{reais(frete.valorTransportador)}</p>
-          <p className="text-xs text-slate-400">valor do transportador</p>
+          <p className="text-lg font-black text-tinta">{reais(frete.valorTransportador)}</p>
+          <p className="text-xs text-slate-600">valor do transportador</p>
         </div>
       </div>
-      <p className="text-sm text-slate-300">Serve para: {opcoesVeiculo.map(nomeDoVeiculo).join(', ')}.</p>
+      <p className="text-sm text-slate-700">Serve para: {opcoesVeiculo.map(nomeDoVeiculo).join(', ')}.</p>
 
       {podeAceitar && !aberto && (
         <button type="button" onClick={() => setAberto(true)} className={estiloBotao.principal}>Atender com minha frota</button>
       )}
       {podeAceitar && aberto && (
-        <div className="flex flex-col gap-3 rounded-xl border border-white/10 p-3">
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 p-3">
           <Selecao rotulo="Veículo" nome={`veiculo-${frete.id}`} valor={veiculoId} aoMudar={v => { setVeiculoId(v); setConfirmar(false); }}
             opcoes={opcoesVeiculo.map(v => ({ valor: v.id, rotulo: `${nomeDoVeiculo(v)} (CNH ${v.cnhExigida})` }))} />
           {aptos.length === 0 ? (
@@ -105,7 +105,7 @@ function CartaoFrete({ orgId, frete, veiculos, motoristas, podeAceitar, aoAceita
             <>
               <Selecao rotulo="Motorista" nome={`motorista-${frete.id}`} valor={motoristaUid} aoMudar={v => { setMotoristaUid(v); setConfirmar(false); }}
                 opcoes={aptos.map(m => ({ valor: m.uid, rotulo: `${m.nome || m.email || 'Motorista'} (CNH ${m.cnh?.categoria})` }))} />
-              <p className="text-xs text-slate-400">A viagem é feita pelo app do motorista (coleta com PIN, GPS e entrega). Ele precisa ter o cadastro de motorista aprovado no FRETOGO.</p>
+              <p className="text-xs text-slate-600">A viagem é feita pelo app do motorista (coleta com PIN, GPS e entrega). Ele precisa ter o cadastro de motorista aprovado no FRETOGO.</p>
             </>
           )}
           {!confirmar && (
@@ -116,7 +116,7 @@ function CartaoFrete({ orgId, frete, veiculos, motoristas, podeAceitar, aoAceita
           )}
           {confirmar && motorista && veiculo && (
             <div className="flex flex-col gap-2">
-              <p className="text-sm text-slate-200">
+              <p className="text-sm text-slate-800">
                 Confirmar o frete {rota} com {nomeDoVeiculo(veiculo)} e {motorista.nome || motorista.email}? O motorista recebe a viagem no app na hora.
               </p>
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -171,7 +171,7 @@ function Fretes({ org }: { org: DadosOrganizacao }) {
         <Aviso tom="atencao">A empresa precisa estar aprovada pela Torre para aceitar fretes. Você já pode consultar a lista.</Aviso>
       )}
       <Secao titulo="Fretes disponíveis">
-        {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-300">Procurando fretes para a sua frota…</p>}
+        {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-700">Procurando fretes para a sua frota…</p>}
         {lista.estado === 'erro' && (
           <div className="flex flex-col gap-3">
             <Aviso tom="erro">{lista.mensagem}</Aviso>
@@ -180,13 +180,13 @@ function Fretes({ org }: { org: DadosOrganizacao }) {
         )}
         {lista.estado === 'ok' && lista.veiculosAprovados === 0 && (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-slate-300">Ainda não há veículo aprovado na frota. Os fretes aparecem aqui quando a Torre aprovar um veículo.</p>
+            <p className="text-sm text-slate-700">Ainda não há veículo aprovado na frota. Os fretes aparecem aqui quando a Torre aprovar um veículo.</p>
             <Link to={`/empresa/${org.id}/frota`} className={estiloBotao.secundario}>Ir para Minha frota</Link>
           </div>
         )}
         {lista.estado === 'ok' && lista.veiculosAprovados > 0 && lista.fretes.length === 0 && (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-slate-300">Nenhum frete aberto serve para os seus veículos agora.</p>
+            <p className="text-sm text-slate-700">Nenhum frete aberto serve para os seus veículos agora.</p>
             <button type="button" onClick={() => void carregar()} className={estiloBotao.secundario}>Atualizar</button>
           </div>
         )}
@@ -217,7 +217,7 @@ export default function FretesFrota() {
   if (!org.capacidades.prestaFrete) {
     return (
       <Pagina titulo="Fretes para minha frota" voltar={voltar}>
-        <p className="text-sm text-slate-300">Esta área é para empresas com frota própria que fazem fretes.</p>
+        <p className="text-sm text-slate-700">Esta área é para empresas com frota própria que fazem fretes.</p>
         {temPermissaoOrganizacao(org.meuPapel, 'org.editar') && (
           <Link to={`/empresa/${orgId}/configuracoes`} className={estiloBotao.secundario}>Ativar "Minha frota faz fretes"</Link>
         )}

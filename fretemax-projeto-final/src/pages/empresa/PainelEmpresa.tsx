@@ -16,21 +16,21 @@ function Cartao({ cartao }: { cartao: CartaoPainel }) {
   const corpo = (
     <>
       <span className="flex items-center justify-between gap-3">
-        <span className="text-base font-black text-white">{cartao.titulo}</span>
+        <span className="text-base font-black text-tinta">{cartao.titulo}</span>
         {!cartao.destino && <Selo>Em breve</Selo>}
       </span>
-      <span className="mt-1 block text-sm text-slate-300">{cartao.descricao}</span>
+      <span className="mt-1 block text-sm text-slate-700">{cartao.descricao}</span>
     </>
   );
   const base = 'block min-h-12 rounded-2xl border p-5';
   if (!cartao.destino) {
-    return <div aria-disabled="true" data-cartao={cartao.id} className={`${base} border-white/5 bg-slate-900/40 opacity-80`}>{corpo}</div>;
+    return <div aria-disabled="true" data-cartao={cartao.id} className={`${base} border-slate-200 bg-slate-50 opacity-80`}>{corpo}</div>;
   }
   return (
     <Link
       to={cartao.destino}
       data-cartao={cartao.id}
-      className={`${base} border-white/10 bg-slate-900/70 transition hover:border-cyan-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300`}
+      className={`${base} border-slate-200 bg-white transition hover:border-marinho/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho`}
     >
       {corpo}
     </Link>
@@ -70,7 +70,7 @@ export default function PainelEmpresa() {
       )}
 
       <Secao titulo={`Seu papel: ${nomePapel(org.meuPapel)}`} id="papel">
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-slate-300">
+        <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-slate-700">
           {oQuePodeFazer(org.meuPapel).map(item => <li key={item}>{item}</li>)}
         </ul>
       </Secao>

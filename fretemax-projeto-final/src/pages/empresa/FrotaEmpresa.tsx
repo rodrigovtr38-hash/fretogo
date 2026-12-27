@@ -54,14 +54,14 @@ function CartaoVeiculo({ veiculo, podeGerir, ocupado, aoEditar, aoAlterar }: {
   const [confirmar, setConfirmar] = useState(false);
   const nome = nomeDoVeiculo(veiculo);
   return (
-    <li aria-label={nome} className="flex flex-col gap-3 border-b border-white/5 py-4 last:border-0">
+    <li aria-label={nome} className="flex flex-col gap-3 border-b border-slate-200 py-4 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-bold text-white">{nome}</p>
-          <p className="text-xs text-slate-400">
+          <p className="break-words font-bold text-tinta">{nome}</p>
+          <p className="text-xs text-slate-600">
             {NOME_CATEGORIA[veiculo.categoria]} · {NOME_COMPOSICAO[veiculo.composicao]} · {veiculo.eixos} eixos · {NOME_CARROCERIA[veiculo.carroceria]}
           </p>
-          <p className="text-xs text-slate-400">Placas: {veiculo.placas.join(', ')} · Carga: {kg(veiculo.capacidadeKg)} · PBT: {kg(veiculo.pbtKg)}</p>
+          <p className="text-xs text-slate-600">Placas: {veiculo.placas.join(', ')} · Carga: {kg(veiculo.capacidadeKg)} · PBT: {kg(veiculo.pbtKg)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Selo tom={TOM_STATUS[veiculo.status]}>{NOME_STATUS_VEICULO[veiculo.status]}</Selo>
@@ -119,26 +119,26 @@ function Documentos({ enviados, aoMudar, obrigatorio }: {
   }
 
   return (
-    <fieldset className="flex flex-col gap-3 rounded-xl border border-white/10 p-4">
-      <legend className="px-1 text-sm font-bold text-white">Documentos do veículo</legend>
-      <p className="text-xs text-slate-400">
+    <fieldset className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4">
+      <legend className="px-1 text-sm font-bold text-tinta">Documentos do veículo</legend>
+      <p className="text-xs text-slate-600">
         {obrigatorio ? 'O CRLV é obrigatório. ' : 'Mudou placa, PBT, capacidade, eixos ou carroceria? Envie o CRLV atualizado. '}
         Foto (JPG ou PNG) ou PDF de até 4 MB. Só a equipe de análise vê.
       </p>
       <Selecao nome="tipoDocumentoVeiculo" rotulo="Tipo de documento" valor={tipo} aoMudar={v => setTipo(v as typeof tipo)}
         opcoes={(['crlv', 'rntrc', 'outro'] as const).map(t => ({ valor: t, rotulo: NOME_DOCUMENTO[t] }))} />
-      <label htmlFor={idArquivo} className="text-sm font-semibold text-slate-200">Arquivo</label>
+      <label htmlFor={idArquivo} className="text-sm font-semibold text-slate-800">Arquivo</label>
       <input id={idArquivo} ref={entrada} type="file" accept={TIPOS_ARQUIVO_DOCUMENTO.join(',')} disabled={enviando || enviados.length >= 10}
         onChange={e => void escolher(e.target.files?.[0])}
-        className="min-h-12 w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-600 file:px-3 file:py-2 file:font-bold file:text-white" />
-      {enviando && <p role="status" className="text-sm text-cyan-200">Enviando arquivo…</p>}
+        className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 file:mr-3 file:rounded-lg file:border-0 file:bg-amarelo file:px-3 file:py-2 file:font-bold file:text-marinho" />
+      {enviando && <p role="status" className="text-sm text-marinho">Enviando arquivo…</p>}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       {enviados.length > 0 && (
         <ul aria-label="Documentos anexados" className="flex flex-col gap-2">
           {enviados.map((d, i) => (
-            <li key={d.caminho} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm">
-              <span className="min-w-0"><span className="block font-semibold text-white">{NOME_DOCUMENTO[d.tipo]}</span><span className="block truncate text-xs text-slate-400">{d.nomeArquivo}</span></span>
-              <button type="button" onClick={() => aoMudar(enviados.filter((_, j) => j !== i))} className="min-h-11 shrink-0 rounded-lg px-3 text-xs font-bold text-slate-300 hover:text-white" aria-label={`Tirar ${NOME_DOCUMENTO[d.tipo]}`}>Tirar</button>
+            <li key={d.caminho} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm">
+              <span className="min-w-0"><span className="block font-semibold text-tinta">{NOME_DOCUMENTO[d.tipo]}</span><span className="block truncate text-xs text-slate-600">{d.nomeArquivo}</span></span>
+              <button type="button" onClick={() => aoMudar(enviados.filter((_, j) => j !== i))} className="min-h-11 shrink-0 rounded-lg px-3 text-xs font-bold text-slate-700 hover:text-tinta" aria-label={`Tirar ${NOME_DOCUMENTO[d.tipo]}`}>Tirar</button>
             </li>
           ))}
         </ul>
@@ -221,7 +221,7 @@ function FormularioVeiculoFrota({ org, veiculo, aoConcluir, aoCancelar }: {
             <Campo rotulo="Marca e modelo (opcional)" name="modelo" value={f.modelo} maxLength={80} onChange={e => mudar('modelo')(e.target.value)} />
             <Campo rotulo="RNTRC (opcional)" name="rntrc" inputMode="numeric" value={f.rntrc} maxLength={20} onChange={e => mudar('rntrc')(e.target.value)} ajuda={mostrar('rntrc')} />
             {previaCnh && (
-              <p role="status" className="rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-4 py-3 text-sm text-cyan-100">
+              <p role="status" className="rounded-xl border border-marinho/30 bg-marinho-100 px-4 py-3 text-sm text-marinho">
                 CNH exigida para dirigir: <strong>{previaCnh}</strong>. O valor final é calculado pelo servidor.
               </p>
             )}
@@ -292,7 +292,7 @@ function Frota({ org }: { org: DadosOrganizacao }) {
         />
       )}
       <Secao titulo="Veículos">
-        {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-300">Carregando frota…</p>}
+        {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-700">Carregando frota…</p>}
         {lista.estado === 'erro' && (
           <div className="flex flex-col gap-3">
             <Aviso tom="erro">{lista.mensagem}</Aviso>
@@ -300,11 +300,11 @@ function Frota({ org }: { org: DadosOrganizacao }) {
           </div>
         )}
         {lista.estado === 'ok' && lista.veiculos.length === 0 && (
-          <p className="text-sm text-slate-300">Nenhum veículo cadastrado ainda.{podeGerir ? ' Comece por "Cadastrar veículo".' : ''}</p>
+          <p className="text-sm text-slate-700">Nenhum veículo cadastrado ainda.{podeGerir ? ' Comece por "Cadastrar veículo".' : ''}</p>
         )}
         {lista.estado === 'ok' && lista.veiculos.length > 0 && (
           <>
-            <p className="text-xs text-slate-400">{ativos.length} em uso · {ativos.filter(v => v.status === 'aprovado').length} aprovados</p>
+            <p className="text-xs text-slate-600">{ativos.length} em uso · {ativos.filter(v => v.status === 'aprovado').length} aprovados</p>
             <ul>
               {lista.veiculos.map(v => (
                 <CartaoVeiculo key={v.id} veiculo={v} podeGerir={podeGerir} ocupado={ocupado}
@@ -328,7 +328,7 @@ export default function FrotaEmpresa() {
   if (!org.capacidades.prestaFrete) {
     return (
       <Pagina titulo="Minha frota" voltar={voltar}>
-        <p className="text-sm text-slate-300">A frota é para empresas que fazem fretes com veículos próprios.</p>
+        <p className="text-sm text-slate-700">A frota é para empresas que fazem fretes com veículos próprios.</p>
         {temPermissaoOrganizacao(org.meuPapel, 'org.editar') && (
           <Link to={`/empresa/${orgId}/configuracoes`} className={estiloBotao.secundario}>Ativar "Minha frota faz fretes"</Link>
         )}

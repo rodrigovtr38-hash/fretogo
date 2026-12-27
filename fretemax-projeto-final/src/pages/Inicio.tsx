@@ -4,13 +4,15 @@
 // atividades da pessoa (motorista, prestador, empresas, Torre), calculadas em
 // src/lib/conta.ts (opcoesDoInicio). Quem ainda não tem usuarios/{uid}
 // completa o cadastro aqui (Cloud Function registrarUsuario).
+// Etapa UX-3: atividade da pessoa primeiro; contratar e ativar novas
+// atividades ficam em "Outras opções" (separarGruposDoInicio).
 // =========================================================
 
 import { FormEvent, useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import { useConta } from '../context/contaContexto';
-import { opcoesDoInicio, type AcaoInicio, type GrupoInicio } from '../lib/conta';
+import { opcoesDoInicio, separarGruposDoInicio, type AcaoInicio, type GrupoInicio } from '../lib/conta';
+import { Alerta, BotaoLink, Logo, Selo } from '../ui';
 import { TelaCarregando } from '../components/RotaProtegida';
 
 const somenteDigitos = (valor: string) => valor.replace(/\D/g, '');
@@ -50,15 +52,15 @@ function CompletarCadastro() {
 
   return (
     <main className="relative z-10 mx-auto w-full max-w-md px-5 py-10 [padding-top:max(2.5rem,env(safe-area-inset-top))]">
-      <h1 className="text-2xl font-black text-white">Complete seu cadastro</h1>
-      <p className="mt-2 text-sm text-slate-300">
+      <h1 className="text-2xl font-black text-tinta">Complete seu cadastro</h1>
+      <p className="mt-2 text-sm text-slate-700">
         {conta.motorista
           ? 'Encontramos seu cadastro de motorista. Confirme seus dados para usar a mesma conta em todo o FRETOGO.'
           : 'Só falta isso para você usar o FRETOGO.'}
       </p>
 
       <form onSubmit={aoEnviar} className="mt-8 flex flex-col gap-5" noValidate>
-        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-200">
+        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-800">
           Seu nome
           <input
             name="nome"
@@ -66,11 +68,11 @@ function CompletarCadastro() {
             value={nome}
             onChange={e => setNome(e.target.value)}
             maxLength={120}
-            className="min-h-12 rounded-xl border border-white/10 bg-white/5 px-4 text-base text-white outline-none focus:border-cyan-400"
+            className="min-h-12 rounded-xl border border-slate-200 bg-white px-4 text-base text-tinta outline-none focus:border-marinho"
           />
         </label>
 
-        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-200">
+        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-800">
           Celular com DDD
           <input
             name="telefone"
@@ -81,70 +83,64 @@ function CompletarCadastro() {
             value={telefone}
             onChange={e => setTelefone(e.target.value)}
             maxLength={20}
-            className="min-h-12 rounded-xl border border-white/10 bg-white/5 px-4 text-base text-white outline-none focus:border-cyan-400"
+            className="min-h-12 rounded-xl border border-slate-200 bg-white px-4 text-base text-tinta outline-none focus:border-marinho"
           />
         </label>
 
-        <label className="flex items-start gap-3 text-sm text-slate-300">
+        <label className="flex items-start gap-3 text-sm text-slate-700">
           <input
             name="aceite"
             type="checkbox"
             checked={aceite}
             onChange={e => setAceite(e.target.checked)}
-            className="mt-0.5 h-5 w-5 shrink-0 accent-cyan-500"
+            className="mt-0.5 h-5 w-5 shrink-0 accent-marinho"
           />
           <span>Li e aceito os Termos de uso e a Política de privacidade do FRETOGO.</span>
         </label>
 
         {erro && (
-          <p role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">{erro}</p>
+          <p role="alert" className="rounded-xl border border-red-600/40 bg-red-50 px-4 py-3 text-sm text-red-800">{erro}</p>
         )}
 
         <button
           type="submit"
           disabled={!valido || enviando}
-          className="inline-flex min-h-14 items-center justify-center rounded-xl bg-cyan-600 px-5 text-base font-bold text-white transition hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+          className="inline-flex min-h-14 items-center justify-center rounded-xl bg-amarelo px-5 text-base font-bold text-marinho transition hover:bg-amarelo-escuro disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
         >
           {enviando ? 'Salvando...' : 'Continuar'}
         </button>
       </form>
 
-      <button type="button" onClick={() => void sair()} className="mt-6 text-sm font-semibold text-slate-400 hover:text-white">
+      <button type="button" onClick={() => void sair()} className="mt-6 text-sm font-semibold text-slate-600 hover:text-tinta">
         Sair e entrar com outra conta
       </button>
     </main>
   );
 }
 
-function BotaoAcao({ acao }: { acao: AcaoInicio }) {
-  const base = 'inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300';
+function BotaoAcao({ acao, principal }: { acao: AcaoInicio; principal: boolean }) {
   if (!acao.destino) {
     return (
-      <span aria-disabled="true" className={`${base} cursor-not-allowed border border-white/10 bg-white/5 text-slate-400`}>
-        {acao.rotulo} · em breve
+      <span aria-disabled="true" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-4 text-sm font-semibold text-slate-600">
+        {acao.rotulo} <Selo tom="embreve">Em breve</Selo>
       </span>
     );
   }
-  const estilo = acao.situacao === 'disponivel'
-    ? 'bg-cyan-600 text-white hover:bg-cyan-500'
-    : 'border border-white/15 bg-white/5 text-white hover:bg-white/10';
   return (
-    <Link to={acao.destino} className={`${base} ${estilo}`}>
+    <BotaoLink to={acao.destino} variante={principal && acao.situacao === 'disponivel' ? 'principal' : 'contorno'} larguraTotal>
       {acao.rotulo}
-    </Link>
+    </BotaoLink>
   );
 }
 
-function CartaoGrupo({ grupo }: { grupo: GrupoInicio }) {
+function CartaoGrupo({ grupo, destaque }: { grupo: GrupoInicio; destaque: boolean }) {
   return (
-    <section aria-labelledby={`grupo-${grupo.id}`} className="rounded-2xl border border-white/10 bg-slate-900/70 p-5">
-      <h2 id={`grupo-${grupo.id}`} className="text-lg font-black text-white">{grupo.titulo}</h2>
-      <p className="mt-1 text-sm text-slate-300">{grupo.descricao}</p>
-      {grupo.aviso && (
-        <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-100">{grupo.aviso}</p>
-      )}
+    <section aria-labelledby={`grupo-${grupo.id}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 id={`grupo-${grupo.id}`} className="font-titulo text-lg font-black text-marinho">{grupo.titulo}</h2>
+      <p className="mt-1 text-sm text-slate-600">{grupo.descricao}</p>
+      {grupo.aviso && <div className="mt-3"><Alerta tom="atencao">{grupo.aviso}</Alerta></div>}
       <div className="mt-4 flex flex-col gap-2">
-        {grupo.acoes.map(acao => <BotaoAcao key={acao.id} acao={acao} />)}
+        {grupo.acoes.map((acao, i) => <BotaoAcao key={acao.id} acao={acao} principal={destaque && i === 0} />)}
       </div>
     </section>
   );
@@ -156,35 +152,51 @@ export default function Inicio() {
   if (conta.estado === 'carregando') return <TelaCarregando />;
   if (conta.estado === 'sem_registro') return <CompletarCadastro />;
 
-  const grupos = opcoesDoInicio(conta);
+  const { principais, outros } = separarGruposDoInicio(opcoesDoInicio(conta));
   const primeiroNome = (conta.nomeExibicao || '').split(' ')[0];
 
   return (
-    <main className="relative z-10 mx-auto w-full max-w-2xl px-5 py-8 [padding-top:max(2rem,env(safe-area-inset-top))] [padding-bottom:max(2rem,env(safe-area-inset-bottom))]">
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm text-slate-400">FRETOGO</p>
-          <h1 className="text-2xl font-black text-white">{primeiroNome ? `Olá, ${primeiroNome}` : 'Olá'}</h1>
+    <>
+      <header className="bg-marinho text-white [padding-top:env(safe-area-inset-top)]">
+        <div className="mx-auto flex w-full max-w-2xl items-center justify-between gap-4 px-5 py-3">
+          <Logo tom="escuro" para="/inicio" />
+          <button
+            type="button"
+            onClick={() => void sair()}
+            className="min-h-11 rounded-xl border border-white/40 px-4 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amarelo"
+          >
+            Sair
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => void sair()}
-          className="min-h-11 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-300 hover:bg-white/5 hover:text-white"
-        >
-          Sair
-        </button>
+        <div className="mx-auto w-full max-w-2xl px-5 pb-6 pt-2">
+          <h1 className="font-titulo text-2xl font-black sm:text-3xl">{primeiroNome ? `Olá, ${primeiroNome}` : 'Olá'}</h1>
+          <p className="mt-1 text-sm text-marinho-100">O que você quer fazer agora?</p>
+        </div>
       </header>
 
-      {conta.estado === 'indisponivel' && (
-        <p role="status" className="mt-6 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
-          Seu cadastro completo ainda não está disponível. Enquanto isso, use os atalhos abaixo normalmente.
-        </p>
-      )}
+      <main className="mx-auto w-full max-w-2xl px-5 py-6 [padding-bottom:max(2rem,env(safe-area-inset-bottom))]">
+        {conta.estado === 'indisponivel' && (
+          <div className="mb-4">
+            <Alerta tom="atencao">Seu cadastro completo ainda não está disponível. Enquanto isso, use os atalhos abaixo normalmente.</Alerta>
+          </div>
+        )}
 
-      <p className="mt-6 text-sm text-slate-300">O que você quer fazer agora?</p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {grupos.map(grupo => <CartaoGrupo key={grupo.id} grupo={grupo} />)}
-      </div>
-    </main>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {principais.map(grupo => <CartaoGrupo key={grupo.id} grupo={grupo} destaque />)}
+        </div>
+
+        {outros.length > 0 && (
+          <details className="group mt-6 rounded-2xl border border-slate-200 bg-white [&_summary::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 font-bold text-marinho focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho">
+              Outras opções: contratar frete e novas atividades
+              <span aria-hidden="true" className="text-xl transition-transform duration-200 group-open:rotate-45 fg-sem-movimento-reduzido">+</span>
+            </summary>
+            <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+              {outros.map(grupo => <CartaoGrupo key={grupo.id} grupo={grupo} destaque={false} />)}
+            </div>
+          </details>
+        )}
+      </main>
+    </>
   );
 }

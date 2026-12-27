@@ -4,7 +4,7 @@
 // O Motorista agora está corretamente envelopado pelo seu Contexto nativo.
 // =========================================================
 
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 
 import ErrorBoundary from './components/ErrorBoundary';
@@ -18,6 +18,7 @@ import { aplicarAtualizacao, ouvirAtualizacao } from './pwa/registro';
 // INJEÇÃO DA INTELIGÊNCIA ARTIFICIAL (FTI)
 // =========================================================
 import FTIWidget from './core/ai/components/FTIWidget';
+import { mostrarSeloFTI } from './lib/navegacaoConta';
 
 /* =========================================================
    RUNTIME TYPES
@@ -27,6 +28,13 @@ type AppRuntimeStatus = 'booting' | 'ready' | 'error';
 /* =========================================================
    APP COMPONENT
 ========================================================= */
+// Etapa UX-3: o selo "FTI Online" não abre nada; fica só nas telas antigas
+// (/cliente, /motorista, /admin), onde já estava. Regra em src/lib/navegacaoConta.ts.
+function SeloFTI() {
+  const { pathname } = useLocation();
+  return mostrarSeloFTI(pathname) ? <FTIWidget /> : null;
+}
+
 export default function App() {
   const [runtimeStatus, setRuntimeStatus] = useState<AppRuntimeStatus>('booting');
 
@@ -106,7 +114,7 @@ export default function App() {
               MOTOR NEURAL (FTI) - ASSISTENTE FLUTUANTE GLOBAL
               Renderizado acima de todas as telas
           ====================================================== */}
-          <FTIWidget />
+          <SeloFTI />
 
         </AppShell>
       </ErrorBoundary>

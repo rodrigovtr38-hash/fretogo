@@ -174,10 +174,10 @@ export default function FormularioEmpresa({ criacao, inicial, capacidadesIniciai
     <>
       <Secao titulo="O que a empresa vai fazer no FRETOGO">
         <div className="flex flex-col gap-5">
-          <p className="text-sm text-slate-400">Marque tudo o que fizer sentido. Dá para ativar ou desativar depois em Configurações.</p>
+          <p className="text-sm text-slate-600">Marque tudo o que fizer sentido. Dá para ativar ou desativar depois em Configurações.</p>
           {(['contratar', 'oferecer'] as const).map(grupo => (
             <fieldset key={grupo} className="flex flex-col gap-3">
-              <legend className="mb-1 text-sm font-semibold text-slate-200">{grupo === 'contratar' ? 'Contratar' : 'Oferecer'}</legend>
+              <legend className="mb-1 text-sm font-semibold text-slate-800">{grupo === 'contratar' ? 'Contratar' : 'Oferecer'}</legend>
               {CAPACIDADES.filter(chave => INFO_CAPACIDADE[chave].grupo === grupo).map(chave => (
                 <Marcacao
                   key={chave}
@@ -190,7 +190,7 @@ export default function FormularioEmpresa({ criacao, inicial, capacidadesIniciai
               ))}
             </fieldset>
           ))}
-          <p className="text-xs text-slate-500">Hoje já funciona a publicação de fretes. Motoristas, ajudantes e frota chegam nas próximas etapas.</p>
+          <p className="text-xs text-slate-600">Hoje já funciona a publicação de fretes. Motoristas, ajudantes e frota chegam nas próximas etapas.</p>
         </div>
       </Secao>
     </>
@@ -199,21 +199,21 @@ export default function FormularioEmpresa({ criacao, inicial, capacidadesIniciai
   const blocoRevisao = (
     <Secao titulo="Confira antes de cadastrar">
       <dl className="flex flex-col gap-3 text-sm">
-        <div><dt className="text-slate-400">{tipoDocumento}</dt><dd className="font-semibold text-white">{digitos(documento)}</dd></div>
-        <div><dt className="text-slate-400">{tipoDocumento === 'CPF' ? 'Nome' : 'Razão social'}</dt><dd className="break-words font-semibold text-white">{razaoSocial.trim()}{nomeFantasia.trim() ? ` (${nomeFantasia.trim()})` : ''}</dd></div>
-        <div><dt className="text-slate-400">Telefone</dt><dd className="font-semibold text-white">{telefoneDigitos}</dd></div>
+        <div><dt className="text-slate-600">{tipoDocumento}</dt><dd className="font-semibold text-tinta">{digitos(documento)}</dd></div>
+        <div><dt className="text-slate-600">{tipoDocumento === 'CPF' ? 'Nome' : 'Razão social'}</dt><dd className="break-words font-semibold text-tinta">{razaoSocial.trim()}{nomeFantasia.trim() ? ` (${nomeFantasia.trim()})` : ''}</dd></div>
+        <div><dt className="text-slate-600">Telefone</dt><dd className="font-semibold text-tinta">{telefoneDigitos}</dd></div>
         <div>
-          <dt className="text-slate-400">O que a empresa vai fazer</dt>
-          <dd><ul className="mt-1 list-disc pl-5 text-white">{ativas.map(chave => <li key={chave}>{INFO_CAPACIDADE[chave].titulo}</li>)}</ul></dd>
+          <dt className="text-slate-600">O que a empresa vai fazer</dt>
+          <dd><ul className="mt-1 list-disc pl-5 text-tinta">{ativas.map(chave => <li key={chave}>{INFO_CAPACIDADE[chave].titulo}</li>)}</ul></dd>
         </div>
       </dl>
-      <p className="mt-4 text-xs text-slate-400">Você será o dono da empresa. A verificação começa em análise pela equipe FRETOGO.</p>
+      <p className="mt-4 text-xs text-slate-600">Você será o dono da empresa. A verificação começa em análise pela equipe FRETOGO.</p>
     </Secao>
   );
 
   const rodape = (
     <>
-      {faltandoAqui.length > 0 && <p className="text-sm text-slate-400">Para continuar, preencha: {faltandoAqui.join(', ')}.</p>}
+      {faltandoAqui.length > 0 && <p className="text-sm text-slate-600">Para continuar, preencha: {faltandoAqui.join(', ')}.</p>}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
     </>
   );
@@ -236,9 +236,9 @@ export default function FormularioEmpresa({ criacao, inicial, capacidadesIniciai
   return (
     <form onSubmit={aoSubmeter} noValidate className="flex flex-col gap-4" aria-label="Cadastro da empresa">
       <div>
-        <p className="text-sm font-semibold text-slate-300" aria-live="polite">Etapa {passo + 1} de {PASSOS.length}: {PASSOS[passo]}</p>
+        <p className="text-sm font-semibold text-slate-700" aria-live="polite">Etapa {passo + 1} de {PASSOS.length}: {PASSOS[passo]}</p>
         <ol className="mt-2 grid grid-cols-4 gap-2" aria-hidden="true">
-          {PASSOS.map((nome, i) => <li key={nome} className={`h-1.5 rounded-full ${i <= passo ? 'bg-cyan-400' : 'bg-white/10'}`} />)}
+          {PASSOS.map((nome, i) => <li key={nome} className={`h-1.5 rounded-full ${i <= passo ? 'bg-amarelo-escuro' : 'bg-slate-100'}`} />)}
         </ol>
       </div>
       {passo === 0 && blocoEmpresa}

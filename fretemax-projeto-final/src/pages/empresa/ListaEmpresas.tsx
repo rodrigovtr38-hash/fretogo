@@ -21,7 +21,7 @@ export default function ListaEmpresas() {
   return (
     <Pagina titulo="Minha empresa" subtitulo="Empresas que você administra ou das quais participa." voltar={{ para: '/inicio', rotulo: 'Início' }}>
       {empresas.length === 0 && (
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-slate-700">
           Você ainda não faz parte de nenhuma empresa. Cadastre a sua para publicar fretes e, em breve, solicitar ajudantes com a mesma conta.
         </p>
       )}
@@ -32,9 +32,9 @@ export default function ListaEmpresas() {
           <Link
             key={org.id}
             to={`/empresa/${org.id}`}
-            className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-slate-900/70 p-5 transition hover:border-cyan-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-marinho/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
           >
-            <span className="break-words text-lg font-black text-white">{org.nome}</span>
+            <span className="break-words text-lg font-black text-tinta">{org.nome}</span>
             <span className="flex flex-wrap gap-2">
               <Selo>{nomePapel(org.papel)}</Selo>
               {selosDasCapacidades(org.capacidades).map(selo => <Selo key={selo}>{selo}</Selo>)}

@@ -67,8 +67,8 @@ export default function Entrar() {
     <main className="relative z-10 flex min-h-dvh w-full items-center justify-center px-5 py-10 [padding-top:max(2.5rem,env(safe-area-inset-top))]">
       <div className="w-full max-w-sm">
         <img src="/icon-192.png" alt="FRETOGO" className="mx-auto h-16 w-16 rounded-2xl" />
-        <h1 className="mt-6 text-center text-2xl font-black text-white">Entre no FRETOGO</h1>
-        <p className="mt-2 text-center text-sm text-slate-300">
+        <h1 className="mt-6 text-center text-2xl font-black text-tinta">Entre no FRETOGO</h1>
+        <p className="mt-2 text-center text-sm text-slate-700">
           Uma conta só para publicar fretes, encontrar fretes e trabalhar em serviços.
         </p>
 
@@ -76,7 +76,7 @@ export default function Entrar() {
           type="button"
           onClick={aoEntrar}
           disabled={enviando}
-          className="mt-8 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-white px-5 text-base font-bold text-slate-900 transition hover:bg-slate-100 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+          className="mt-8 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-xl border-2 border-slate-300 bg-white px-5 text-base font-bold text-slate-900 shadow-sm transition hover:bg-slate-100 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marinho"
         >
           {enviando ? 'Abrindo o Google...' : 'Entrar com Google'}
         </button>
@@ -88,16 +88,16 @@ export default function Entrar() {
         )}
 
         {erro && (
-          <p role="alert" className="mt-4 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+          <p role="alert" className="mt-4 rounded-xl border border-red-600/40 bg-red-50 px-4 py-3 text-sm text-red-800">
             {erro.texto}
-            <span className="mt-1 block text-xs text-red-300/80">Código: {erro.codigo}</span>
+            <span className="mt-1 block text-xs text-red-700">Código: {erro.codigo}</span>
           </p>
         )}
 
-        <p className="mt-6 text-center text-xs leading-relaxed text-slate-400">
+        <p className="mt-6 text-center text-xs leading-relaxed text-slate-600">
           Ao continuar, você vai precisar aceitar os Termos de uso e a Política de privacidade para concluir o cadastro.
         </p>
-        <Link to="/" className="mt-6 block text-center text-sm font-semibold text-cyan-300 hover:text-cyan-200">
+        <Link to="/" className="mt-6 block text-center text-sm font-semibold text-marinho hover:text-marinho">
           Voltar para a página inicial
         </Link>
       </div>

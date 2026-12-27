@@ -34,13 +34,13 @@ function LinhaMotorista({ motorista, veiculos, podeGerir, ocupado, aoAgir }: {
   const conduz = veiculosQueConduz(motorista, veiculos);
   const emUso = motorista.status === 'convidado' || motorista.status === 'ativo' || motorista.status === 'suspenso';
   return (
-    <li aria-label={nome} className="flex flex-col gap-3 border-b border-white/5 py-4 last:border-0">
+    <li aria-label={nome} className="flex flex-col gap-3 border-b border-slate-200 py-4 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="break-words font-bold text-white">{nome}</p>
-          {motorista.email && motorista.nome && <p className="break-all text-xs text-slate-400">{motorista.email}</p>}
+          <p className="break-words font-bold text-tinta">{nome}</p>
+          {motorista.email && motorista.nome && <p className="break-all text-xs text-slate-600">{motorista.email}</p>}
           {motorista.cnh && (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600">
               CNH {motorista.cnh.categoria}, válida até {dataBr(motorista.cnh.validade)} · {motorista.cnh.conferida ? 'conferida' : 'informada pelo motorista, ainda não conferida'}
             </p>
           )}
@@ -48,11 +48,11 @@ function LinhaMotorista({ motorista, veiculos, podeGerir, ocupado, aoAgir }: {
         <Selo tom={TOM[motorista.status]}>{NOME_STATUS_VINCULO[motorista.status]}</Selo>
       </div>
       {motorista.status === 'ativo' && (
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-slate-700">
           {conduz.length > 0 ? `Pode dirigir: ${conduz.map(nomeDoVeiculo).join(', ')}.` : 'A CNH informada não atende nenhum veículo aprovado da frota.'}
         </p>
       )}
-      {motorista.status === 'convidado' && <p className="text-sm text-slate-300">Aguardando o motorista aceitar na conta dele.</p>}
+      {motorista.status === 'convidado' && <p className="text-sm text-slate-700">Aguardando o motorista aceitar na conta dele.</p>}
       {podeGerir && emUso && (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           {motorista.status === 'ativo' && <button type="button" disabled={ocupado} onClick={() => aoAgir('suspender')} className={estiloBotao.secundario}>Suspender</button>}
@@ -159,14 +159,14 @@ function Motoristas({ org }: { org: DadosOrganizacao }) {
       {mensagem && <Aviso tom={mensagem.tom}>{mensagem.texto}</Aviso>}
       {podeGerir && <Convidar aoConvidar={convidar} />}
       <Secao titulo="Motoristas vinculados">
-        {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-300">Carregando motoristas…</p>}
+        {lista.estado === 'carregando' && <p role="status" className="text-sm text-slate-700">Carregando motoristas…</p>}
         {lista.estado === 'erro' && (
           <div className="flex flex-col gap-3">
             <Aviso tom="erro">{lista.mensagem}</Aviso>
             <button type="button" onClick={() => void carregar()} className={estiloBotao.secundario}>Tentar de novo</button>
           </div>
         )}
-        {lista.estado === 'ok' && visiveis.length === 0 && <p className="text-sm text-slate-300">Nenhum motorista vinculado ainda.</p>}
+        {lista.estado === 'ok' && visiveis.length === 0 && <p className="text-sm text-slate-700">Nenhum motorista vinculado ainda.</p>}
         {lista.estado === 'ok' && visiveis.length > 0 && (
           <ul>
             {visiveis.map(m => (
@@ -187,7 +187,7 @@ export default function MotoristasFrota() {
   if (!org.capacidades.prestaFrete) {
     return (
       <Pagina titulo="Motoristas da frota" voltar={{ para: `/empresa/${orgId}`, rotulo: nomeDaEmpresa(org) }}>
-        <p className="text-sm text-slate-300">Motoristas vinculados são para empresas com frota própria.</p>
+        <p className="text-sm text-slate-700">Motoristas vinculados são para empresas com frota própria.</p>
         {temPermissaoOrganizacao(org.meuPapel, 'org.editar') && (
           <Link to={`/empresa/${orgId}/configuracoes`} className={estiloBotao.secundario}>Ativar "Minha frota faz fretes"</Link>
         )}
