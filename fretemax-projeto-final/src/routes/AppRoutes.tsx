@@ -54,6 +54,7 @@ const VagasMotorista = lazy(() => import('../pages/vagas/VagasMotorista'));
 const VagasEmpresa = lazy(() => import('../pages/empresa/VagasEmpresa'));
 // Fase E3 (T9): vagas de ajudante (feed e empresa) e a escolha "Publicar oportunidade".
 const VagasAjudante = lazy(() => import('../pages/vagas/VagasAjudante'));
+const MeuContrato = lazy(() => import('../pages/contratos/MeuContrato'));
 const AjudantesEmpresa = lazy(() => import('../pages/empresa/AjudantesEmpresa'));
 const PublicarOportunidade = lazy(() => import('../pages/empresa/PublicarOportunidade'));
 const PaginaCookies = lazy(() => import('../publico/paginas/Cookies'));
@@ -155,6 +156,8 @@ export default function AppRoutes() {
           <Route path="/perfil/motorista-sem-veiculo" element={comRegistro(<PerfilMotoristaSemVeiculo />)} />
           <Route path="/vagas/motorista" element={comRegistro(<VagasMotorista />)} />
           <Route path="/vagas/ajudante" element={comRegistro(<VagasAjudante />)} />
+          <Route path="/vagas/ajudante/contrato/:vagaId" element={comRegistro(<MeuContrato />)} />
+          <Route path="/vagas/motorista/contrato/:vagaId" element={comRegistro(<MeuContrato />)} />
         </Route>
 
         {/* Links antigos */}

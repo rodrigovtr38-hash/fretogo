@@ -9,13 +9,13 @@ const destinos = (caminho: string) => menuDaArea(caminho)?.itens.map(i => i.para
 
 describe('menu inferior por atividade', () => {
   it('ajudante: só serviços e o perfil de prestador, nunca vagas de motorista', () => {
-    for (const c of ['/vagas/ajudante', '/perfil/prestador', '/vagas/ajudante/']) {
+    for (const c of ['/vagas/ajudante', '/perfil/prestador', '/vagas/ajudante/', '/vagas/ajudante/contrato/v1']) {
       expect(destinos(c)).toEqual(['/inicio', '/vagas/ajudante', '/perfil/prestador']);
     }
   });
 
   it('motorista sem veículo: só vagas de motorista e o cadastro dele', () => {
-    for (const c of ['/vagas/motorista', '/perfil/motorista-sem-veiculo']) {
+    for (const c of ['/vagas/motorista', '/perfil/motorista-sem-veiculo', '/vagas/motorista/contrato/v1']) {
       expect(destinos(c)).toEqual(['/inicio', '/vagas/motorista', '/perfil/motorista-sem-veiculo']);
     }
   });

@@ -11,6 +11,7 @@ import { collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/
 import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { app, auth, db } from '../firebase';
+import { lerResumoContrato } from '../lib/contrato';
 import type { ServicosVagas } from '../context/vagasContexto';
 import type { CandidaturaMotorista, PerfilMotoristaSemVeiculo, StatusCandidatura, StatusVaga, VagaMotorista } from '../lib/vagasMotorista';
 
@@ -85,6 +86,7 @@ function lerCandidatura(id: string, d: Record<string, any>): CandidaturaMotorist
       horario: { inicio: String(v.horario?.inicio || ''), fim: String(v.horario?.fim || '') },
       cnhExigida: String(v.cnhExigida || ''),
     },
+    contrato: lerResumoContrato(d),
   };
 }
 

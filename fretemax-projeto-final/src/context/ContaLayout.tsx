@@ -23,6 +23,8 @@ import { VagasContexto } from './vagasContexto';
 import { servicosVagasFirebase } from '../services/vagasService';
 import { AjudantesContexto } from './ajudantesContexto';
 import { servicosAjudantesFirebase } from '../services/ajudantesService';
+import { ContratosContexto } from './contratosContexto';
+import { servicosContratosFirebase } from '../services/contratosService';
 
 export default function ContaLayout() {
   return (
@@ -32,9 +34,11 @@ export default function ContaLayout() {
           <FrotaContexto.Provider value={servicosFrotaFirebase}>
             <VagasContexto.Provider value={servicosVagasFirebase}>
               <AjudantesContexto.Provider value={servicosAjudantesFirebase}>
+                <ContratosContexto.Provider value={servicosContratosFirebase}>
                 <AreaLogada>
                   <Outlet />
                 </AreaLogada>
+                </ContratosContexto.Provider>
               </AjudantesContexto.Provider>
             </VagasContexto.Provider>
           </FrotaContexto.Provider>

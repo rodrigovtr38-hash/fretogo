@@ -106,6 +106,7 @@ const candidatura = (extra: Partial<app.CandidaturaMotorista> = {}): app.Candida
   id: 'vaga_1_u_mot', vagaId: 'vaga_1', organizacaoId: 'org_a', profissionalUid: 'u_mot', status: 'enviada',
   perfil: { nome: 'Bia', cnhCategoria: 'E', cnhValidade: daquiA(900), ear: true, experienciaAnos: 6, categoriasExperiencia: ['carreta'], cidade: 'Guarulhos', uf: 'SP', apresentacao: null },
   vaga: { titulo: 'Motorista de carreta SP-PR', organizacaoNome: 'Logística A', cidade: 'Guarulhos', uf: 'SP', inicio: daquiA(5), fim: daquiA(9), horario: { inicio: '06:00', fim: '18:00' }, cnhExigida: 'E' },
+  contrato: { presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null },
   ...extra,
 });
 

@@ -1,6 +1,8 @@
 # FRETOGO: plano de integração e publicação (CONSOLIDAÇÃO-1)
 
 ## Andamento dos merges
+Próximo da fila: **#7** (PWA-1), já atualizado com a `main` (cabeça `4c2ae71`), base trocada para `main`, sem conflito e com todos os testes locais verdes (unitários 94, regras 62, funções 26, integração 45, PWA 10). Não muda Functions; troca o service worker e o manifesto dos apps instalados. Espera autorização.
+
 | PR | Merge | Vercel | Functions |
 |---|---|---|---|
 | #1 | 26/12, `c3477a2` | READY | ❌ "Node.js 20 decommissioned"; nada enviado. Corrigir com o #35 antes do #3 |
@@ -9,6 +11,7 @@
 | #3 | 27/12, `c8e850a` | READY | ✅ 32 funções atualizadas (`Successful update` ×32), nenhuma criada ou apagada. Testes de funções no emulador: 24/24 (PIN, exceção, askFTI, watchdog, categoria e peso) |
 | #4 | 27/12, `47855b4` | READY | ✅ 32 funções atualizadas, nenhuma criada ou apagada. `/api/pagamento` e `/api/reembolso`: 405 com GET, 401 sem login e 401 com token falso (nenhuma chamada ao Mercado Pago) |
 | #5 | 27/12, `fe63d59` | READY | ✅ 8 funções criadas (cadastro único) e 32 atualizadas, nenhuma apagada; total 40. Regras novas só acrescentam coleções, **não publicadas** |
+| #6 | 27/12, `1ef8f2a` | READY | ✅ "Skipped (No changes detected)" nas 40 funções, nenhuma apagada. Domínio: `/`, `/entrar`, `/inicio` (leva ao login), `/cliente?order=` (guarda o pedido e abre o painel), `/motorista`, `/admin`, `/motoristas` → `/motorista`; nenhum erro de página |
 
 Avisos do deploy de 27/12 (não impedem nada; já existiam antes):
 - `firebase-functions` desatualizado: atualizar é mudança com quebra de compatibilidade e fica para uma etapa própria, com testes.

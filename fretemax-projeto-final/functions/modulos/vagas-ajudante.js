@@ -269,6 +269,10 @@ module.exports = function criarModuloVagasAjudante({ functions, db, FieldValue, 
       if (!contratacoes.podeMudarCandidatura(atual, para)) {
         throw new HttpsError('failed-precondition', resposta === 'confirmar' ? 'Só confirma quem foi selecionado.' : 'Esta candidatura já foi encerrada.');
       }
+      // E4-1: depois do primeiro dia registrado, desistir é com a empresa.
+      if (para === 'desistiu' && candSnap.data().presenca && candSnap.data().presenca.dias > 0) {
+        throw new HttpsError('failed-precondition', 'Você já começou este serviço. Para encerrar, fale com a empresa.');
+      }
       const agora = FieldValue.serverTimestamp();
       transaction.update(candidaturaRef, { status: para, atualizadoEm: agora });
       if (para === 'desistiu' && contratacoes.CANDIDATURA_COM_ENDERECO.includes(atual)) {

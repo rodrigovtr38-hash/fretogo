@@ -35,6 +35,7 @@ import {
   type VagaMotorista,
 } from '../../lib/vagasMotorista';
 import { EstadoDaLeitura, useOrganizacao } from './useOrganizacao';
+import ContratoNaEmpresa from '../../components/contratos/ContratoNaEmpresa';
 import { Aviso, Campo, Marcacao, Pagina, Secao, Selecao, Selo, estiloBotao } from './ui';
 
 const VAGA_ATIVA = ['aberta', 'preenchida'];
@@ -143,15 +144,16 @@ function FormularioPublicacao({ org, veiculos, aoPublicar, aoCancelar }: {
   );
 }
 
-function Candidato({ c, podeDecidir, vagaAberta, ocupado, aoDecidir }: {
+function Candidato({ c, podeDecidir, vagaAberta, ocupado, aoDecidir, aoMudar }: {
   c: CandidaturaMotorista;
   podeDecidir: boolean;
   vagaAberta: boolean;
   ocupado: boolean;
   aoDecidir: (d: DecisaoCandidatura) => void;
+  aoMudar: () => void;
 }) {
   const p = c.perfil;
-  const tom = c.status === 'selecionada' || c.status === 'confirmada' ? 'ok' : c.status === 'enviada' ? 'atencao' : 'neutro';
+  const tom = c.status === 'selecionada' || c.status === 'confirmada' || c.status === 'concluida' ? 'ok' : c.status === 'enviada' ? 'atencao' : 'neutro';
   return (
     <li aria-label={`Candidato ${p.nome || ''}`} className="flex flex-col gap-2 border-b border-slate-200 py-3 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -170,6 +172,9 @@ function Candidato({ c, podeDecidir, vagaAberta, ocupado, aoDecidir }: {
           {vagaAberta && <button type="button" disabled={ocupado} onClick={() => aoDecidir('selecionar')} className={estiloBotao.principal}>Selecionar</button>}
           <button type="button" disabled={ocupado} onClick={() => aoDecidir('recusar')} className={estiloBotao.secundario}>Não selecionar</button>
         </div>
+      )}
+      {(c.status === 'confirmada' || c.status === 'concluida') && (
+        <ContratoNaEmpresa vagaId={c.vagaId} uid={c.profissionalUid} nome={p.nome || 'Motorista'} status={c.status} contrato={c.contrato} podeGerir={podeDecidir} aoMudar={aoMudar} />
       )}
     </li>
   );
@@ -228,7 +233,7 @@ function CartaoVaga({ vaga, org, podeGerir, ocupado, aoAgir }: {
           {candidatos !== null && candidatos.length > 0 && (
             <ul>
               {candidatos.map(c => (
-                <Candidato key={c.id} c={c} podeDecidir={podeGerir} vagaAberta={vaga.status === 'aberta'} ocupado={ocupado}
+                <Candidato key={c.id} c={c} podeDecidir={podeGerir} vagaAberta={vaga.status === 'aberta'} ocupado={ocupado} aoMudar={() => void carregarCandidatos()}
                   aoDecidir={d => void aoAgir(() => servicos.decidirCandidatura(vaga.id, c.profissionalUid, d), d === 'selecionar' ? `${c.perfil.nome || 'Motorista'} foi selecionado e já recebeu o endereço.` : 'Candidatura encerrada.')} />
               ))}
             </ul>

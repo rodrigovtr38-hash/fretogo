@@ -2,7 +2,25 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 27/12/2026, UX-3
+## Última atualização: 27/12/2026, E4-1
+
+**E4-1, "Meu contrato" (27/12/2026)**: branch `claude/e4-1-meu-contrato` (base: PR #37, UX-3).
+- O contrato é a própria candidatura confirmada (sem coleção paralela). Vale igual para ajudante e motorista sem veículo; Fretes não muda.
+- Servidor: `functions/lib/contratos.js` (regras puras) e `functions/modulos/contratos.js` com `registrarPresenca`, `lerFotoPresenca`, `concluirContratacao` e `avaliarContratacao` (68 exports).
+  - Entrada e saída com a hora do servidor (fuso de São Paulo). A entrada abre 2 h antes do turno e fecha no fim dele; só nos dias de trabalho da vaga; uma entrada e uma saída por dia.
+  - Foto e localização são opcionais: negar a permissão não impede o trabalho. A foto vai privada para `contratos/{vagaId}/{uid}/` (Admin SDK, sem link público); só o profissional, a empresa da vaga e a Torre a abrem, por função. A distância até o endereço exato é calculada no servidor.
+  - Depois do primeiro dia registrado, o profissional não desiste pelo app: fala com a empresa.
+  - Concluir: só a empresa (papel que publica e capacidade da modalidade), com pelo menos um dia completo. Avaliação de 1 a 5, uma vez por lado, depois da conclusão; soma em `reputacao/` (fechada ao app).
+- Regras: `candidaturas/{id}/presencas/{dia}` legível pela pessoa, pela empresa da vaga e pela Torre (conferido na candidatura); `reputacao` fechada. Nada publicado.
+- App: `/vagas/ajudante/contrato/:vagaId` e `/vagas/motorista/contrato/:vagaId` (mantêm o menu da atividade); "Abrir meu contrato" na aba de candidaturas; na empresa, cada contratado mostra os dias, a distância (alerta acima de 500 m), "Ver foto", "Concluir serviço" com confirmação e a avaliação.
+- Demo: a semente cria um contrato confirmado com a entrada de hoje e uma foto de exemplo desenhada (`scripts/demo-foto-presenca.jpg`); o tour captura o contrato e os candidatos da empresa.
+- Testes: unitários 406, regras 81, funções 59, integração 113 (3 novos do ciclo completo), PWA 11, type-check e build ok. Tour: 24 telas, sem erro de página.
+- Limitações: a vaga não muda de estado com a presença ou a conclusão (continua "preenchida" ou "aberta"); sem valores nem pagamento (E5); a exclusão de conta (LGPD) fica na E4-2.
+- **Próximo passo exato:** com autorização, merge do PR #7. Em paralelo, E4-2 (histórico e situação dos contratos, exclusão de conta pela fila da Torre) e o inventário do código antigo.
+
+**Merge do PR #6, etapa 1.2 (27/12/2026)**: `main` em `1ef8f2a`. Functions sem mudança (40, nenhuma apagada), Vercel READY, domínio conferido (rotas antigas e retorno do Mercado Pago intactos). PR #7 atualizado com a `main` e esperando autorização.
+
+### Antes (UX-3)
 
 **UX-3, áreas logadas no novo padrão (27/12/2026)**: branch `claude/ux-3-areas-logadas` (base: PR #36, E4-0).
 - Casca única das áreas da conta (`AreaLogada`) com menu inferior por atividade (`menuDaArea`, `src/lib/navegacaoConta.ts`).

@@ -3210,3 +3210,11 @@ Object.assign(exports, require('./modulos/vagas-ajudante')({
   // Avisos de seleção e cancelamento: aparelhos da conta (melhor esforço).
   enviarPush: sendPushInternal,
 }));
+
+// Fase E4 (E4-1): "Meu contrato" das contratações por período (presença com hora,
+// local e foto; conclusão pela empresa; avaliação dos dois lados). Sem valores.
+Object.assign(exports, require('./modulos/contratos')({
+  functions, admin, db, FieldValue, runtimeOpts, isAdminAuth,
+  // Aviso de conclusão: aparelhos da conta (melhor esforço).
+  enviarPush: sendPushInternal,
+}));

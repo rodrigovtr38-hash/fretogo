@@ -1,0 +1,163 @@
+// =========================================================
+// NOME DO ARQUIVO: src/lib/contrato.ts
+// Fase E4 (E4-1): "Meu contrato" no app. Tipos, leitura dos campos que o
+// servidor grava na candidatura e cópia das regras de presença de
+// functions/lib/contratos.js (tests/unit/contrato.test.ts compara as duas).
+// O servidor continua sendo a autoridade: isto só decide o que a tela mostra.
+// Sem Firebase.
+// =========================================================
+
+export type TipoPresenca = 'entrada' | 'saida';
+
+export interface ResumoPresenca {
+  /** Dias com entrada. */
+  dias: number;
+  /** Dias com entrada e saída. */
+  completos: number;
+  ultimoDia: string | null;
+}
+
+export interface Avaliacao {
+  nota: number;
+  comentario: string | null;
+}
+
+/** O que o servidor grava na candidatura depois da confirmação. */
+export interface ResumoContrato {
+  presenca: ResumoPresenca;
+  avaliacaoDaEmpresa: Avaliacao | null;
+  avaliacaoDoProfissional: Avaliacao | null;
+}
+
+export interface RegistroPresenca {
+  hora: string;
+  posicao: { lat: number; lng: number; precisao: number | null } | null;
+  distanciaMetros: number | null;
+  comFoto: boolean;
+}
+
+export interface PresencaDoDia {
+  data: string;
+  entrada: RegistroPresenca | null;
+  saida: RegistroPresenca | null;
+}
+
+/** Dados da vaga que importam para a presença (os dois tipos). */
+export interface VagaDoContrato {
+  inicio: string;
+  fim: string;
+  /** Ajudante: dias da semana escolhidos. Motorista: vazio (todos os dias do período). */
+  diasDaSemana: readonly string[];
+  /** `turno` (ajudante) ou `horario` (motorista). */
+  horario: { inicio: string; fim: string } | null;
+  status?: string;
+}
+
+const FUSO = 'America/Sao_Paulo';
+const DIA_POR_NUMERO = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'];
+export const TOLERANCIA_ENTRADA_MIN = 120;
+
+const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+function lerAvaliacao(v: any): Avaliacao | null {
+  if (!v || typeof v !== 'object' || typeof v.nota !== 'number') return null;
+  return { nota: v.nota, comentario: typeof v.comentario === 'string' && v.comentario ? v.comentario : null };
+}
+
+/** Campos do contrato gravados pelo servidor na candidatura (ou zerados). */
+export function lerResumoContrato(d: Record<string, any>): ResumoContrato {
+  const p = d.presenca || {};
+  return {
+    presenca: { dias: numero(p.dias) ?? 0, completos: numero(p.completos) ?? 0, ultimoDia: typeof p.ultimoDia === 'string' ? p.ultimoDia : null },
+    avaliacaoDaEmpresa: lerAvaliacao(d.avaliacaoDaEmpresa),
+    avaliacaoDoProfissional: lerAvaliacao(d.avaliacaoDoProfissional),
+  };
+}
+
+function lerRegistro(r: any): RegistroPresenca | null {
+  if (!r || typeof r !== 'object' || typeof r.hora !== 'string') return null;
+  const pos = r.posicao && typeof r.posicao.lat === 'number' && typeof r.posicao.lng === 'number'
+    ? { lat: r.posicao.lat, lng: r.posicao.lng, precisao: numero(r.posicao.precisao) }
+    : null;
+  return { hora: r.hora, posicao: pos, distanciaMetros: numero(r.distanciaMetros), comFoto: typeof r.foto === 'string' && r.foto.length > 0 };
+}
+
+/** Documento candidaturas/{id}/presencas/{dia}. O caminho da foto nunca sai daqui: só se sabe que existe. */
+export function lerPresencaDoDia(id: string, d: Record<string, any>): PresencaDoDia {
+  return { data: typeof d.data === 'string' ? d.data : id, entrada: lerRegistro(d.entrada), saida: lerRegistro(d.saida) };
+}
+
+/** Data (AAAA-MM-DD) e hora (HH:MM) de um instante no fuso de São Paulo (o mesmo do servidor). */
+export function momentoLocal(instante: number): { data: string; hora: string } {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(instante)).map(p => [p.type, p.value]),
+  );
+  return { data: `${partes.year}-${partes.month}-${partes.day}`, hora: `${partes.hour}:${partes.minute}` };
+}
+
+const minutos = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+export function ehDiaDeTrabalho(vaga: VagaDoContrato, data: string): boolean {
+  if (data < vaga.inicio || data > vaga.fim) return false;
+  if (vaga.diasDaSemana.length > 0) return vaga.diasDaSemana.includes(DIA_POR_NUMERO[new Date(`${data}T12:00:00Z`).getUTCDay()]);
+  return true;
+}
+
+/** Cópia de motivoPresencaRecusada do servidor (mesmos textos). */
+export function motivoPresencaRecusada({ tipo, vaga, statusCandidatura, registroDoDia, agora }: {
+  tipo: TipoPresenca;
+  vaga: VagaDoContrato;
+  statusCandidatura: string;
+  registroDoDia: PresencaDoDia | null;
+  agora: number;
+}): string | null {
+  if (statusCandidatura !== 'confirmada') return 'Só registra presença quem confirmou o serviço.';
+  if (vaga.status === 'cancelada') return 'Este serviço foi cancelado.';
+  const { data, hora } = momentoLocal(agora);
+  if (!ehDiaDeTrabalho(vaga, data)) return 'Hoje não é um dia de trabalho deste serviço.';
+  if (tipo === 'entrada') {
+    if (registroDoDia?.entrada) return 'A entrada de hoje já foi registrada.';
+    if (vaga.horario) {
+      if (minutos(hora) < minutos(vaga.horario.inicio) - TOLERANCIA_ENTRADA_MIN) return `A entrada abre 2 horas antes do início (${vaga.horario.inicio}).`;
+      if (minutos(hora) > minutos(vaga.horario.fim)) return `O horário de hoje já terminou (${vaga.horario.fim}).`;
+    }
+    return null;
+  }
+  if (!registroDoDia?.entrada) return 'Registre a entrada antes da saída.';
+  if (registroDoDia.saida) return 'A saída de hoje já foi registrada.';
+  return null;
+}
+
+export type SituacaoDeHoje =
+  | { acao: 'entrada' | 'saida' }
+  | { acao: 'nenhuma'; texto: string };
+
+/** O que a tela "Meu contrato" oferece agora: registrar entrada, saída ou nada (com o porquê). */
+export function situacaoDeHoje(vaga: VagaDoContrato, statusCandidatura: string, hoje: PresencaDoDia | null, agora: number): SituacaoDeHoje {
+  if (statusCandidatura === 'concluida') return { acao: 'nenhuma', texto: 'Serviço concluído pela empresa.' };
+  if (hoje?.entrada && hoje.saida) return { acao: 'nenhuma', texto: `Dia completo: entrada às ${hoje.entrada.hora} e saída às ${hoje.saida.hora}.` };
+  const tipo: TipoPresenca = hoje?.entrada ? 'saida' : 'entrada';
+  const motivo = motivoPresencaRecusada({ tipo, vaga, statusCandidatura, registroDoDia: hoje, agora });
+  return motivo ? { acao: 'nenhuma', texto: motivo } : { acao: tipo };
+}
+
+/** Distância para mostrar: "a 120 m do local" / "a 2,3 km do local". */
+export function rotuloDistancia(metros: number | null): string | null {
+  if (metros === null) return null;
+  if (metros < 1000) return `a ${metros} m do local`;
+  return `a ${(metros / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km do local`;
+}
+
+/** Acima disto, a empresa vê um alerta (o servidor só registra, não bloqueia). */
+export const DISTANCIA_DE_ALERTA_M = 500;
+
+export const NOTAS = [1, 2, 3, 4, 5] as const;
+export const NOME_NOTA: Record<number, string> = { 1: 'Ruim', 2: 'Regular', 3: 'Bom', 4: 'Muito bom', 5: 'Excelente' };
+
+/** Data por extenso curta: "seg, 04/01". */
+export function rotuloDia(data: string): string {
+  const d = new Date(`${data}T12:00:00Z`);
+  return `${DIA_POR_NUMERO[d.getUTCDay()]}, ${data.slice(8, 10)}/${data.slice(5, 7)}`;
+}

@@ -307,11 +307,32 @@ service cloud.firestore {
     }
 
     // Candidatura: só o candidato e a empresa da vaga. Outro candidato não vê.
+    function dadosDaCandidatura(candidaturaId) {
+      return get(/databases/$(database)/documents/candidaturas/$(candidaturaId)).data;
+    }
+
     match /candidaturas/{candidaturaId} {
       allow read: if isAdmin()
         || (isAuthenticated() && resource.data.profissionalUid == request.auth.uid)
         || membroAtivo(resource.data.organizacaoId);
       allow write: if false;
+
+      // FASE E4 (E4-1): presença de cada dia (entrada e saída). Mesmos leitores
+      // da candidatura; grava só registrarPresenca. A foto fica no Storage e só
+      // sai por lerFotoPresenca.
+      // Confere na candidatura (não no registro), para a lista do dia a dia
+      // funcionar sem filtro na consulta.
+      match /presencas/{dia} {
+        allow read: if isAdmin()
+          || (isAuthenticated() && dadosDaCandidatura(candidaturaId).profissionalUid == request.auth.uid)
+          || membroAtivo(dadosDaCandidatura(candidaturaId).organizacaoId);
+        allow write: if false;
+      }
+    }
+
+    // FASE E4 (E4-1): reputação agregada (soma e quantidade de notas). Só o servidor.
+    match /reputacao/{chave} {
+      allow read, write: if false;
     }
 
     // FASE E3 (T5): perfil do motorista sem veículo (CNH, experiência, região).

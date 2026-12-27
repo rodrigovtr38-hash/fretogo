@@ -796,6 +796,33 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
     await assertFails(getDoc(doc(db(DONO_A), `prestadores/${AJUDANTE}`)));
   });
 
+  it('fase E4 (E4-1): presença do contrato: a pessoa, a empresa e a Torre leem; ninguém grava; reputação fechada', async () => {
+    const presenca = `candidaturas/vaga_ajudante_${AJUDANTE}/presencas/2027-01-04`;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const adm = ctx.firestore();
+      await setDoc(doc(adm, presenca), { data: '2027-01-04', vagaId: 'vaga_ajudante', organizacaoId: 'org_e3_a', profissionalUid: AJUDANTE, entrada: { hora: '07:02' } });
+      await setDoc(doc(adm, `reputacao/prestadores_${AJUDANTE}`), { soma: 5, quantidade: 1 });
+    });
+    const t = torre();
+    // /vagas/ajudante/contrato/:vagaId e o painel da empresa
+    await assertSucceeds(getDoc(doc(db(AJUDANTE), presenca)));
+    await assertSucceeds(getDocs(collection(db(AJUDANTE), `candidaturas/vaga_ajudante_${AJUDANTE}/presencas`)));
+    await assertSucceeds(getDocs(collection(db(OPERADOR_A), `candidaturas/vaga_ajudante_${AJUDANTE}/presencas`)));
+    await assertSucceeds(getDoc(doc(t, presenca)));
+    // Outra pessoa, outra empresa e membro suspenso não leem.
+    await assertFails(getDoc(doc(db(AJUDANTE_2), presenca)));
+    await assertFails(getDocs(collection(db(DONO_B), `candidaturas/vaga_ajudante_${AJUDANTE}/presencas`)));
+    await assertFails(getDoc(doc(db(SUSPENSO_A), presenca)));
+    // Só registrarPresenca grava (inclusive a própria pessoa não forja horário).
+    await assertFails(setDoc(doc(db(AJUDANTE), `candidaturas/vaga_ajudante_${AJUDANTE}/presencas/2027-01-05`), { profissionalUid: AJUDANTE, organizacaoId: 'org_e3_a', entrada: { hora: '07:00' } }));
+    await assertFails(updateDoc(doc(db(AJUDANTE), presenca), { saida: { hora: '16:00' } }));
+    await assertFails(updateDoc(doc(db(DONO_A), `candidaturas/vaga_ajudante_${AJUDANTE}`), { status: 'concluida' }));
+    // Reputação: nem a pessoa avaliada, nem a empresa, nem a Torre pelo app.
+    await assertFails(getDoc(doc(db(AJUDANTE), `reputacao/prestadores_${AJUDANTE}`)));
+    await assertFails(getDoc(doc(t, `reputacao/prestadores_${AJUDANTE}`)));
+    await assertFails(setDoc(doc(db(DONO_A), 'reputacao/organizacoes_org_e3_a'), { soma: 50, quantidade: 10 }));
+  });
+
   it('fase E3 (T6): a empresa da frota acompanha o frete que atende; PINs continuam fechados', async () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const f = ctx.firestore();

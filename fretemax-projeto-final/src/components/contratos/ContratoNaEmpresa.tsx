@@ -1,0 +1,140 @@
+// =========================================================
+// NOME DO ARQUIVO: src/components/contratos/ContratoNaEmpresa.tsx
+// Fase E4 (E4-1): o contrato visto pela empresa, dentro do cartão de cada
+// contratado (vagas de ajudante e de motorista sem veículo):
+// dias registrados, hora, distância do local, "Ver foto", "Concluir serviço"
+// (com confirmação) e a avaliação do profissional. Só aparece para
+// candidaturas confirmadas ou concluídas.
+// =========================================================
+
+import { useCallback, useEffect, useState } from 'react';
+
+import FormularioAvaliacao, { AvaliacaoFeita } from './FormularioAvaliacao';
+import { useServicosContratos } from '../../context/contratosContexto';
+import { DISTANCIA_DE_ALERTA_M, rotuloDia, rotuloDistancia, type PresencaDoDia, type ResumoContrato, type TipoPresenca } from '../../lib/contrato';
+import { mensagemDeErro } from '../../lib/empresa';
+import { estiloBotao } from '../../pages/empresa/ui';
+
+function Linha({ rotulo, r, aoVerFoto }: { rotulo: string; r: PresencaDoDia['entrada']; aoVerFoto: () => void }) {
+  if (!r) return <span className="text-slate-500">{rotulo}: —</span>;
+  const distancia = rotuloDistancia(r.distanciaMetros);
+  const longe = r.distanciaMetros !== null && r.distanciaMetros > DISTANCIA_DE_ALERTA_M;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span>{rotulo}: <strong className="text-tinta">{r.hora}</strong></span>
+      {distancia && <span className={longe ? 'font-semibold text-red-700' : 'text-slate-600'}>{distancia}{longe ? ' (longe)' : ''}</span>}
+      {!r.posicao && <span className="text-slate-500">sem localização</span>}
+      {r.comFoto
+        ? <button type="button" onClick={aoVerFoto} className="font-semibold text-marinho underline underline-offset-2">Ver foto</button>
+        : <span className="text-slate-500">sem foto</span>}
+    </span>
+  );
+}
+
+export default function ContratoNaEmpresa({ vagaId, uid, nome, status, contrato, podeGerir, aoMudar }: {
+  vagaId: string;
+  uid: string;
+  nome: string;
+  status: string;
+  contrato: ResumoContrato;
+  /** Concluir e avaliar: quem publica vagas na empresa. */
+  podeGerir: boolean;
+  aoMudar: () => void;
+}) {
+  const servicos = useServicosContratos();
+  const [dias, setDias] = useState<PresencaDoDia[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [foto, setFoto] = useState<{ rotulo: string; src: string | null } | null>(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const carregar = useCallback(() => {
+    servicos.listarPresencas(vagaId, uid).then(setDias).catch(e => setErro(mensagemDeErro(e, 'Não foi possível ler os dias registrados.')));
+  }, [servicos, vagaId, uid]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  async function verFoto(data: string, tipo: TipoPresenca) {
+    const rotulo = `Foto da ${tipo === 'entrada' ? 'entrada' : 'saída'} de ${rotuloDia(data)}`;
+    setFoto({ rotulo, src: null });
+    try {
+      setFoto({ rotulo, src: await servicos.lerFotoPresenca(vagaId, uid, data, tipo) });
+    } catch (e) {
+      setFoto(null);
+      setErro(mensagemDeErro(e, 'Não foi possível abrir a foto.'));
+    }
+  }
+
+  async function agir(acao: () => Promise<void>, sucesso: string) {
+    setErro(null);
+    setOcupado(true);
+    try {
+      await acao();
+      setAviso(sucesso);
+      setConfirmando(false);
+      aoMudar();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <div aria-label={`Contrato de ${nome}`} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <p className="text-sm font-bold text-tinta">
+        Presença: {contrato.presenca.completos} dia(s) completo(s){contrato.presenca.dias > contrato.presenca.completos ? `, ${contrato.presenca.dias - contrato.presenca.completos} sem saída` : ''}
+      </p>
+      {erro && <p role="alert" className="text-sm font-semibold text-red-700">{erro}</p>}
+      {aviso && <p role="status" className="text-sm font-semibold text-emerald-800">{aviso}</p>}
+      {dias === null && !erro && <p className="text-sm text-slate-600">Lendo os dias…</p>}
+      {dias && dias.length === 0 && <p className="text-sm text-slate-600">Nenhum dia registrado ainda.</p>}
+      {dias && dias.length > 0 && (
+        <ul className="flex flex-col divide-y divide-slate-200 text-sm text-slate-700">
+          {dias.map(d => (
+            <li key={d.data} className="flex flex-col gap-1 py-2">
+              <span className="font-semibold text-tinta">{rotuloDia(d.data)}</span>
+              <Linha rotulo="Entrada" r={d.entrada} aoVerFoto={() => void verFoto(d.data, 'entrada')} />
+              <Linha rotulo="Saída" r={d.saida} aoVerFoto={() => void verFoto(d.data, 'saida')} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {foto && (
+        <figure className="flex flex-col gap-2">
+          {foto.src ? <img src={foto.src} alt={foto.rotulo} className="max-h-80 w-full rounded-xl object-contain bg-white" /> : <p className="text-sm text-slate-600">Abrindo a foto…</p>}
+          <figcaption className="flex items-center justify-between gap-2 text-xs text-slate-600">
+            {foto.rotulo}
+            <button type="button" onClick={() => setFoto(null)} className="font-semibold text-marinho underline underline-offset-2">Fechar foto</button>
+          </figcaption>
+        </figure>
+      )}
+
+      {status === 'confirmada' && podeGerir && (
+        contrato.presenca.completos === 0
+          ? <p className="text-xs text-slate-600">Para concluir, o profissional precisa ter registrado pelo menos um dia com entrada e saída. Se ninguém trabalhou, cancele a vaga.</p>
+          : confirmando
+            ? (
+              <div className="flex flex-col gap-2 rounded-xl border border-amarelo/70 bg-white p-3">
+                <p className="text-sm text-tinta">Concluir o serviço de <strong>{nome}</strong>? Ele não poderá registrar mais dias, e os dois lados poderão se avaliar.</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button type="button" disabled={ocupado} onClick={() => void agir(() => servicos.concluir(vagaId, uid), 'Serviço concluído. Avalie o profissional abaixo.')} className={estiloBotao.principal}>Confirmar conclusão</button>
+                  <button type="button" disabled={ocupado} onClick={() => setConfirmando(false)} className={estiloBotao.secundario}>Voltar</button>
+                </div>
+              </div>
+            )
+            : <button type="button" onClick={() => setConfirmando(true)} className={estiloBotao.secundario}>Concluir serviço</button>
+      )}
+
+      {status === 'concluida' && (
+        contrato.avaliacaoDaEmpresa
+          ? <AvaliacaoFeita rotulo="Sua avaliação" avaliacao={contrato.avaliacaoDaEmpresa} />
+          : podeGerir && (
+            <FormularioAvaliacao titulo={`Avaliar ${nome}`} ajuda="A nota fica no histórico do profissional na plataforma." ocupado={ocupado}
+              aoEnviar={a => void agir(() => servicos.avaliar(vagaId, a, uid), 'Avaliação enviada.')} />
+          )
+      )}
+      {status === 'concluida' && contrato.avaliacaoDoProfissional && <AvaliacaoFeita rotulo={`${nome} avaliou a empresa`} avaliacao={contrato.avaliacaoDoProfissional} />}
+    </div>
+  );
+}

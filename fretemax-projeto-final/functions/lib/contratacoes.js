@@ -32,11 +32,13 @@ const TRANSICOES_VAGA = Object.freeze({
   cancelada: Object.freeze([]),
 });
 
-const ESTADOS_CANDIDATURA = Object.freeze(['enviada', 'selecionada', 'confirmada', 'recusada', 'desistiu', 'cancelada']);
+// E4-1: 'concluida' quando a empresa encerra o serviço (functions/lib/contratos.js).
+const ESTADOS_CANDIDATURA = Object.freeze(['enviada', 'selecionada', 'confirmada', 'concluida', 'recusada', 'desistiu', 'cancelada']);
 const TRANSICOES_CANDIDATURA = Object.freeze({
   enviada: Object.freeze(['selecionada', 'recusada', 'desistiu', 'cancelada']),
   selecionada: Object.freeze(['confirmada', 'desistiu', 'cancelada']),
-  confirmada: Object.freeze(['desistiu', 'cancelada']),
+  confirmada: Object.freeze(['concluida', 'desistiu', 'cancelada']),
+  concluida: Object.freeze([]),
   recusada: Object.freeze([]),
   desistiu: Object.freeze([]),
   cancelada: Object.freeze([]),
