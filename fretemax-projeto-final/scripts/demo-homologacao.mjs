@@ -139,13 +139,30 @@ await etapa('empresa', 'Vê o candidato e seleciona', async (p) => {
   await cartao.getByRole('button', { name: 'Selecionar', exact: true }).waitFor({ state: 'detached', timeout: 15000 });
 });
 
-await etapa('ajudante', 'Confirma a presença no serviço escolhido', async (p) => {
+await etapa('empresa', 'Lê e assina o contrato digital do ajudante escolhido (CONT-1)', async (p) => {
+  await ir(p, 'ORG/ajudantes');
+  const cartao = p.locator('li, article, section').filter({ hasText: TITULO_NOVA }).last();
+  if (await cartao.getByRole('button', { name: 'Ver candidatos' }).count()) await cartao.getByRole('button', { name: 'Ver candidatos' }).click();
+  const contrato = cartao.getByRole('region', { name: 'Contrato digital' }).first();
+  await contrato.getByText(/Contrato nº FG-/).waitFor({ timeout: 15000 });
+  await contrato.getByRole('link', { name: /Abrir o contrato \(PDF/ }).waitFor();
+  await contrato.getByRole('checkbox', { name: 'Li o contrato completo, concordo com todas as condições e assino digitalmente.' }).check();
+  await contrato.getByRole('button', { name: /Li, concordo e assino digitalmente/ }).click();
+  await esperarTexto(p, /foi avisado para ler e assinar/);
+});
+
+await etapa('ajudante', 'Abre "Meu contrato", lê o PDF e assina: a contratação fica confirmada', async (p) => {
   await ir(p, '/vagas/ajudante');
   await p.getByRole('tab', { name: /Candidaturas/ }).click();
   const item = p.locator('li').filter({ hasText: TITULO_NOVA }).first();
-  await item.getByRole('button', { name: 'Confirmar', exact: true }).click();
-  await item.getByRole('button', { name: 'Confirmar', exact: true }).waitFor({ state: 'detached', timeout: 15000 });
-  await item.getByText('Confirmado', { exact: true }).waitFor({ timeout: 15000 });
+  await item.getByRole('link', { name: 'Ler e assinar o contrato' }).click();
+  const contrato = p.getByRole('region', { name: 'Contrato digital' });
+  await contrato.getByText('Aguardando a assinatura do profissional').waitFor({ timeout: 15000 });
+  await contrato.getByRole('link', { name: /Abrir o contrato \(PDF/ }).waitFor();
+  await contrato.getByRole('checkbox', { name: 'Li o contrato completo, concordo com todas as condições e assino digitalmente.' }).check();
+  await contrato.getByRole('button', { name: /Li, concordo e assino digitalmente/ }).click();
+  await esperarTexto(p, /Contrato assinado pelas duas partes/);
+  await contrato.getByText('Assinado pelas duas partes').waitFor({ timeout: 15000 });
 });
 
 // ---------------------------------------------------------
@@ -165,7 +182,9 @@ await etapa('empresa', 'Conclui o serviço com confirmação e avalia o ajudante
   const linha = p.getByRole('region', { name: /Em andamento/ }).getByRole('listitem', { name: /Contrato Diego/ }).filter({ hasText: 'Descarga de caminhão no CD' });
   await linha.getByRole('button', { name: 'Ver presença e avaliação' }).click();
   await linha.getByRole('button', { name: 'Concluir serviço' }).click();
-  await linha.getByRole('button', { name: 'Confirmar conclusão' }).click();
+  // CONT-1: só um dia dos previstos foi comprovado: concluir pede a exceção justificada.
+  await linha.getByRole('textbox', { name: /Explique por que concluir/ }).fill('O serviço terminou antes do previsto (demonstração).');
+  await linha.getByRole('button', { name: 'Concluir com exceção' }).click();
   await p.getByRole('region', { name: /Concluídos \(1\)/ }).waitFor({ timeout: 15000 });
   const concluida = p.getByRole('region', { name: /Concluídos/ }).getByRole('listitem', { name: /Contrato Diego/ });
   if (!(await concluida.getByRole('button', { name: 'Fechar' }).count())) await concluida.getByRole('button', { name: 'Ver presença e avaliação' }).click();
@@ -188,22 +207,26 @@ await etapa('ajudante', 'Vê o contrato concluído no histórico e avalia a empr
 // ---------------------------------------------------------
 // Motorista sem veículo
 // ---------------------------------------------------------
-await etapa('empresa', 'Seleciona a motorista na vaga de carreta', async (p) => {
+await etapa('empresa', 'Assina o contrato da motorista escolhida na vaga de carreta', async (p) => {
   await ir(p, 'ORG/vagas');
   const cartao = p.locator('li, article, section').filter({ hasText: 'Motorista de carreta para rota SP-PR' }).last();
   await cartao.getByRole('button', { name: 'Ver candidatos' }).click();
-  await cartao.getByRole('button', { name: 'Selecionar', exact: true }).first().click();
-  // Gravado quando o botão some (o resumo "0 de N selecionado(s)" não serve de sinal).
-  await cartao.getByRole('button', { name: 'Selecionar', exact: true }).waitFor({ state: 'detached', timeout: 15000 });
+  const contrato = cartao.getByRole('region', { name: 'Contrato digital' }).first();
+  await contrato.getByText('Aguardando a assinatura da empresa').waitFor({ timeout: 15000 });
+  await contrato.getByRole('checkbox', { name: 'Li o contrato completo, concordo com todas as condições e assino digitalmente.' }).check();
+  await contrato.getByRole('button', { name: /Li, concordo e assino digitalmente/ }).click();
+  await esperarTexto(p, /foi avisado para ler e assinar/);
 });
 
-await etapa('motorista', 'Confirma a vaga e o contrato aparece no histórico', async (p) => {
+await etapa('motorista', 'Assina o contrato e ele aparece no histórico', async (p) => {
   await ir(p, '/vagas/motorista');
   await p.getByRole('tab', { name: /Candidaturas/ }).click();
   const item = p.locator('li').filter({ hasText: 'Motorista de carreta' }).first();
-  await item.getByRole('button', { name: 'Confirmar', exact: true }).click();
-  await item.getByRole('button', { name: 'Confirmar', exact: true }).waitFor({ state: 'detached', timeout: 15000 });
-  await item.getByText('Confirmado', { exact: true }).waitFor({ timeout: 15000 });
+  await item.getByRole('link', { name: 'Ler e assinar o contrato' }).click();
+  const contrato = p.getByRole('region', { name: 'Contrato digital' });
+  await contrato.getByRole('checkbox', { name: 'Li o contrato completo, concordo com todas as condições e assino digitalmente.' }).check();
+  await contrato.getByRole('button', { name: /Li, concordo e assino digitalmente/ }).click();
+  await esperarTexto(p, /Contrato assinado pelas duas partes/);
   await ir(p, '/vagas/motorista/contratos');
   await p.getByRole('region', { name: 'Em andamento (1)' }).waitFor();
 });

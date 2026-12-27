@@ -178,8 +178,8 @@ function Candidato({ c, nota, podeDecidir, vagaAberta, ocupado, aoDecidir, aoMud
           <button type="button" disabled={ocupado} onClick={() => aoDecidir('recusar')} className={estiloBotao.secundario}>Não selecionar</button>
         </div>
       )}
-      {(c.status === 'confirmada' || c.status === 'concluida') && (
-        <ContratoNaEmpresa vagaId={c.vagaId} uid={c.profissionalUid} nome={p.nome || 'Motorista'} status={c.status} contrato={c.contrato} podeGerir={podeDecidir} aoMudar={aoMudar} />
+      {(c.status === 'selecionada' || c.status === 'confirmada' || c.status === 'concluida') && (
+        <ContratoNaEmpresa tipo="motorista" vagaId={c.vagaId} uid={c.profissionalUid} nome={p.nome || 'Motorista'} status={c.status} contrato={c.contrato} podeGerir={podeDecidir} aoMudar={aoMudar} />
       )}
     </li>
   );

@@ -11,6 +11,8 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { createRequire } from 'module';
 import path from 'path';
 
+import { assinarPelasDuasPartes, termosDiaInteiro } from './_contrato';
+
 const PROJECT_ID = 'demo-fretogo';
 process.env.GCLOUD_PROJECT = PROJECT_ID;
 process.env.GOOGLE_CLOUD_PROJECT = PROJECT_ID;
@@ -126,9 +128,11 @@ async function servicoConfirmado(orgId: string) {
   await ajudante('aj1');
   await fns.candidatarVagaAjudante.run({ vagaId }, ctx('aj1'));
   await fns.decidirCandidaturaAjudante.run({ vagaId, uid: 'aj1', decisao: 'selecionar' }, ctx('dono'));
-  await fns.responderCandidaturaAjudante.run({ vagaId, resposta: 'confirmar' }, ctx('aj1'));
-  // A publicação não aceita data passada; para registrar hoje, a vaga é ajustada direto no banco.
+  await assinarPelasDuasPartes(fns, ctx, vagaId, 'aj1', 'dono');
+  // A publicação não aceita data passada; para registrar hoje, a vaga e os termos
+  // do contrato são ajustados direto no banco.
   await db.doc(`vagas/${vagaId}`).update({ inicio: hojeSP(), fim: amanhaSP(), turno: { inicio: '00:00', fim: '23:59' } });
+  await db.doc(`candidaturas/${vagaId}_aj1`).update({ 'contratoDigital.termos': termosDiaInteiro(hojeSP(), amanhaSP(), 2) });
   return vagaId as string;
 }
 
@@ -175,8 +179,14 @@ describe('meu contrato (E4-1)', () => {
     expect((await erroDe(fns.avaliarContratacao.run({ vagaId, nota: 5 }, ctx('aj1')))).message).toMatch(/depois que a empresa conclui/);
     expect((await erroDe(fns.concluirContratacao.run({ vagaId, uid: 'aj1' }, ctx('dono_b')))).code).toBe('permission-denied');
 
-    await fns.concluirContratacao.run({ vagaId, uid: 'aj1' }, ctx('dono'));
-    expect(await doc(`candidaturas/${vagaId}_aj1`)).toMatchObject({ status: 'concluida', concluidaPor: 'dono' });
+    // CONT-1: o contrato tem 2 dias e só 1 foi comprovado: concluir pede a exceção justificada.
+    expect((await erroDe(fns.concluirContratacao.run({ vagaId, uid: 'aj1' }, ctx('dono')))).message).toMatch(/Faltam 1 de 2/);
+    expect((await erroDe(fns.concluirContratacao.run({ vagaId, uid: 'aj1', excecao: { justificativa: 'curto' } }, ctx('dono')))).message).toMatch(/justificativa/);
+    await fns.concluirContratacao.run({ vagaId, uid: 'aj1', excecao: { justificativa: 'Serviço terminou antes do previsto.' } }, ctx('dono'));
+    expect(await doc(`candidaturas/${vagaId}_aj1`)).toMatchObject({
+      status: 'concluida', concluidaPor: 'dono',
+      excecaoConclusao: { justificativa: 'Serviço terminou antes do previsto.', diasPrevistos: 2, diasComprovados: 1, autorizadaPor: 'dono' },
+    });
     expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, ctx('aj1')))).message).toMatch(/confirmou o serviço/);
 
     await fns.avaliarContratacao.run({ vagaId, nota: 5, comentario: '  Empresa organizada.  ' }, ctx('aj1'));
@@ -210,8 +220,9 @@ describe('meu contrato (E4-1)', () => {
     const falsa = { contentType: 'image/jpeg', conteudoBase64: Buffer.from('não é foto').toString('base64') };
     expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada', foto: falsa }, ctx('aj1')))).code).toBe('invalid-argument');
     expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: { lat: 999, lng: 0 } }, ctx('aj1')))).code).toBe('invalid-argument');
+    // Só o PDF do contrato (CONT-1) existe; nenhuma foto foi gravada.
     const [arquivos] = await admin.storage().bucket().getFiles({ prefix: `contratos/${vagaId}/` });
-    expect(arquivos).toHaveLength(0);
+    expect(arquivos.filter((f: any) => !f.name.endsWith('.pdf'))).toHaveLength(0);
 
     // Quem só se candidatou não registra.
     // Disponível o dia todo, porque a vaga foi ajustada para 00:00–23:59.
@@ -220,7 +231,9 @@ describe('meu contrato (E4-1)', () => {
     expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, ctx('aj2')))).message).toMatch(/confirmou o serviço/);
 
     // Hoje fora do período: recusado.
+    // CONT-1: quem manda é o contrato. Mudar só a vaga não muda os dias contratados.
     await db.doc(`vagas/${vagaId}`).update({ inicio: amanhaSP(), fim: amanhaSP() });
+    await db.doc(`candidaturas/${vagaId}_aj1`).update({ 'contratoDigital.termos': termosDiaInteiro(amanhaSP(), amanhaSP(), 1) });
     expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, ctx('aj1')))).message).toMatch(/não é um dia de trabalho/);
     expect(await doc(`candidaturas/${vagaId}_aj1`)).not.toHaveProperty('presenca');
   });

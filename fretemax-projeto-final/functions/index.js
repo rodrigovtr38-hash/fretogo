@@ -3187,11 +3187,21 @@ Object.assign(exports, require('./modulos/frota')({
   enviarPush: sendPushInternal,
 }));
 
+// CONT-1: contrato digital das contratações por período (PDF com hash, assinatura
+// da empresa e do profissional, aditivos, agenda e limite de 10 contratos).
+// Criado antes das vagas: a seleção gera o contrato e a candidatura confere a agenda.
+const contratoDigital = require('./modulos/contrato-digital')({
+  functions, admin, db, FieldValue, runtimeOpts, isAdminAuth,
+  enviarPush: sendPushInternal,
+});
+Object.assign(exports, contratoDigital.funcoes);
+
 // Fase E3 (T5): motorista sem veículo, vagas de motorista e candidaturas.
 Object.assign(exports, require('./modulos/vagas')({
   functions, admin, db, FieldValue, runtimeOpts,
   // Seleção e cancelamento: aviso no aparelho do motorista (melhor esforço).
   enviarPush: sendPushInternal,
+  contratoDigital,
 }));
 
 // Fase E3 (T6): "Fretes para minha frota" (empresa com frota atendendo fretes).
@@ -3209,6 +3219,7 @@ Object.assign(exports, require('./modulos/vagas-ajudante')({
   functions, db, FieldValue, runtimeOpts,
   // Avisos de seleção e cancelamento: aparelhos da conta (melhor esforço).
   enviarPush: sendPushInternal,
+  contratoDigital,
 }));
 
 // Fase E4 (E4-1): "Meu contrato" das contratações por período (presença com hora,

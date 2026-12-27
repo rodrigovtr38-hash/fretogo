@@ -3,15 +3,18 @@
 // Fase E4 (E4-1): o contrato visto pela empresa, dentro do cartão de cada
 // contratado (vagas de ajudante e de motorista sem veículo):
 // dias registrados, hora, distância do local, "Ver foto", "Concluir serviço"
-// (com confirmação) e a avaliação do profissional. Só aparece para
-// candidaturas confirmadas ou concluídas.
+// (com confirmação) e a avaliação do profissional.
+// CONT-1: o contrato digital (assinar a versão 1, PDF, aditivo). Na seleção,
+// só o contrato aparece; a presença começa depois das duas assinaturas.
+// Concluir pede todos os dias com entrada e saída ou uma justificativa.
 // =========================================================
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import FormularioAvaliacao, { AvaliacaoFeita } from './FormularioAvaliacao';
+import ContratoDigital from './ContratoDigital';
 import { useServicosContratos } from '../../context/contratosContexto';
-import { DISTANCIA_DE_ALERTA_M, rotuloDia, rotuloDistancia, type PresencaDoDia, type ResumoContrato, type TipoPresenca } from '../../lib/contrato';
+import { DISTANCIA_DE_ALERTA_M, faltamParaConcluir, rotuloDia, rotuloDistancia, type PresencaDoDia, type ResumoContrato, type TipoPresenca } from '../../lib/contrato';
 import { mensagemDeErro } from '../../lib/empresa';
 import { estiloBotao } from '../../pages/empresa/ui';
 
@@ -31,7 +34,58 @@ function Linha({ rotulo, r, aoVerFoto }: { rotulo: string; r: PresencaDoDia['ent
   );
 }
 
-export default function ContratoNaEmpresa({ vagaId, uid, nome, status, contrato, podeGerir, aoMudar }: {
+/** CONT-1: proposta de aditivo. Só os campos preenchidos mudam. */
+function FormularioAditivo({ tipo, ocupado, aoEnviar, aoCancelar }: {
+  tipo: 'ajudante' | 'motorista';
+  ocupado: boolean;
+  aoEnviar: (p: { valorDiaria?: number; fim?: string; horario?: { inicio: string; fim: string }; endereco?: string; justificativa: string }) => void;
+  aoCancelar: () => void;
+}) {
+  const [f, setF] = useState({ valorDiaria: '', fim: '', inicio: '', termino: '', endereco: '', justificativa: '' });
+  const mudar = (campo: keyof typeof f) => (valor: string) => setF(atual => ({ ...atual, [campo]: valor }));
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    const valor = Number(f.valorDiaria.replace(',', '.'));
+    aoEnviar({
+      ...(tipo === 'ajudante' && f.valorDiaria.trim() ? { valorDiaria: valor } : {}),
+      ...(f.fim ? { fim: f.fim } : {}),
+      ...(f.inicio && f.termino ? { horario: { inicio: f.inicio, fim: f.termino } } : {}),
+      ...(f.endereco.trim() ? { endereco: f.endereco.trim() } : {}),
+      justificativa: f.justificativa.trim(),
+    });
+  }
+  const campo = 'min-h-12 rounded-xl border border-slate-300 bg-white px-3 text-tinta';
+  return (
+    <form aria-label="Propor aditivo" onSubmit={enviar} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+      <p className="font-bold text-tinta">Propor aditivo</p>
+      <p className="text-xs text-slate-600">Preencha só o que muda. Ao enviar, a empresa assina a nova versão; ela passa a valer quando o profissional aceitar.</p>
+      {tipo === 'ajudante' && (
+        <label className="flex flex-col gap-1"><span className="font-semibold">Nova diária (R$)</span>
+          <input inputMode="decimal" value={f.valorDiaria} onChange={e => mudar('valorDiaria')(e.target.value)} className={campo} /></label>
+      )}
+      <label className="flex flex-col gap-1"><span className="font-semibold">Novo último dia</span>
+        <input type="date" value={f.fim} onChange={e => mudar('fim')(e.target.value)} className={campo} /></label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1"><span className="font-semibold">Novo horário: início</span>
+          <input type="time" value={f.inicio} onChange={e => mudar('inicio')(e.target.value)} className={campo} /></label>
+        <label className="flex flex-col gap-1"><span className="font-semibold">Fim</span>
+          <input type="time" value={f.termino} onChange={e => mudar('termino')(e.target.value)} className={campo} /></label>
+      </div>
+      <label className="flex flex-col gap-1"><span className="font-semibold">Novo endereço</span>
+        <input value={f.endereco} onChange={e => mudar('endereco')(e.target.value)} className={campo} /></label>
+      <label className="flex flex-col gap-1"><span className="font-semibold">Motivo do aditivo</span>
+        <textarea required minLength={10} maxLength={500} value={f.justificativa} onChange={e => mudar('justificativa')(e.target.value)} rows={3} className={`${campo} py-2`} /></label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <button type="submit" disabled={ocupado} className={estiloBotao.principal}>{ocupado ? 'Enviando…' : 'Assinar e enviar o aditivo'}</button>
+        <button type="button" disabled={ocupado} onClick={aoCancelar} className={estiloBotao.secundario}>Voltar</button>
+      </div>
+    </form>
+  );
+}
+
+export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome, status, contrato, podeGerir, aoMudar }: {
+  /** Modalidade: a diária só existe no contrato de ajudante. */
+  tipo?: 'ajudante' | 'motorista';
   vagaId: string;
   uid: string;
   nome: string;
@@ -48,11 +102,14 @@ export default function ContratoNaEmpresa({ vagaId, uid, nome, status, contrato,
   const [confirmando, setConfirmando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [propondo, setPropondo] = useState(false);
+  const [justificativa, setJustificativa] = useState('');
 
   const carregar = useCallback(() => {
     servicos.listarPresencas(vagaId, uid).then(setDias).catch(e => setErro(mensagemDeErro(e, 'Não foi possível ler os dias registrados.')));
   }, [servicos, vagaId, uid]);
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { if (status !== 'selecionada') carregar(); }, [carregar, status]);
+  const faltam = faltamParaConcluir(contrato);
 
   async function verFoto(data: string, tipo: TipoPresenca) {
     const rotulo = `Foto da ${tipo === 'entrada' ? 'entrada' : 'saída'} de ${rotuloDia(data)}`;
@@ -72,6 +129,7 @@ export default function ContratoNaEmpresa({ vagaId, uid, nome, status, contrato,
       await acao();
       setAviso(sucesso);
       setConfirmando(false);
+      setPropondo(false);
       aoMudar();
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -80,8 +138,24 @@ export default function ContratoNaEmpresa({ vagaId, uid, nome, status, contrato,
     }
   }
 
+  const digital = (
+    <ContratoDigital vagaId={vagaId} uid={uid} papel="empresa" podeAssinar={podeGerir} aoMudar={evento => {
+      if (evento === 'empresa') setAviso(`Contrato assinado pela empresa. ${nome} foi avisado para ler e assinar.`);
+      aoMudar();
+    }} />
+  );
+  if (status === 'selecionada') {
+    return (
+      <div aria-label={`Contrato de ${nome}`} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        {aviso && <p role="status" className="text-sm font-semibold text-emerald-800">{aviso}</p>}
+        {digital}
+      </div>
+    );
+  }
+
   return (
     <div aria-label={`Contrato de ${nome}`} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      {contrato.digital && digital}
       <p className="text-sm font-bold text-tinta">
         Presença: {contrato.presenca.completos} dia(s) completo(s){contrato.presenca.dias > contrato.presenca.completos ? `, ${contrato.presenca.dias - contrato.presenca.completos} sem saída` : ''}
       </p>
@@ -110,6 +184,13 @@ export default function ContratoNaEmpresa({ vagaId, uid, nome, status, contrato,
         </figure>
       )}
 
+      {status === 'confirmada' && podeGerir && contrato.digital?.status === 'assinado' && !contrato.digital.aditivoPendente && (
+        propondo
+          ? <FormularioAditivo tipo={tipo} ocupado={ocupado} aoCancelar={() => setPropondo(false)}
+              aoEnviar={p => void agir(async () => { await servicos.proporAditivo(vagaId, uid, p); }, `Aditivo enviado. ${nome} vai ler e responder.`)} />
+          : <button type="button" onClick={() => setPropondo(true)} className={estiloBotao.secundario}>Propor aditivo</button>
+      )}
+
       {status === 'confirmada' && podeGerir && (
         contrato.presenca.completos === 0
           ? <p className="text-xs text-slate-600">Para concluir, o profissional precisa ter registrado pelo menos um dia com entrada e saída. Se ninguém trabalhou, cancele a vaga.</p>
@@ -117,8 +198,18 @@ export default function ContratoNaEmpresa({ vagaId, uid, nome, status, contrato,
             ? (
               <div className="flex flex-col gap-2 rounded-xl border border-amarelo/70 bg-white p-3">
                 <p className="text-sm text-tinta">Concluir o serviço de <strong>{nome}</strong>? Ele não poderá registrar mais dias, e os dois lados poderão se avaliar.</p>
+                {faltam > 0 && (
+                  <label className="flex flex-col gap-1 text-sm text-tinta">
+                    <span className="font-semibold">Faltam {faltam} dia(s) com entrada e saída. Explique por que concluir assim (exceção)</span>
+                    <textarea value={justificativa} onChange={e => setJustificativa(e.target.value)} minLength={10} maxLength={500} rows={3}
+                      className="rounded-xl border border-slate-300 bg-white px-3 py-2" />
+                    <span className="text-xs text-slate-600">A justificativa fica registrada e é enviada ao profissional.</span>
+                  </label>
+                )}
                 <div className="flex flex-col gap-2 sm:flex-row">
-                  <button type="button" disabled={ocupado} onClick={() => void agir(() => servicos.concluir(vagaId, uid), 'Serviço concluído. Avalie o profissional abaixo.')} className={estiloBotao.principal}>Confirmar conclusão</button>
+                  <button type="button" disabled={ocupado || (faltam > 0 && justificativa.trim().length < 10)}
+                    onClick={() => void agir(() => servicos.concluir(vagaId, uid, faltam > 0 ? { justificativa: justificativa.trim() } : undefined), 'Serviço concluído. Avalie o profissional abaixo.')}
+                    className={estiloBotao.principal}>{faltam > 0 ? 'Concluir com exceção' : 'Confirmar conclusão'}</button>
                   <button type="button" disabled={ocupado} onClick={() => setConfirmando(false)} className={estiloBotao.secundario}>Voltar</button>
                 </div>
               </div>

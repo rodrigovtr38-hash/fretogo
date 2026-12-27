@@ -99,7 +99,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 73). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 77). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
@@ -209,5 +209,17 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Exclusão de conta (LGPD): a pessoa pede em `/conta` (`src/pages/MinhaConta.tsx`, link no `/inicio`) escrevendo `EXCLUIR`; a Torre decide na aba Frota (`src/pages/torre/FilaExclusoes.tsx`). Functions em `functions/modulos/conta.js` (`solicitarExclusaoConta`, `cancelarExclusaoConta`, `listarSolicitacoesExclusao`, `decidirExclusaoConta`); regras puras em `functions/lib/exclusao-conta.js`. Contexto `src/context/privacidadeContexto.ts` (real: `src/services/privacidadeService.ts`).
 - Impedimentos (conferidos de novo na execução): frete em andamento (cliente ou motorista), contrato `confirmada`, única pessoa dona de empresa.
 - Executar apaga: `prestadores/{uid}`, `motoristas_sem_veiculo/{uid}`, arquivos pessoais em `verificacoes/{uid}/` (os de verificação de organização e veículo ficam), fotos em `contratos/*/{uid}/`, `dispositivos`, login. Anonimiza: `usuarios/{uid}` (nome "Conta excluída", sem e-mail e telefone), `perfil` das candidaturas, foto e posição da presença, vínculos de equipe e frota (`removido`). Guarda: fretes, pagamentos, auditoria e `motoristas_cadastros` (retido até validação jurídica; a Torre vê o aviso).
-- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2).
+- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1).
 - Homologação pelas telas: `node scripts/demo-homologacao.mjs <pasta>` com o demo rodando (18 etapas dos cinco perfis, incluindo bloqueios e rotas antigas; altera os dados, então reinicie o demo antes de rodar de novo). Resultado e limites em `docs/homologacao-automatizada.md`. `DEMO_COMPUTADOR=1` captura em 1366×900. No demo, a localização da cidade usa a tabela `cidadeDemo` (`src/lib/ambienteDemo.ts`), porque não há chave do Maps.
+
+
+## Contrato digital (CONT-1)
+- Desenho, auditoria e limites: `docs/contrato-digital.md`. Só contratação por período (ajudante e motorista sem veículo); Fretes não muda.
+- Seleção gera a versão 1 em PDF (`functions/lib/contrato-pdf.js`, sem dependência nova; `functions/lib/contrato-digital.js`); a empresa assina, depois o profissional. Só a assinatura do profissional deixa a candidatura `confirmada`. `responderCandidatura*` com 'confirmar' é recusado.
+- Functions em `functions/modulos/contrato-digital.js` (`gerarContratoDigital`, `lerContratoDigital`, `assinarContratoDigital`, `proporAditivoContrato`), criado no `index.js` antes das vagas e entregue a `vagas.js` e `vagas-ajudante.js` (geração na seleção, conflito de agenda na candidatura).
+- Resumo em `candidaturas/{id}.contratoDigital` (`numero`, `versao`, `status`, `hash`, `termos`, `expiraEm`, `aditivoPendente`); versões em `candidaturas/{id}/contrato_versoes/v{n}` (sem regra: o app não lê). PDF em `contratos/{vagaId}/{uid}/contrato-v{n}-{hash12}.pdf`, sem link público, guardado na exclusão de conta.
+- Assinatura: o servidor confere o hash do arquivo guardado antes de aceitar; grava uid, papel, versão, hash, declaração (`TERMO_ACEITE`), hora do servidor, provedor e `auth_time`, IP e navegador (só a Torre vê os dois últimos). Validade jurídica **não** declarada: depende do jurídico.
+- Termos do contrato mandam na presença e na conclusão (`termosEmVigor`, `vagaComTermos`); mudar a vaga não muda o contrato. Aditivo = versão nova assinada pela empresa ao propor; a anterior vale até o aceite.
+- Agenda: limite de 10 contratos ativos e nenhum conflito de horário, conferidos na transação da assinatura; candidatura recusada se choca com contrato confirmado.
+- Conclusão: todos os dias com entrada e saída ou exceção com justificativa (`excecaoConclusao`, auditada, enviada ao profissional).
+- Testes: `tests/integracao/contrato-digital.test.ts` e `tests/integracao/_contrato.ts` (`assinarPelasDuasPartes`, usado no lugar do antigo 'confirmar'); `tests/unit/contrato-digital.test.ts`.

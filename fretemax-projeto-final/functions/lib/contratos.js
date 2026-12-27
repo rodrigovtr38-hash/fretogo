@@ -7,7 +7,8 @@
 // não existe coleção paralela. Ela ganha:
 //   candidaturas/{id}/presencas/{AAAA-MM-DD}  entrada e saída de cada dia
 //   candidatura.presenca      resumo (dias com entrada, dias completos, último)
-//   candidatura.status        'concluida' quando a empresa encerra
+//   candidatura.status        'concluida' quando a empresa encerra (CONT-1: todos os
+//                             dias do contrato ou exceção justificada)
 //   candidatura.avaliacaoDaEmpresa / avaliacaoDoProfissional
 //
 // Sem valores, taxas nem pagamento: isso é da E5 (decisões CM3 a CM5).
@@ -149,16 +150,8 @@ function resumoDepoisDoRegistro(resumoAtual, tipo, data) {
   };
 }
 
-/** A empresa pode encerrar? Pede ao menos um dia com entrada e saída. */
-function motivoConclusaoRecusada(candidatura) {
-  if (!candidatura) return 'Contratação não encontrada.';
-  if (candidatura.status === 'concluida') return 'Esta contratação já foi concluída.';
-  if (candidatura.status !== 'confirmada') return 'Só conclui quem confirmou o serviço.';
-  if (!candidatura.presenca || !(candidatura.presenca.completos > 0)) {
-    return 'Ainda não há nenhum dia com entrada e saída. Se o serviço não aconteceu, cancele a vaga.';
-  }
-  return null;
-}
+// CONT-1: a regra de conclusão foi para functions/lib/contrato-digital.js
+// (motivoConclusaoRecusada), que pede todos os dias do contrato ou exceção.
 
 /** Avaliação de 1 a 5, com comentário opcional. */
 function validarAvaliacao(entrada) {
@@ -193,7 +186,6 @@ module.exports = {
   distanciaMetros,
   validarFoto,
   resumoDepoisDoRegistro,
-  motivoConclusaoRecusada,
   validarAvaliacao,
   mediaDaReputacao,
 };

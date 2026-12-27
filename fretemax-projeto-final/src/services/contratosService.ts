@@ -10,7 +10,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { app, auth, db } from '../firebase';
 import type { DetalheContrato, ServicosContratos, TipoVagaContrato } from '../context/contratosContexto';
-import { lerItemContrato, lerPresencaDoDia, lerResumoContrato, type ItemContrato } from '../lib/contrato';
+import { lerContratoDigital, lerItemContrato, lerPresencaDoDia, lerResumoContrato, vagaComTermos, type ItemContrato } from '../lib/contrato';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
   const resultado = await httpsCallable(getFunctions(app), nome)(dados);
@@ -49,6 +49,14 @@ export const servicosContratosFirebase: ServicosContratos = {
       getDoc(doc(db, 'vagas', vagaId, 'privado', 'local')).catch(() => null),
       presencas(vagaId, uid).catch(() => []),
     ]);
+    const contrato = lerResumoContrato(c);
+    const vagaBase = {
+      inicio: String(v.inicio || ''),
+      fim: String(v.fim || ''),
+      diasDaSemana: Array.isArray(v.diasDaSemana) ? v.diasDaSemana : [],
+      horario: horario && typeof horario.inicio === 'string' ? { inicio: horario.inicio, fim: String(horario.fim || '') } : null,
+      status: texto(v.status) || undefined,
+    };
     const detalhe: DetalheContrato = {
       vagaId,
       tipo,
@@ -57,15 +65,10 @@ export const servicosContratosFirebase: ServicosContratos = {
       organizacaoNome: texto(v.organizacaoNome) || texto(c.vaga?.organizacaoNome) || 'Empresa',
       cidade: texto(v.cidade) || '',
       uf: texto(v.uf) || '',
-      vaga: {
-        inicio: String(v.inicio || ''),
-        fim: String(v.fim || ''),
-        diasDaSemana: Array.isArray(v.diasDaSemana) ? v.diasDaSemana : [],
-        horario: horario && typeof horario.inicio === 'string' ? { inicio: horario.inicio, fim: String(horario.fim || '') } : null,
-        status: texto(v.status) || undefined,
-      },
+      // CONT-1: dias e horário do contrato em vigor (aditivo muda o contrato, não a vaga).
+      vaga: vagaComTermos(vagaBase, contrato.digital?.termos || null),
       local: localSnap?.exists() ? { endereco: texto(localSnap.data().endereco) || '', contato: texto(localSnap.data().contato) } : null,
-      contrato: lerResumoContrato(c),
+      contrato,
       presencas: lista,
     };
     return detalhe;
@@ -79,7 +82,28 @@ export const servicosContratosFirebase: ServicosContratos = {
     return `data:${r.contentType};base64,${r.conteudoBase64}`;
   },
 
-  concluir: async (vagaId, uid) => { await chamar('concluirContratacao', { vagaId, uid }); },
+  concluir: async (vagaId, uid, excecao) => { await chamar('concluirContratacao', { vagaId, uid, ...(excecao ? { excecao } : {}) }); },
+
+  async lerContratoDigital(vagaId, uid, versao) {
+    const r = await chamar('lerContratoDigital', { vagaId, ...(uid ? { uid } : {}), ...(versao ? { versao } : {}) });
+    const resumo = r.contrato ? lerContratoDigital(r.contrato) : null;
+    return {
+      contrato: resumo ? { ...resumo, termoAceite: String(r.contrato.termoAceite || '') } : null,
+      versoes: (r.versoes || []).map((v: any) => ({
+        versao: v.versao, hash: v.hash, situacao: v.situacao, assinaturas: v.assinaturas,
+        aditivo: v.dados?.aditivo ? { diferencas: v.dados.aditivo.diferencas || [], justificativa: v.dados.aditivo.justificativa || '' } : null,
+      })),
+      pdf: r.pdf || null,
+    };
+  },
+  async assinarContratoDigital({ vagaId, uid, versao, hash, decisao }) {
+    const r = await chamar('assinarContratoDigital', { vagaId, versao, hash, decisao, ...(uid ? { uid } : {}), ...(decisao === 'assinar' ? { aceite: true } : {}) });
+    return String(r.evento || '');
+  },
+  gerarContratoDigital: async (vagaId, uid) => { await chamar('gerarContratoDigital', { vagaId, uid }); },
+  async proporAditivo(vagaId, uid, proposta) {
+    return (await chamar('proporAditivoContrato', { vagaId, uid, ...proposta })).diferencas || [];
+  },
   avaliar: async (vagaId, avaliacao, uid) => { await chamar('avaliarContratacao', { vagaId, ...avaliacao, ...(uid ? { uid } : {}) }); },
 
   // Sem filtro de status na consulta (evita índice composto); o filtro é feito aqui.

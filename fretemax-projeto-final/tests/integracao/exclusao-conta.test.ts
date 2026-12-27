@@ -10,6 +10,8 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { createRequire } from 'module';
 import path from 'path';
 
+import { assinarPelasDuasPartes, termosDiaInteiro } from './_contrato';
+
 const PROJECT_ID = 'demo-fretogo';
 process.env.GCLOUD_PROJECT = PROJECT_ID;
 process.env.GOOGLE_CLOUD_PROJECT = PROJECT_ID;
@@ -126,9 +128,11 @@ async function servicoConfirmado(orgId: string) {
   await ajudante('aj1');
   await fns.candidatarVagaAjudante.run({ vagaId }, ctx('aj1'));
   await fns.decidirCandidaturaAjudante.run({ vagaId, uid: 'aj1', decisao: 'selecionar' }, ctx('dono'));
-  await fns.responderCandidaturaAjudante.run({ vagaId, resposta: 'confirmar' }, ctx('aj1'));
-  // A publicação não aceita data passada; para registrar hoje, a vaga é ajustada direto no banco.
+  await assinarPelasDuasPartes(fns, ctx, vagaId, 'aj1', 'dono');
+  // A publicação não aceita data passada; para registrar hoje, a vaga e os termos
+  // do contrato são ajustados direto no banco.
   await db.doc(`vagas/${vagaId}`).update({ inicio: hojeSP(), fim: amanhaSP(), turno: { inicio: '00:00', fim: '23:59' } });
+  await db.doc(`candidaturas/${vagaId}_aj1`).update({ 'contratoDigital.termos': termosDiaInteiro(hojeSP(), amanhaSP(), 2) });
   return vagaId as string;
 }
 
@@ -209,7 +213,7 @@ describe('exclusão de conta (E4-2)', () => {
     // Um dia completo com foto e posição; a empresa conclui (o contrato deixa de impedir).
     await fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: PERTO, foto: FOTO }, ctx('aj1'));
     await fns.registrarPresenca.run({ vagaId, tipo: 'saida' }, ctx('aj1'));
-    await fns.concluirContratacao.run({ vagaId, uid: 'aj1' }, ctx('dono'));
+    await fns.concluirContratacao.run({ vagaId, uid: 'aj1', excecao: { justificativa: 'Só um dia foi necessário.' } }, ctx('dono'));
     const hoje = hojeSP();
     const caminhoFoto = `contratos/${vagaId}/aj1/${hoje}_entrada.jpg`;
     expect(await arquivo(caminhoFoto)).toBe(true);
@@ -232,7 +236,10 @@ describe('exclusão de conta (E4-2)', () => {
 
     const r = await fns.decidirExclusaoConta.run({ uid: 'aj1', decisao: 'executar' }, TORRE);
     expect(r).toMatchObject({ success: true, status: 'concluida' });
-    expect(r.resumo).toMatchObject({ candidaturas: 1, presencas: 1, aparelhos: 1, arquivosDaEmpresaMantidos: 1, retido: ['motoristas_cadastros'] });
+    expect(r.resumo).toMatchObject({ candidaturas: 1, presencas: 1, aparelhos: 1, arquivosDaEmpresaMantidos: 1, contratosMantidos: 1, retido: ['motoristas_cadastros'] });
+    // CONT-1: o PDF do contrato assinado é registro contratual e fica guardado.
+    const [pdfs] = await admin.storage().bucket().getFiles({ prefix: `contratos/${vagaId}/aj1/contrato-v1-` });
+    expect(pdfs).toHaveLength(1);
 
     // Apagado.
     expect(await existe('prestadores/aj1')).toBe(false);

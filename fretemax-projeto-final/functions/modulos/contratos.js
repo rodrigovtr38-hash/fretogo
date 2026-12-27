@@ -17,6 +17,7 @@
 const regras = require('../lib/cadastro-regras');
 const contratacoes = require('../lib/contratacoes');
 const contratos = require('../lib/contratos');
+const cd = require('../lib/contrato-digital');
 const { capacidadesDaOrganizacao } = require('../lib/capacidades');
 
 const PERFIL_DO_TIPO = Object.freeze({ ajudante: 'prestadores', motorista: 'motoristas_sem_veiculo' });
@@ -100,8 +101,9 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
 
     // Confere antes de gravar a foto, para não deixar arquivo solto.
     const [vagaSnap0, cand0, reg0] = await Promise.all([lerVaga(null, vagaId), candidaturaRef.get(), presencaRef.get()]);
+    // CONT-1: dias e horário são os do contrato em vigor (podem ter mudado por aditivo).
     const motivo0 = contratos.motivoPresencaRecusada({
-      tipo, vaga: vagaSnap0.data(), candidatura: cand0.exists ? cand0.data() : null, registroDoDia: reg0.exists ? reg0.data() : null, agora,
+      tipo, vaga: cd.vagaComTermos(vagaSnap0.data(), cand0.exists ? cand0.data() : null), candidatura: cand0.exists ? cand0.data() : null, registroDoDia: reg0.exists ? reg0.data() : null, agora,
     });
     if (motivo0) throw new HttpsError('failed-precondition', motivo0);
 
@@ -124,7 +126,7 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
       ]);
       const vaga = vagaSnap.data();
       const candidatura = candSnap.exists ? candSnap.data() : null;
-      const motivo = contratos.motivoPresencaRecusada({ tipo, vaga, candidatura, registroDoDia: regSnap.exists ? regSnap.data() : null, agora });
+      const motivo = contratos.motivoPresencaRecusada({ tipo, vaga: cd.vagaComTermos(vaga, candidatura), candidatura, registroDoDia: regSnap.exists ? regSnap.data() : null, agora });
       if (motivo) throw new HttpsError('failed-precondition', motivo);
 
       const localServico = localSnap.exists && localSnap.data().local;
@@ -192,14 +194,25 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
       const [vagaSnap, candSnap] = await Promise.all([lerVaga(transaction, vagaId), transaction.get(candidaturaRef)]);
       const vaga = vagaSnap.data();
       await exigirEmpresaDaVaga(transaction, vaga, uid);
-      const motivo = contratos.motivoConclusaoRecusada(candSnap.exists ? candSnap.data() : null);
+      // CONT-1: todos os dias do contrato com entrada e saída, ou exceção justificada.
+      const candidatura = candSnap.exists ? candSnap.data() : null;
+      const termos = cd.termosEmVigor(vaga, candidatura);
+      const motivo = cd.motivoConclusaoRecusada(candidatura, termos, data.excecao);
       if (motivo) throw new HttpsError('failed-precondition', motivo);
+      const completos = candidatura.presenca.completos;
+      const excecao = completos < termos.dias
+        ? { justificativa: String(data.excecao.justificativa).trim(), diasPrevistos: termos.dias, diasComprovados: completos, autorizadaPor: uid }
+        : null;
       const agora = FieldValue.serverTimestamp();
-      transaction.update(candidaturaRef, { status: 'concluida', concluidaPor: uid, concluidaEm: agora, atualizadoEm: agora });
-      auditar(transaction, { tipo: 'contratacao_concluida', vagaId, organizacaoId: vaga.organizacaoId, profissionalUid, uid });
-      return vaga.titulo;
+      transaction.update(candidaturaRef, { status: 'concluida', concluidaPor: uid, concluidaEm: agora, excecaoConclusao: excecao, atualizadoEm: agora });
+      auditar(transaction, { tipo: excecao ? 'contratacao_concluida_com_excecao' : 'contratacao_concluida', vagaId, organizacaoId: vaga.organizacaoId, profissionalUid, uid, ...(excecao ? { excecao } : {}) });
+      return { titulo: vaga.titulo, excecao };
     });
-    await avisar(profissionalUid, 'Serviço concluído', `A empresa encerrou "${titulo}". Avalie como foi.`, { tipo: 'contratacao_concluida', vagaId });
+    await avisar(profissionalUid, 'Serviço concluído',
+      titulo.excecao
+        ? `A empresa encerrou "${titulo.titulo}" com ${titulo.excecao.diasComprovados} de ${titulo.excecao.diasPrevistos} dia(s). Motivo: ${titulo.excecao.justificativa}`
+        : `A empresa encerrou "${titulo.titulo}". Avalie como foi.`,
+      { tipo: 'contratacao_concluida', vagaId });
     return { success: true };
   });
 

@@ -47,7 +47,7 @@ function Linha({ item, podeGerir, aoMudar }: { item: ItemContrato; podeGerir: bo
         {aberto ? 'Fechar' : item.status === 'cancelado' ? 'Ver presença registrada' : 'Ver presença e avaliação'}
       </button>
       {aberto && (
-        <ContratoNaEmpresa vagaId={item.vagaId} uid={item.profissionalUid} nome={item.profissionalNome} status={item.status}
+        <ContratoNaEmpresa tipo={item.tipo} vagaId={item.vagaId} uid={item.profissionalUid} nome={item.profissionalNome} status={item.status}
           contrato={item.contrato} podeGerir={podeGerir} aoMudar={aoMudar} />
       )}
     </li>

@@ -325,8 +325,9 @@ describe('feed de vagas de motorista', () => {
     abrir('/vagas/motorista');
     const item = await screen.findByRole('listitem', { name: 'Candidatura Motorista de carreta SP-PR' });
     expect(await within(item).findByText('Rua do CD, 100')).toBeTruthy();
-    fireEvent.click(within(item).getByRole('button', { name: 'Confirmar' }));
-    await waitFor(() => expect(estado.vagas.responderCandidatura).toHaveBeenCalledWith('vaga_1', 'confirmar'));
+    // CONT-1: confirmar é assinar o contrato digital, em "Meu contrato".
+    expect(within(item).queryByRole('button', { name: 'Confirmar' })).toBeNull();
+    expect(within(item).getByRole('link', { name: 'Ler e assinar o contrato' }).getAttribute('href')).toBe('/vagas/motorista/contrato/vaga_1');
 
     const item2 = await screen.findByRole('listitem', { name: 'Candidatura Motorista de carreta SP-PR' });
     fireEvent.click(within(item2).getByRole('button', { name: 'Desistir' }));

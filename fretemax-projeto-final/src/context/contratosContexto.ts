@@ -7,7 +7,7 @@
 // =========================================================
 
 import { createContext, useContext } from 'react';
-import type { ItemContrato, PresencaDoDia, ResumoContrato, TipoPresenca, VagaDoContrato } from '../lib/contrato';
+import type { ContratoDigitalResumo, ItemContrato, PresencaDoDia, ResumoContrato, TermosContrato, TipoPresenca, VagaDoContrato } from '../lib/contrato';
 
 export type TipoVagaContrato = 'ajudante' | 'motorista';
 
@@ -33,9 +33,46 @@ export interface DetalheContrato {
   presencas: PresencaDoDia[];
 }
 
+export type { TermosContrato };
+
 export interface EvidenciasPresenca {
   posicao?: { lat: number; lng: number; precisao: number | null };
   foto?: { contentType: 'image/jpeg' | 'image/png'; conteudoBase64: string };
+}
+
+/** CONT-1: assinatura registrada (as partes não veem IP nem navegador; a Torre vê). */
+export interface AssinaturaContrato {
+  papel: 'empresa' | 'profissional';
+  nome: string | null;
+  em: number | null;
+  hash: string;
+  termo: string;
+}
+
+export interface DiferencaAditivo { campo: string; rotulo: string; de: string; para: string }
+
+export interface VersaoContrato {
+  versao: number;
+  hash: string;
+  situacao: 'em_assinatura' | 'assinada' | 'substituida' | 'recusada' | 'expirada';
+  assinaturas: { empresa: AssinaturaContrato | null; profissional: AssinaturaContrato | null };
+  aditivo: { diferencas: DiferencaAditivo[]; justificativa: string } | null;
+}
+
+export interface ContratoDigitalLido {
+  contrato: (ContratoDigitalResumo & { termoAceite: string }) | null;
+  versoes: VersaoContrato[];
+  /** O PDF da versão pedida (a mais nova, se nenhuma for pedida). */
+  pdf: { versao: number; conteudoBase64: string; integro: boolean } | null;
+}
+
+/** Mudanças de um aditivo (só os campos que mudam) e o motivo. */
+export interface PropostaAditivo {
+  valorDiaria?: number;
+  fim?: string;
+  horario?: { inicio: string; fim: string };
+  endereco?: string;
+  justificativa: string;
 }
 
 export interface ServicosContratos {
@@ -46,7 +83,16 @@ export interface ServicosContratos {
   listarPresencas: (vagaId: string, uid: string) => Promise<PresencaDoDia[]>;
   /** Foto de um registro, pronta para <img src>. */
   lerFotoPresenca: (vagaId: string, uid: string, data: string, tipo: TipoPresenca) => Promise<string>;
-  concluir: (vagaId: string, uid: string) => Promise<void>;
+  /** CONT-1: com dias faltando, `excecao.justificativa` é obrigatória (o servidor confere). */
+  concluir: (vagaId: string, uid: string, excecao?: { justificativa: string }) => Promise<void>;
+  /** CONT-1: sem `uid`, o próprio contrato; com `uid`, o de um contratado da empresa. */
+  lerContratoDigital: (vagaId: string, uid?: string, versao?: number) => Promise<ContratoDigitalLido>;
+  /** CONT-1: "Li, concordo e assino digitalmente" (ou recusar). `uid` só quando é a empresa. */
+  assinarContratoDigital: (p: { vagaId: string; uid?: string; versao: number; hash: string; decisao: 'assinar' | 'recusar' }) => Promise<string>;
+  /** CONT-1: gera a versão 1 se a geração automática da seleção falhou. */
+  gerarContratoDigital: (vagaId: string, uid: string) => Promise<void>;
+  /** CONT-1: aditivo (a empresa assina ao propor). */
+  proporAditivo: (vagaId: string, uid: string, proposta: PropostaAditivo) => Promise<DiferencaAditivo[]>;
   /** Sem `uid`: o profissional avalia a empresa. Com `uid`: a empresa avalia o profissional. */
   avaliar: (vagaId: string, avaliacao: { nota: number; comentario: string }, uid?: string) => Promise<void>;
   /** E4-2: contratos da própria pessoa (as duas modalidades). */
@@ -67,6 +113,10 @@ export const ContratosContexto = createContext<ServicosContratos>({
   listarPresencas: indisponivel,
   lerFotoPresenca: indisponivel,
   concluir: indisponivel,
+  lerContratoDigital: indisponivel,
+  assinarContratoDigital: indisponivel,
+  gerarContratoDigital: indisponivel,
+  proporAditivo: indisponivel,
   avaliar: indisponivel,
   listarMeusContratos: indisponivel,
   listarContratosDaEmpresa: indisponivel,

@@ -191,7 +191,7 @@ function MinhaCandidatura({ c, ocupado, aoResponder }: { c: CandidaturaAjudante;
         </div>
         <Selo tom={tom}>{NOME_STATUS_CANDIDATURA[c.status]}</Selo>
       </div>
-      {c.status === 'selecionada' && <Aviso tom="ok">A empresa escolheu você. Confirme que vai trabalhar nesse serviço.</Aviso>}
+      {c.status === 'selecionada' && <Aviso tom="ok">A empresa escolheu você. Leia e assine o contrato digital para confirmar.</Aviso>}
       {selecionado && local && (
         <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800">
           Apresentar-se em: <strong>{local.endereco}</strong>{local.contato ? ` · Contato: ${local.contato}` : ''}
@@ -205,7 +205,7 @@ function MinhaCandidatura({ c, ocupado, aoResponder }: { c: CandidaturaAjudante;
       {jaComecou && c.status === 'confirmada' && <p className="text-xs text-slate-600">Você já começou este serviço. Para encerrar antes do fim, fale com a empresa.</p>}
       {CANDIDATURA_ATIVA.includes(c.status) && !jaComecou && (
         <div className="flex flex-col gap-2 sm:flex-row">
-          {c.status === 'selecionada' && <button type="button" disabled={ocupado} onClick={() => aoResponder('confirmar')} className={estiloBotao.principal}>Confirmar</button>}
+          {c.status === 'selecionada' && <Link to={`/vagas/ajudante/contrato/${c.vagaId}`} className={estiloBotao.principal}>Ler e assinar o contrato</Link>}
           {!confirmarSaida && <button type="button" disabled={ocupado} onClick={() => setConfirmarSaida(true)} className={estiloBotao.perigo}>Desistir</button>}
           {confirmarSaida && (
             <>
