@@ -4,6 +4,19 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 
 ## Última atualização: 26/12/2026, diagnóstico e plano único
 
+**Merge do PR #4, que conclui o Grupo 1 (27/12/2026)**: `main` em `47855b4`.
+- **Vercel:** READY.
+- **Functions:** 32 atualizadas, nenhuma excluída.
+- **Endpoints:** `/api/pagamento` e `/api/reembolso` recusam sem login (401) e com token falso (401). Nenhuma cobrança nem reembolso foi feito.
+- **Testes na `main`:** unitários 22/22, regras 52/52, funções 26/26, integração 21/21, type-check e build ok.
+- **Torre e QA:** iguais nas quatro camadas (Functions, `/api`, app e regras): claim `admin`/`isQA` **ou** o identificador antigo durante a transição. A Torre atual, que não tem o claim, continua entrando pelo identificador antigo, como antes. Nenhum claim foi concedido.
+- **A1, A2 e A3 continuam em produção**, como já estavam antes. Os testes `it.fails` confirmam que o defeito ainda existe; a correção vem no PR #11 (Grupo 2).
+- **Pendente:**
+  - publicar as regras, com aprovação específica (hoje o app não lê o Firestore);
+  - conceder `admin` à Torre e `isQA` ao QA, com aprovação;
+  - homologar com aparelho;
+  - Grupo 2, com autorização.
+
 **Homologação do PR #3 no emulador (27/12/2026)**: cenário único, sobre a `main` em `c8e850a`, com dados fictícios. 3 de 3 passaram.
 
 | Item | Resultado |
