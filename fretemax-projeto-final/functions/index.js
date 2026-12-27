@@ -3202,3 +3202,11 @@ Object.assign(exports, require('./modulos/fretes-frota')({
   // Designação da viagem: aviso no aparelho do motorista (melhor esforço).
   enviarPush: sendPushInternal,
 }));
+
+// Fase E3 (T9): vagas de ajudante (mercado de Serviços, contratação por período).
+// Cadastro do ajudante = perfil de prestador (etapa 1.4). Sem valores cobrados.
+Object.assign(exports, require('./modulos/vagas-ajudante')({
+  functions, db, FieldValue, runtimeOpts,
+  // Avisos de seleção e cancelamento: aparelhos da conta (melhor esforço).
+  enviarPush: sendPushInternal,
+}));

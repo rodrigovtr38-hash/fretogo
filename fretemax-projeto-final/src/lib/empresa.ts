@@ -15,7 +15,7 @@ import {
   temPermissaoOrganizacao,
   type PapelOrganizacao,
 } from './permissoesOrganizacao';
-import { capacidadesDaOrganizacao, type Capacidades } from './capacidades';
+import { INFO_CAPACIDADE, capacidadesDaOrganizacao, type Capacidade, type Capacidades } from './capacidades';
 
 export interface EnderecoOrganizacao {
   cep: string | null;
@@ -167,10 +167,61 @@ export function formatarTelefone(telefone: string | null): string {
 }
 
 // ---------------------------------------------------------
+// Publicar oportunidade (fase E3, T9)
+// ---------------------------------------------------------
+export interface OpcaoDePublicacao {
+  id: 'frete' | 'motorista' | 'ajudantes';
+  titulo: string;
+  descricao: string;
+  /** Quem recebe a oportunidade (cada modalidade vai para um feed só). */
+  publico: string;
+  /** Rota do formulário; null quando a pessoa não pode usar a opção. */
+  destino: string | null;
+  /** Por que não pode (null quando pode). */
+  motivo: string | null;
+  /** Quem pode editar a empresa ativa a opção nos dados. */
+  podeAtivar: boolean;
+}
+
+/**
+ * As três modalidades de contratação, cada uma com o formulário próprio:
+ * frete (fluxo atual do /cliente, pagamento pelo Mercado Pago), motorista sem
+ * veículo (vagas da T5) e ajudantes (vagas da T9).
+ */
+export function opcoesDePublicacao(org: Pick<DadosOrganizacao, 'id' | 'capacidades' | 'meuPapel' | 'meuStatus'>): OpcaoDePublicacao[] {
+  const ativo = org.meuStatus === 'ativo';
+  const publica = ativo && temPermissaoOrganizacao(org.meuPapel, 'operacoes.publicar');
+  const podeAtivar = ativo && temPermissaoOrganizacao(org.meuPapel, 'org.editar');
+  const c = org.capacidades;
+  const opcao = (
+    id: OpcaoDePublicacao['id'], titulo: string, descricao: string, publico: string, chave: Capacidade, destino: string,
+  ): OpcaoDePublicacao => {
+    const capacidade = c[chave] === true;
+    const nomeCapacidade = INFO_CAPACIDADE[chave].titulo;
+    const motivo = !ativo
+      ? 'Seu acesso a esta empresa não está ativo.'
+      : !capacidade
+        ? `A empresa não tem ativada a opção "${nomeCapacidade}".`
+        : !publica
+          ? 'Seu papel nesta empresa não permite publicar.'
+          : null;
+    return { id, titulo, descricao, publico, destino: motivo ? null : destino, motivo, podeAtivar: !capacidade && podeAtivar };
+  };
+  return [
+    opcao('frete', 'Publicar frete', 'Transportar uma carga de um lugar a outro. Preço por viagem e pagamento pelo Mercado Pago, como hoje.',
+      'Transportadores com veículo próprio e empresas com frota.', 'contrataFrete', `/cliente?org=${org.id}`),
+    opcao('motorista', 'Contratar motorista sem veículo', 'Motorista com a CNH certa para dirigir o veículo da empresa, por dia ou período.',
+      'Motoristas sem veículo com a CNH aprovada pela Torre.', 'contrataMotorista', `/empresa/${org.id}/vagas`),
+    opcao('ajudantes', 'Solicitar ajudantes', 'Equipe para carga, descarga, conferência e separação, por diária, com datas e turno.',
+      'Ajudantes com cadastro aprovado, na região e livres no turno.', 'contrataAjudante', `/empresa/${org.id}/ajudantes`),
+  ];
+}
+
+// ---------------------------------------------------------
 // Painel
 // ---------------------------------------------------------
 export interface CartaoPainel {
-  id: 'publicar_frete' | 'contratar_motorista' | 'solicitar_ajudantes' | 'oportunidades' | 'minha_frota' | 'motoristas_frota' | 'fretes_frota' | 'prestar_servicos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
+  id: 'publicar_oportunidade' | 'publicar_frete' | 'contratar_motorista' | 'solicitar_ajudantes' | 'oportunidades' | 'minha_frota' | 'motoristas_frota' | 'fretes_frota' | 'prestar_servicos' | 'equipe' | 'financeiro' | 'minha_empresa' | 'configuracoes';
   titulo: string;
   descricao: string;
   /** Rota interna; null quando ainda não existe (em breve). */
@@ -190,6 +241,15 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'capacidades'
   const c = org.capacidades;
   const cartoes: CartaoPainel[] = [];
 
+  // Fase E3 (T9): entrada única para as três modalidades de contratação.
+  if (publica && (c.contrataFrete || c.contrataMotorista || c.contrataAjudante)) {
+    cartoes.push({
+      id: 'publicar_oportunidade',
+      titulo: 'Publicar oportunidade',
+      descricao: 'Escolha o que a empresa precisa: frete, motorista para o seu veículo ou ajudantes.',
+      destino: `/empresa/${org.id}/publicar`,
+    });
+  }
   if (publica && c.contrataFrete) {
     cartoes.push({
       id: 'publicar_frete',
@@ -210,8 +270,8 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'capacidades'
     cartoes.push({
       id: 'solicitar_ajudantes',
       titulo: 'Solicitar ajudantes',
-      descricao: 'Peça ajudantes e equipes para carga, descarga e outras operações.',
-      destino: null,
+      descricao: 'Ajudantes e equipes para carga, descarga e conferência, por diária.',
+      destino: `/empresa/${org.id}/ajudantes`,
     });
   }
   // Etapa 1.5: os fretes da empresa contratante têm lista própria; qualquer

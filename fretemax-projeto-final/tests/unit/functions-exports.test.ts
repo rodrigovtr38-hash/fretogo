@@ -94,7 +94,16 @@ const EXPORTS_FRETES_FROTA = [
   'listarFretesParaFrota',
 ];
 
-const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA, ...EXPORTS_VAGAS, ...EXPORTS_FRETES_FROTA].sort();
+// Fase E3 (T9): vagas de ajudante (functions/modulos/vagas-ajudante.js).
+const EXPORTS_VAGAS_AJUDANTE = [
+  'cancelarVagaAjudante',
+  'candidatarVagaAjudante',
+  'decidirCandidaturaAjudante',
+  'publicarVagaAjudante',
+  'responderCandidaturaAjudante',
+];
+
+const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA, ...EXPORTS_VAGAS, ...EXPORTS_FRETES_FROTA, ...EXPORTS_VAGAS_AJUDANTE].sort();
 
 describe('Cloud Functions: contrato de exports', () => {
   let modulo: Record<string, unknown>;
@@ -110,7 +119,7 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 59 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota)', () => {
+  it('exporta exatamente as 64 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota + 5 das vagas de ajudante)', () => {
     expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
   });

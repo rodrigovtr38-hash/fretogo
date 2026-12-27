@@ -82,3 +82,12 @@ Tudo gravado só pelas Functions de `functions/modulos/vagas.js`. Sem valores ne
 | `vagas/{id}/privado/local` | `endereco`, `contato` (só empresa e selecionado) |
 | `candidaturas/{vagaId}_{uid}` | `vagaId`, `organizacaoId`, `profissionalUid`, `tipo`, `status`, `perfil` (resumo: nome, CNH, EAR, experiência, região, apresentação; nunca CPF nem documento), `vaga` (resumo para a lista do motorista), `decididoPor`, `decididoEm` |
 
+## Implementado na T9 (PR #34)
+Tudo gravado só pelas Functions de `functions/modulos/vagas-ajudante.js`. Remuneração só informativa; nenhuma cobrança (E5). Regras sem mudança.
+
+| Coleção | Campos |
+|---|---|
+| `prestadores/{uid}` (etapa 1.4, sem mudança) | cadastro do ajudante: `funcoes`, `regiao {cidade, uf, lat, lng}`, `raioKm`, `disponibilidade {seg..dom: [{inicio, fim}]}`, `preferencias`, `vinculo`, `verificacao.status` |
+| `vagas/{id}` (tipo `ajudante`) | `atividadeExigida: 'prestador'`, `organizacaoId`, `organizacaoNome`, `status`, `titulo`, `descricao`, `funcoes`, `quantidade`, `selecionados`, `candidatos`, `cidade`, `uf`, `localAproximado {lat, lng}` (2 casas), `inicio`, `fim`, `diasDaSemana`, `dias` (dias de trabalho), `turno {inicio, fim}`, `alimentacao` (`fornecida`, `vale_refeicao`, `nao_fornecida`), `transporte` (`fornecido`, `vale_transporte`, `nao_fornecido`), `epis`, `episFornecidos`, `requisitos`, `remuneracao {forma 'diaria', valorDiaria, porProfissional, totalEstimado, cobranca 'nenhuma'}`, autor e datas |
+| `vagas/{id}/privado/local` | `endereco`, `contato`, `local {lat, lng}` exato (só empresa e selecionado) |
+| `candidaturas/{vagaId}_{uid}` (tipo `ajudante`) | `perfil` (resumo: nome, atividades em comum, cidade, UF, `distanciaKm`, transporte, alimentação, `porEmpresa`; nunca CPF nem documento), `vaga` (resumo com turno, dias e diária), `status`, `decididoPor`, `decididoEm` |

@@ -190,8 +190,8 @@ describe('regras do perfil do prestador', () => {
     expect(acoes(contaPronta()).find(a => a.id === 'quero_servicos')).toMatchObject({ destino: '/perfil/prestador', situacao: 'disponivel' });
     const habilitado = contaPronta({ usuario: { nome: 'Carla', telefone: null, prestador: { habilitada: true, status: 'pendente' } } });
     expect(acoes(habilitado).find(a => a.id === 'perfil_prestador')).toMatchObject({ destino: '/perfil/prestador' });
-    // O feed de serviços continua "em breve": não há link para o que não existe.
-    expect(acoes(habilitado).find(a => a.id === 'encontrar_servicos')).toMatchObject({ destino: null, situacao: 'em_breve' });
+    // Fase E3 (T9): o feed de serviços para ajudante já existe.
+    expect(acoes(habilitado).find(a => a.id === 'encontrar_servicos')).toMatchObject({ destino: '/vagas/ajudante', situacao: 'disponivel' });
   });
 });
 

@@ -88,21 +88,21 @@ describe('área inicial: opções por atividade', () => {
     expect(opcoesDoInicio(rejeitado).find(g => g.id === 'fretes_motorista')?.aviso).toMatch(/não foi aprovado/);
   });
 
-  it('prestador habilitado: Encontrar serviços aparece, ainda sem feed', () => {
+  it('prestador habilitado: Encontrar serviços leva ao feed de ajudante (T9)', () => {
     const c = conta({ usuario: { nome: 'Ana', telefone: '11988887777', prestador: { habilitada: true, status: 'pendente' } } });
     expect(ids(c)).toContain('servicos_prestador');
-    expect(acao(c, 'encontrar_servicos')).toMatchObject({ destino: null, situacao: 'em_breve' });
+    expect(acao(c, 'encontrar_servicos')).toMatchObject({ destino: '/vagas/ajudante', situacao: 'disponivel' });
     expect(acao(c, 'perfil_prestador')).toMatchObject({ destino: '/perfil/prestador', situacao: 'disponivel' });
     expect(acao(c, 'quero_servicos')).toBeUndefined();
   });
 
-  it('empresa com Fretes e Serviços: dono publica frete e abre a área da empresa; serviços em breve', () => {
+  it('empresa com Fretes e Serviços: dono publica frete, solicita ajudantes e abre a área da empresa', () => {
     const c = conta({ organizacoes: [org()] });
     expect(ids(c)).toContain('empresa:org_a');
     expect(ids(c)).not.toContain('contratar_frete');
     // Etapa 1.5: o link já leva a empresa escolhida no formulário do /cliente.
     expect(acao(c, 'publicar_frete:org_a')).toMatchObject({ destino: '/cliente?org=org_a', situacao: 'disponivel' });
-    expect(acao(c, 'solicitar_servicos:org_a')).toMatchObject({ situacao: 'em_breve' });
+    expect(acao(c, 'solicitar_servicos:org_a')).toMatchObject({ destino: '/empresa/org_a/ajudantes', situacao: 'disponivel' });
     expect(acao(c, 'area_empresa:org_a')).toMatchObject({ destino: '/empresa/org_a', situacao: 'disponivel' });
   });
 

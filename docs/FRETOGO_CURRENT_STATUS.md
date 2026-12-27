@@ -2,7 +2,115 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 23/12/2026, fase E3 (T6 concluída)
+## Última atualização: 26/12/2026, diagnóstico e plano único
+
+**Merge do PR #5, etapa 1.1, primeiro do Grupo 2 (27/12/2026)**: `main` em `fe63d59`.
+- **Functions:** 40 publicadas (8 novas: `registrarUsuario`, `criarOrganizacao`, `atualizarOrganizacao`, `adicionarMembroOrganizacao`, `alterarMembroOrganizacao`, `salvarPerfilPrestador`, `solicitarVerificacao`, `decidirVerificacao`), nenhuma excluída.
+- **Vercel:** READY.
+- **Testes:** unitários 37/37, regras 62/62, funções 26/26, integração 39/39, type-check e build ok.
+- **Regras:** o `firestore.rules` da `main` ganhou `usuarios`, `organizacoes` (+ `membros`), `organizacoes_documentos`, `prestadores`, `verificacoes` e `auditoria_cadastro`, todas fechadas para gravação pelo app. Nada foi publicado; em produção continua o bloqueio total. As funções novas gravam pelo servidor e funcionam mesmo com o bloqueio. Ler `usuarios/{uid}` pelo app (necessário no `/inicio` do PR #6) só funciona depois da publicação; até lá, o app trata a conta como `indisponivel` e mostra os atalhos antigos.
+- **Telas:** o PR #5 não tem telas (camada de dados). As primeiras telas do Grupo 2 vêm no PR #6 (`/entrar` e `/inicio`).
+- **Próximo:** PR #6, com autorização.
+
+**Diagnóstico pós-Grupo 1 (27/12/2026):** auditoria das regras, telas da PX × FRETOGO e sequência até o lançamento estão no `FRETOGO_PLANO_UNICO.md`, §1.5 a §1.7.
+- **Próximo passo exato:** com a aprovação do responsável, R0 (publicar as regras da `main`) e o Grupo 2, um PR por vez, começando pelo #5.
+- Nenhuma regra foi publicada, nenhuma permissão foi concedida e não houve merge desde o #4.
+
+**Merge do PR #4, que conclui o Grupo 1 (27/12/2026)**: `main` em `47855b4`.
+- **Vercel:** READY.
+- **Functions:** 32 atualizadas, nenhuma excluída.
+- **Endpoints:** `/api/pagamento` e `/api/reembolso` recusam sem login (401) e com token falso (401). Nenhuma cobrança nem reembolso foi feito.
+- **Testes na `main`:** unitários 22/22, regras 52/52, funções 26/26, integração 21/21, type-check e build ok.
+- **Torre e QA:** iguais nas quatro camadas (Functions, `/api`, app e regras): claim `admin`/`isQA` **ou** o identificador antigo durante a transição. A Torre atual, que não tem o claim, continua entrando pelo identificador antigo, como antes. Nenhum claim foi concedido.
+- **A1, A2 e A3 continuam em produção**, como já estavam antes. Os testes `it.fails` confirmam que o defeito ainda existe; a correção vem no PR #11 (Grupo 2).
+- **Pendente:**
+  - publicar as regras, com aprovação específica (hoje o app não lê o Firestore);
+  - conceder `admin` à Torre e `isQA` ao QA, com aprovação;
+  - homologar com aparelho;
+  - Grupo 2, com autorização.
+
+**Homologação do PR #3 no emulador (27/12/2026)**: cenário único, sobre a `main` em `c8e850a`, com dados fictícios. 3 de 3 passaram.
+
+| Item | Resultado |
+|---|---|
+| Publicação | `criarFreteB2B` cria o frete em `aguardando_pagamento` (o pagamento aprovado foi simulado no emulador) |
+| PIN | PIN de coleta de 4 dígitos e 2 PINs de entrega em `secrets/pins`, fora do documento público |
+| Categoria e peso | Moto em frete de carro: recusado (`categoria_incompativel`). Carro com 5.000 kg: recusado (`peso_excedido`). Carro com 50 kg: aceito, e o PIN é mantido |
+| PIN de coleta | Não pula para o transporte sem PIN. PIN antes da foto: recusado. Outro motorista: recusado. PIN errado: "Restam 2 tentativas". PIN certo: `em_transporte`, tentativas zeradas, PIN consumido |
+| Ofertas vencidas | Vencida → `sem_motorista`; ainda válida e já aceita continuam iguais |
+| Exceções da Torre | Sem foto, ou pedida por outro motorista: recusada. Do motorista da viagem: fica pendente, e o status não muda. Aprovação por quem não é Torre: recusada. Pela Torre: `em_transporte`. Três PINs errados bloqueiam a viagem, inclusive o PIN certo, e só a Torre desbloqueia |
+
+**Falta homologar fora do emulador:**
+- o pagamento real de ponta a ponta (webhook do Mercado Pago);
+- o app do motorista e do cliente no celular (telas, GPS, câmera e upload da foto no Storage);
+- o despacho automático por gatilho;
+- o watchdog agendado em produção;
+- tudo isso depende de regras do Firestore que deixem o app ler e gravar.
+
+**⚠ Regras em produção:** com as regras publicadas bloqueando tudo, as telas que leem o Firestore direto (feed do motorista, acompanhamento do cliente, chat, Torre) não funcionam para ninguém, embora as funções do servidor continuem rodando. O caminho é publicar o `firestore.rules` da `main` (PR #2, já mesclado), o que depende da sua aprovação específica.
+
+**Merge do PR #3 (27/12/2026)**: `main` em `c8e850a`.
+- **Functions:** as 32 foram publicadas com as correções da etapa 0.3, sem exclusão.
+- **Vercel:** READY; `/`, `/cliente`, `/motorista` e `/admin` carregam.
+- **Testes na `main`:** funções 24/24, unitários 15/15, regras 46/46, type-check e build ok.
+- **Falta validar em produção** (responsável, com conta de QA):
+  - um frete de teste nasce com PIN de coleta;
+  - o motorista aceita só na própria categoria e dentro do peso;
+  - um pedido "sem PIN" fica esperando a Torre;
+  - o log da função `watchdogOfertasExpiradas` no Console roda a cada minuto sem erro de índice.
+- **Regras:** não publicadas.
+- **Próximo:** PR #4, com a sua autorização.
+
+**Merge do PR #2 (27/12/2026)**: `main` em `8116b25`.
+- **Vercel:** produção READY.
+- **Functions:** nenhuma mudou.
+- **Regras do Firestore:** **não publicadas**. As regras novas (F1, F4, F5) estão só no código, e a publicação espera aprovação específica.
+- **Firestore em produção:** sem login, recusa leitura (403). O sinal F-REGRAS da auditoria de 26/12 não se repetiu numa leitura de lista.
+- **Testes na `main`:** type-check sem erro novo, build ok, unitários 2/2, regras 46/46.
+- **Próximo:** PR #3, com a sua autorização.
+
+**Merge do PR #35 (27/12/2026)**: `main` em `9aa6171`.
+- **Cloud Functions:** publicadas pela primeira vez desde 12/10, com as 32 funções no Node 22 e nenhuma exclusão.
+- **Vercel:** produção READY.
+- **Domínio:** `/`, `/cliente`, `/motorista`, `/admin`, o manifesto e o `sw.js` respondem 200, e as telas carregam sem erro de código.
+- **Próximo:** PR #2 (trocar a base para `main` e mesclar), com a sua autorização. As regras continuam sem publicar.
+
+**Merge do PR #1 (26/12/2026)**: mesclado na `main` com merge commit, `c3477a2`.
+- **Vercel:** produção READY, com as páginas `/`, `/cliente`, `/motorista` e `/admin` funcionando.
+- **Cloud Functions:** o deploy **falhou antes de enviar qualquer função**, com o erro "Runtime Node.js 20 was decommissioned on 2026-10-30". Produção segue com as funções de 12/10.
+- **Correção:** PR #35 (Node 22), a mesclar antes do #3. Até lá, nenhum deploy de funções passa, nem de mudanças na `main` antiga.
+- **Próximo:** PR #2 (só regras no código e o selo do chat; não depende das funções) ou PR #35, conforme a sua autorização.
+
+**Verificações do Grupo 1 (responsável, 26/12/2026)**: categorias OK (16 aprovados, nenhum impedido), Torre sem `admin` mas coberta pelo acesso antigo do PR #4, índice do watchdog ativo, regras publicadas bloqueando, com o texto ainda a comparar. **O Grupo 1 está liberado tecnicamente; os merges esperam a sua ordem.** Visão por perfil e plano com validações: `FRETOGO_PLANO_UNICO.md` §1.2 a §1.4.
+
+**Auditoria da Vercel pela API (26/12/2026)**: projeto `fretogo`, produção = `main`, último deploy de produção `2fb04e7` (12/10), domínios verificados, 34 Previews (33 READY). Achados V1 a V4 e o sinal F-REGRAS em `FRETOGO_PLANO_UNICO.md` §1.1. As consultas do Grupo 1 continuam pendentes (sem login do Google nesta sessão); nenhum merge foi feito.
+
+**Leia primeiro `docs/FRETOGO_PLANO_UNICO.md`.** Situação conferida: a `main` continua em `2fb04e7`, os 34 PRs seguem abertos, sem conflito, com CI verde (o #20 falha na Vercel de propósito), e o domínio ainda serve o build antigo. Termos da PX reconferidos sem mudança; a Fretebras bloqueou a leitura automatizada. A E4 não começou. **Próximo passo exato**: sua autorização para o Grupo 1 (#1 a #4) ou para iniciar a E4 nas branches.
+
+## 23/12/2026, fase E3 (T9 concluída; E3 completa)
+
+**Diagnóstico do domínio oficial (23/12/2026, antes da E4; detalhes em `docs/integracao.md`, seção 0)**
+- `www.fretogo.com.br` mostra a versão antiga porque nenhum dos 34 PRs foi mesclado. A produção da Vercel é a `main`, no commit `2fb04e7` (12/10/2026).
+- O domínio está no projeto certo (`fretogo`, Root Directory `fretemax-projeto-final`) e `fretogo.com.br` redireciona para `www`. O repositório tem uma aplicação só.
+- A versão nova é a `28201b2` (PR #34), com Preview pronto. O processo para no merge para a `main`, que depende da autorização do responsável, na ordem dos grupos da `integracao.md`, seção 5 (agora com os Grupos 6 e 7 para os PRs #24 a #34).
+- As 32 Functions da produção continuam entre as 64 da versão nova.
+- A E4 não começou.
+
+**T9 (PR #34, empilhado sobre o #33)**: vagas de ajudante (mercado de Serviços) de ponta a ponta até a seleção e a tela "Publicar oportunidade" com as três modalidades (I6 resolvida).
+- Cadastro do ajudante: o perfil de prestador da etapa 1.4 (`/perfil/prestador`: atividades, região com coordenada, raio, disponibilidade por dia e horário, transporte, alimentação, autônomo ou por empresa prestadora, documentos e análise da Torre). Nada novo no cadastro; nada de motorista nem de frota foi tocado.
+- Servidor:
+  - `functions/lib/vagas-ajudante.js`: validação da vaga (título, atividades da lista de `FUNCOES_PRESTADOR`, 1 a 50 ajudantes, cidade/UF com coordenada, endereço e contato só no privado, datas até 1 ano, dias da semana, turno no mesmo dia, alimentação, transporte, EPIs e se a empresa fornece, requisitos, diária de R$ 30 a R$ 3.000) e `motivoDeInelegibilidadeAjudante` (cadastro aprovado pela Torre, alguma atividade em comum, dentro do raio declarado e disponível no turno em todos os dias da semana da vaga).
+  - Remuneração por diária só informativa: `remuneracao {forma 'diaria', valorDiaria, porProfissional, totalEstimado, cobranca 'nenhuma'}`. Sem taxa, cobrança nem pagamento (E5, CM3 a CM5); qualquer campo de taxa no pedido é recusado.
+  - `functions/modulos/vagas-ajudante.js` (5 Functions novas, exports de 59 para 64): `publicarVagaAjudante`, `cancelarVagaAjudante`, `candidatarVagaAjudante`, `decidirCandidaturaAjudante`, `responderCandidaturaAjudante`. Mesmo modelo da T5 (`vagas` com `tipo 'ajudante'` e `atividadeExigida 'prestador'`, `candidaturas/{vagaId}_{uid}`, estados de `contratacoes.js`), com `contrataAjudante` e `operacoes.publicar`. No público só a coordenada com 2 casas; a exata fica em `privado/local`. A empresa vê só o resumo do candidato (nome, atividades, cidade, distância, preferências, autônomo ou por empresa), nunca CPF nem documentos.
+  - As Functions de motorista não reconhecem vaga de ajudante e vice-versa (teste). `firestore.rules` não mudou: o feed já exige a atividade da pessoa.
+- Telas:
+  - `/empresa/:orgId/publicar` ("Publicar oportunidade"): três cartões (Publicar frete → `/cliente?org=`, Contratar motorista sem veículo → `/empresa/:id/vagas`, Solicitar ajudantes → `/empresa/:id/ajudantes`), cada um dizendo quem vê; sem a opção ou sem papel, aparece o motivo e, para quem edita a empresa, "Ativar nos dados da empresa". Regra em `opcoesDePublicacao` (`src/lib/empresa.ts`).
+  - `/empresa/:orgId/ajudantes` ("Solicitar ajudantes"): formulário próprio (atividades, quantidade, local com "Confirmar localização da cidade", datas, dias da semana, turno, alimentação, transporte, EPIs, requisitos, diária com resumo de dias, valor por ajudante e total da equipe, aviso de que a taxa vem depois), lista de serviços, candidatos, selecionar, não selecionar, cancelar com confirmação; financeiro só consulta.
+  - `/vagas/ajudante` (feed exclusivo do ajudante): diária, quanto recebe no período, distância, turno e dias, alimentação, transporte, EPIs; filtro por atividade e "só os que posso"; motivo quando não pode; "Tenho interesse"; minhas candidaturas; confirmar; desistir com confirmação; endereço depois da seleção.
+  - Painel: cartão novo "Publicar oportunidade" e "Solicitar ajudantes" deixou de ser "Em breve". `/inicio`: "Encontrar serviços" (prestador) e "Solicitar ajudantes" (empresa) passaram a funcionar.
+  - App: `src/lib/vagasAjudante.ts` (cópia das regras), `src/context/ajudantesContexto.ts` e `src/services/ajudantesService.ts`, separados dos de motorista.
+- Testes: integração 4 novos (110/110), unitários 15 novos (364/364; 9 antigos atualizados porque "Em breve" virou disponível e entrou o cartão novo), regras 1 novo (80/80), Functions 59/59, PWA 11/11, build ok, type-check sem erro novo. Controle negativo: desligar a conferência do raio faz 1 teste unitário e 1 de integração falharem.
+- Limitações: sem cobrança, taxa e pagamento (E5); sem contrato, check-in, conclusão e avaliação (E4); empresa prestadora ainda não indica a equipe dela para um serviço (`prestaServico`, "Prestar serviços" continua "Em breve"); a coordenada da cidade usa o Google Maps (mesma busca do perfil do prestador); push só se houver aparelho. As 5 Functions só chegam à produção depois do merge.
 
 **T6 (PR #33, empilhado sobre o #32)**: "Fretes para minha frota" (empresa com frota própria no mercado de Fretes) e conferência da arquitetura contra a visão completa (`arquitetura-mercados.md`, seção 5: incompatibilidades I1 a I7 e correções propostas).
 - Servidor:
@@ -76,7 +184,5 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 5. **Homologação**: criar o projeto Firebase de homologação e a credencial de teste do Mercado Pago (`FRETOGO_TEST_PLAN.md`), quando chegar a fase E5.
 
 ## Próximo passo exato
-Fase E3, tarefa T9: vagas de ajudante e "Publicar oportunidade". Branch nova a partir de `claude/e3-t6-fretes-frota`.
-- Vagas de ajudante reaproveitando `vagas`/`candidaturas` (tipo `ajudante`, `atividadeExigida = prestador`, capacidade `contrataAjudante`) e o perfil do prestador da etapa 1.4: publicar (funções, quantidade, datas, turno, local protegido), feed do ajudante filtrado por região, função e dias, candidatura e seleção. Sem valores nem taxas (E5).
-- Tela "Publicar oportunidade" com a escolha entre as três modalidades (frete, motorista, ajudantes), levando às rotas existentes (I6).
-- Depois da T9 a E3 fecha; segue a E4 (contrato, check-in, conclusão, avaliação; T6b para o motorista da frota executar com a CNH conferida).
+A E3 está completa (T3, T4, T5, T6, T9). Segue a **E4, ambiente profissional**, com branch nova a partir de `claude/e3-t9-vagas-ajudante`. Primeiro item: **contratação por período** para as vagas de motorista sem veículo e de ajudante: depois da confirmação, contrato com o resumo do que foi combinado, check-in e check-out com horário e local, conclusão confirmada pela empresa e avaliação dos dois lados (I7). Sem valores cobrados nem pagamento: isso fica na E5 e depende de CM3 a CM5.
+- Na mesma fase: T6b (o motorista da frota executa o frete com a CNH conferida, sem depender de `motoristas_cadastros`, I1) e a área `/profissional`, que junta as atividades da pessoa.

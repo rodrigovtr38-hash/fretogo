@@ -6,6 +6,7 @@
 // Etapa 1.3: entrega também as operações da área da empresa (/empresa).
 // Etapa 1.4: e as do perfil do prestador e do envio de documentos.
 // Fase E3 (T4): e as da frota (veículos e motoristas vinculados).
+// Fase E3 (T5 e T9): e as das vagas de motorista e das vagas de ajudante.
 // =========================================================
 
 import { Outlet } from 'react-router-dom';
@@ -18,6 +19,8 @@ import { FrotaContexto } from './frotaContexto';
 import { servicosFrotaFirebase } from '../services/frotaService';
 import { VagasContexto } from './vagasContexto';
 import { servicosVagasFirebase } from '../services/vagasService';
+import { AjudantesContexto } from './ajudantesContexto';
+import { servicosAjudantesFirebase } from '../services/ajudantesService';
 
 export default function ContaLayout() {
   return (
@@ -26,7 +29,9 @@ export default function ContaLayout() {
         <CadastroContexto.Provider value={servicosCadastroFirebase}>
           <FrotaContexto.Provider value={servicosFrotaFirebase}>
             <VagasContexto.Provider value={servicosVagasFirebase}>
-              <Outlet />
+              <AjudantesContexto.Provider value={servicosAjudantesFirebase}>
+                <Outlet />
+              </AjudantesContexto.Provider>
             </VagasContexto.Provider>
           </FrotaContexto.Provider>
         </CadastroContexto.Provider>

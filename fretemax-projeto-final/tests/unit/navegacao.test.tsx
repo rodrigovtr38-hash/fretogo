@@ -282,7 +282,8 @@ describe('área inicial', () => {
     // Só um "Publicar frete": o financeiro da RR Operações não publica.
     expect(screen.getAllByRole('link', { name: 'Publicar frete' })).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Abrir Torre de Controle' }).getAttribute('href')).toBe('/admin');
-    expect(screen.getByText('Encontrar serviços · em breve')).toBeTruthy();
+    // Fase E3 (T9): o feed de ajudante já existe.
+    expect(screen.getByRole('link', { name: 'Encontrar serviços' }).getAttribute('href')).toBe('/vagas/ajudante');
   });
 
   it('Publicar frete abre o fluxo atual do /cliente', async () => {

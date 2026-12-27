@@ -1,0 +1,415 @@
+// @vitest-environment jsdom
+// =========================================================
+// Fase E3 (T9): vagas de ajudante e "Publicar oportunidade".
+// - Cópia do app (src/lib/vagasAjudante.ts) × servidor
+//   (functions/lib/vagas-ajudante.js): listas, dias de trabalho, remuneração,
+//   elegibilidade e validação do formulário.
+// - Telas reais pelas rotas reais (AppRoutes), com conta e serviços simulados.
+//   O servidor de verdade é testado em tests/integracao/vagas-ajudante.test.ts.
+// =========================================================
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { createRequire } from 'module';
+import path from 'path';
+
+import { CONTA_ANONIMA, type ResumoConta } from '../../src/lib/conta';
+import { opcoesDePublicacao, type DadosOrganizacao } from '../../src/lib/empresa';
+import * as app from '../../src/lib/vagasAjudante';
+
+const require = createRequire(import.meta.url);
+const servidor = require(path.resolve(__dirname, '../../functions/lib/vagas-ajudante.js'));
+
+const estado = vi.hoisted(() => ({
+  conta: null as any,
+  empresa: { lerOrganizacao: vi.fn() } as Record<string, any>,
+  cadastro: { localizarCidade: vi.fn() } as Record<string, any>,
+  ajudantes: {
+    meuPerfilAjudante: vi.fn(),
+    feedVagasAjudante: vi.fn(),
+    minhasCandidaturasAjudante: vi.fn(),
+    lerLocalDaVagaAjudante: vi.fn(),
+    candidatar: vi.fn(),
+    responderCandidatura: vi.fn(),
+    listarVagasAjudanteDaEmpresa: vi.fn(),
+    publicarVaga: vi.fn(),
+    cancelarVaga: vi.fn(),
+    listarCandidaturasDaVaga: vi.fn(),
+    decidirCandidatura: vi.fn(),
+  },
+}));
+
+function marcador(nome: string) {
+  return function Marcador() { return <div data-testid="pagina">{nome}</div>; };
+}
+vi.mock('../../src/pages/Home', () => ({ default: marcador('home') }));
+vi.mock('../../src/pages/Cliente', () => ({ default: marcador('cliente') }));
+vi.mock('../../src/pages/Motorista', () => ({ default: marcador('motorista') }));
+vi.mock('../../src/pages/Admin', () => ({ default: marcador('admin') }));
+vi.mock('../../src/context/ContaLayout', async () => {
+  const { Outlet } = await import('react-router-dom');
+  const { ContaContexto } = await import('../../src/context/contaContexto');
+  const { EmpresaContexto } = await import('../../src/context/empresaContexto');
+  const { CadastroContexto } = await import('../../src/context/cadastroContexto');
+  const { AjudantesContexto } = await import('../../src/context/ajudantesContexto');
+  const nada = async () => undefined;
+  return {
+    default: function ContaLayoutSimulado() {
+      return (
+        <ContaContexto.Provider value={{ conta: estado.conta, entrar: nada, sair: nada, registrar: nada, recarregarOrganizacoes: nada }}>
+          <EmpresaContexto.Provider value={estado.empresa as any}>
+            <CadastroContexto.Provider value={estado.cadastro as any}>
+              <AjudantesContexto.Provider value={estado.ajudantes}>
+                <Outlet />
+              </AjudantesContexto.Provider>
+            </CadastroContexto.Provider>
+          </EmpresaContexto.Provider>
+        </ContaContexto.Provider>
+      );
+    },
+  };
+});
+
+import AppRoutes from '../../src/routes/AppRoutes';
+
+const abrir = (caminho: string) => render(<MemoryRouter initialEntries={[caminho]}><AppRoutes /></MemoryRouter>);
+const daquiA = (dias: number) => new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
+const TODOS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'] as const;
+
+const conta = (extra: Partial<ResumoConta> = {}): ResumoConta => ({
+  ...CONTA_ANONIMA, estado: 'pronto', uid: 'u_aj', email: 'aj@exemplo.test', nomeExibicao: 'Caio',
+  usuario: { nome: 'Caio', telefone: '11988887777', prestador: { habilitada: true, status: 'aprovado' } }, ...extra,
+} as ResumoConta);
+
+const perfil = (extra: Partial<app.PerfilAjudante> = {}): app.PerfilAjudante => ({
+  funcoes: ['carga_descarga', 'conferente'],
+  regiao: { cidade: 'Campinas', uf: 'SP', lat: -22.9, lng: -47.06 },
+  raioKm: 25,
+  disponibilidade: Object.fromEntries(TODOS.map(d => [d, [{ inicio: '06:00', fim: '18:00' }]])),
+  verificacao: { status: 'aprovada' },
+  ...extra,
+});
+
+const vaga = (extra: Partial<app.VagaAjudante> = {}): app.VagaAjudante => ({
+  id: 'vaga_1', organizacaoId: 'org_a', organizacaoNome: 'Logística A', titulo: 'Descarga no CD', descricao: 'Caixas de 20 kg.',
+  funcoes: ['carga_descarga'], quantidade: 3, selecionados: 1, candidatos: 2, cidade: 'Campinas', uf: 'SP',
+  localAproximado: { lat: -22.91, lng: -47.06 }, inicio: daquiA(3), fim: daquiA(9), diasDaSemana: [...TODOS], dias: 7,
+  turno: { inicio: '07:00', fim: '16:00' }, alimentacao: 'fornecida', transporte: 'vale_transporte', epis: ['bota'], episFornecidos: true,
+  requisitos: null, remuneracao: { forma: 'diaria', valorDiaria: 150, porProfissional: 1050, totalEstimado: 3150, cobranca: 'nenhuma' },
+  status: 'aberta', ...extra,
+});
+
+const candidatura = (extra: Partial<app.CandidaturaAjudante> = {}): app.CandidaturaAjudante => ({
+  id: 'vaga_1_u_aj', vagaId: 'vaga_1', organizacaoId: 'org_a', profissionalUid: 'u_aj', status: 'enviada',
+  perfil: { nome: 'Caio', funcoes: ['carga_descarga'], cidade: 'Campinas', uf: 'SP', distanciaKm: 1, transporte: 'publico', alimentacao: null, porEmpresa: false },
+  vaga: { titulo: 'Descarga no CD', organizacaoNome: 'Logística A', cidade: 'Campinas', uf: 'SP', inicio: daquiA(3), fim: daquiA(9), turno: { inicio: '07:00', fim: '16:00' }, diasDaSemana: [...TODOS], valorDiaria: 150 },
+  ...extra,
+});
+
+const CAP = { contrataFrete: true, contrataMotorista: true, contrataAjudante: true, prestaFrete: false, prestaServico: false };
+const org = (extra: Partial<DadosOrganizacao> = {}): DadosOrganizacao => ({
+  id: 'org_a', razaoSocial: 'Logística A Ltda', nomeFantasia: 'Logística A', tipoDocumento: 'CNPJ', documento: '11222333000181',
+  telefone: null, email: null, endereco: null, papeis: { contratante: true, prestadora: false }, modulos: { fretes: true, servicos: true },
+  capacidades: CAP, verificacao: { status: 'aprovada', motivo: null }, meuPapel: 'dono', meuStatus: 'ativo', ...extra,
+} as DadosOrganizacao);
+
+beforeEach(() => {
+  estado.conta = conta();
+  for (const grupo of [estado.empresa, estado.cadastro, estado.ajudantes]) for (const fn of Object.values(grupo)) (fn as any).mockReset();
+  estado.empresa.lerOrganizacao.mockResolvedValue(org());
+  estado.cadastro.localizarCidade.mockResolvedValue({ lat: -22.9071, lng: -47.0632 });
+  estado.ajudantes.meuPerfilAjudante.mockResolvedValue(perfil());
+  estado.ajudantes.feedVagasAjudante.mockResolvedValue([vaga()]);
+  estado.ajudantes.minhasCandidaturasAjudante.mockResolvedValue([]);
+  estado.ajudantes.lerLocalDaVagaAjudante.mockResolvedValue(null);
+  estado.ajudantes.listarVagasAjudanteDaEmpresa.mockResolvedValue([]);
+  estado.ajudantes.listarCandidaturasDaVaga.mockResolvedValue([]);
+});
+afterEach(cleanup);
+
+// ---------------------------------------------------------
+// Cópia servidor × app
+// ---------------------------------------------------------
+describe('servidor × app', () => {
+  it('mesmas listas e limites', () => {
+    expect([...app.ALIMENTACAO_VAGA]).toEqual([...servidor.ALIMENTACAO_VAGA]);
+    expect([...app.TRANSPORTE_VAGA]).toEqual([...servidor.TRANSPORTE_VAGA]);
+    expect([...app.EPIS]).toEqual([...servidor.EPIS]);
+    expect([app.LIMITE_QUANTIDADE, app.DIARIA_MINIMA, app.DIARIA_MAXIMA]).toEqual([servidor.LIMITE_QUANTIDADE, servidor.DIARIA_MINIMA, servidor.DIARIA_MAXIMA]);
+    for (const e of app.EPIS) expect(app.NOME_EPI[e]).toBeTruthy();
+  });
+
+  it('dias de trabalho, remuneração e distância iguais', () => {
+    const casos: Array<[string, string, string[]]> = [
+      ['2027-03-01', '2027-03-31', ['seg', 'qua', 'sex']],
+      ['2027-03-06', '2027-03-07', ['sab', 'dom']],
+      ['2027-03-01', '2027-03-01', ['ter']],
+      ['2027-01-01', '2027-12-31', [...TODOS]],
+    ];
+    for (const [i, f, d] of casos) expect(app.diasDeTrabalho(i, f, d)).toEqual(servidor.diasDeTrabalho(i, f, d));
+    for (const [diaria, dias, q] of [[150, 7, 3], [99.99, 13, 7], [30, 1, 1], [3000, 366, 50]]) {
+      expect(app.remuneracaoDaVaga(diaria, dias, q)).toEqual(servidor.remuneracaoDaVaga(diaria, dias, q));
+    }
+    expect(app.remuneracaoDaVaga(150, 7, 3)).toEqual({ forma: 'diaria', valorDiaria: 150, porProfissional: 1050, totalEstimado: 3150, cobranca: 'nenhuma' });
+    const a = { lat: -22.9, lng: -47.06 };
+    for (const b of [{ lat: -23.55, lng: -46.63 }, { lat: -22.91, lng: -47.06 }, { lat: -3.1, lng: -60.0 }]) expect(app.distanciaKm(a, b)).toBe(servidor.distanciaKm(a, b));
+  });
+
+  it('elegibilidade: a mesma resposta em todas as combinações', () => {
+    const perfis: Array<app.PerfilAjudante | null> = [
+      null,
+      perfil(),
+      perfil({ verificacao: { status: 'pendente' } }),
+      perfil({ verificacao: { status: 'recusada' } }),
+      perfil({ verificacao: { status: 'suspensa' } }),
+      perfil({ funcoes: ['empilhadeira'] }),
+      perfil({ regiao: { cidade: 'São Paulo', uf: 'SP', lat: -23.55, lng: -46.63 } }),
+      perfil({ regiao: { cidade: 'X', uf: 'SP', lat: null, lng: null } }),
+      perfil({ raioKm: 200, regiao: { cidade: 'São Paulo', uf: 'SP', lat: -23.55, lng: -46.63 } }),
+      perfil({ disponibilidade: { seg: [{ inicio: '08:00', fim: '17:00' }] } }),
+      perfil({ disponibilidade: Object.fromEntries(TODOS.map(d => [d, [{ inicio: '05:00', fim: '09:00' }, { inicio: '07:00', fim: '16:00' }]])) }),
+    ];
+    const vagas = [
+      vaga(),
+      vaga({ funcoes: ['conferente', 'separador'] }),
+      vaga({ diasDaSemana: ['seg'], turno: { inicio: '08:00', fim: '17:00' } }),
+      vaga({ localAproximado: null }),
+    ];
+    let aptos = 0;
+    for (const p of perfis) for (const v of vagas) {
+      const r = app.motivoDeInelegibilidadeAjudante(p, v);
+      expect(r, JSON.stringify([p, v.funcoes, v.diasDaSemana])).toBe(servidor.motivoDeInelegibilidadeAjudante(p, v));
+      if (r === null) aptos += 1;
+    }
+    expect(aptos).toBeGreaterThan(3); // a matriz cobre casos aptos e inaptos
+  });
+
+  it('o formulário preenchido passa pelo servidor e chega com os mesmos dias e valores; sem campos de taxa', () => {
+    const f: app.FormularioVagaAjudante = {
+      ...app.VAGA_AJUDANTE_VAZIA, titulo: 'Descarga', descricao: 'Caixas', funcoes: ['conferente', 'carga_descarga'], quantidade: '3',
+      cidade: 'Campinas', uf: 'SP', lat: -22.9071, lng: -47.0632, endereco: 'Rua A, 1', inicio: daquiA(3), fim: daquiA(9),
+      diasDaSemana: [...TODOS], alimentacao: 'fornecida', transporte: 'nao_fornecido', epis: ['luva', 'bota'], valorDiaria: '150,50',
+    };
+    expect(app.problemasDaVagaAjudante(f)).toEqual({});
+    const enviada = app.vagaAjudanteDoFormulario(f);
+    expect(enviada).toMatchObject({ funcoes: ['carga_descarga', 'conferente'], epis: ['bota', 'luva'], valorDiaria: 150.5, episFornecidos: true });
+    expect(Object.keys(enviada).some(k => /taxa|comiss|total|status/i.test(k))).toBe(false);
+    const validada = servidor.validarVagaAjudante(enviada);
+    const previa = app.previaDaVaga(f)!;
+    expect(validada.dias).toBe(previa.dias);
+    expect(validada.remuneracao).toEqual(previa.remuneracao);
+    expect(validada.privado).toMatchObject({ endereco: 'Rua A, 1', local: { lat: -22.9071, lng: -47.0632 } });
+    expect(validada.localAproximado).toEqual({ lat: -22.91, lng: -47.06 });
+  });
+
+  it('o app aponta os mesmos problemas que o servidor recusaria', () => {
+    const base: app.FormularioVagaAjudante = {
+      ...app.VAGA_AJUDANTE_VAZIA, titulo: 'D', descricao: 'C', funcoes: ['carga_descarga'], cidade: 'Campinas', uf: 'SP', lat: -22.9, lng: -47.06,
+      endereco: 'Rua', inicio: daquiA(3), fim: daquiA(4), alimentacao: 'fornecida', transporte: 'fornecido', valorDiaria: '120',
+    };
+    const casos: Array<[Partial<app.FormularioVagaAjudante>, keyof app.FormularioVagaAjudante]> = [
+      [{ funcoes: [] }, 'funcoes'],
+      [{ quantidade: '51' }, 'quantidade'],
+      [{ lat: null, lng: null }, 'lat'],
+      [{ inicio: daquiA(-1) }, 'inicio'],
+      [{ fim: daquiA(1) }, 'fim'],
+      [{ diasDaSemana: [] }, 'diasDaSemana'],
+      [{ turnoInicio: '18:00', turnoFim: '06:00' }, 'turnoInicio'],
+      [{ alimentacao: '' }, 'alimentacao'],
+      [{ valorDiaria: '10' }, 'valorDiaria'],
+    ];
+    for (const [extra, campo] of casos) {
+      const f = { ...base, ...extra };
+      expect(app.problemasDaVagaAjudante(f)[campo], campo).toBeTruthy();
+      expect(() => servidor.validarVagaAjudante(app.vagaAjudanteDoFormulario(f)), campo).toThrow();
+    }
+  });
+});
+
+// ---------------------------------------------------------
+// Publicar oportunidade
+// ---------------------------------------------------------
+describe('publicar oportunidade', () => {
+  it('as três modalidades, cada uma com o seu destino; sem a opção ou sem papel, o motivo e nenhum link', () => {
+    expect(opcoesDePublicacao(org()).map(o => [o.id, o.destino])).toEqual([
+      ['frete', '/cliente?org=org_a'],
+      ['motorista', '/empresa/org_a/vagas'],
+      ['ajudantes', '/empresa/org_a/ajudantes'],
+    ]);
+    const so = opcoesDePublicacao(org({ capacidades: { ...CAP, contrataMotorista: false } }));
+    expect(so[1]).toMatchObject({ destino: null, podeAtivar: true, motivo: expect.stringMatching(/Motorista para o meu veículo/) });
+    const financeiro = opcoesDePublicacao(org({ meuPapel: 'financeiro' }));
+    expect(financeiro.every(o => o.destino === null && /não permite publicar/.test(o.motivo || ''))).toBe(true);
+    const operador = opcoesDePublicacao(org({ meuPapel: 'operador', capacidades: { ...CAP, contrataAjudante: false } }));
+    expect(operador[2]).toMatchObject({ destino: null, podeAtivar: false });
+  });
+
+  it('tela: três cartões; "Continuar" leva ao formulário de cada uma', async () => {
+    estado.empresa.lerOrganizacao.mockResolvedValue(org({ capacidades: { ...CAP, contrataMotorista: false } }));
+    abrir('/empresa/org_a/publicar');
+    await screen.findByRole('heading', { level: 1, name: 'Publicar oportunidade' });
+    const frete = screen.getByRole('listitem', { name: 'Publicar frete' });
+    expect(within(frete).getByRole('link', { name: 'Continuar' }).getAttribute('href')).toBe('/cliente?org=org_a');
+    const motorista = screen.getByRole('listitem', { name: 'Contratar motorista sem veículo' });
+    expect(within(motorista).queryByRole('link', { name: 'Continuar' })).toBeNull();
+    expect(within(motorista).getByRole('link', { name: 'Ativar nos dados da empresa' }).getAttribute('href')).toBe('/empresa/org_a/dados');
+    const ajudantes = screen.getByRole('listitem', { name: 'Solicitar ajudantes' });
+    fireEvent.click(within(ajudantes).getByRole('link', { name: 'Continuar' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Solicitar ajudantes' })).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------
+// Feed do ajudante
+// ---------------------------------------------------------
+describe('feed de serviços para ajudante', () => {
+  it('sem cadastro: leva ao perfil de prestador e não consulta o feed', async () => {
+    estado.ajudantes.meuPerfilAjudante.mockResolvedValue(null);
+    abrir('/vagas/ajudante');
+    expect((await screen.findByRole('link', { name: 'Fazer meu cadastro' })).getAttribute('href')).toBe('/perfil/prestador');
+    expect(estado.ajudantes.feedVagasAjudante).not.toHaveBeenCalled();
+  });
+
+  it('apto: vê diária, quanto recebe e a distância; "Tenho interesse" envia; inapto vê o motivo', async () => {
+    estado.ajudantes.feedVagasAjudante.mockResolvedValue([vaga(), vaga({ id: 'vaga_2', titulo: 'Operar empilhadeira', funcoes: ['empilhadeira'] })]);
+    estado.ajudantes.candidatar.mockResolvedValue(undefined);
+    abrir('/vagas/ajudante');
+    const cartao = await screen.findByRole('listitem', { name: 'Descarga no CD' });
+    expect(within(cartao).getByText(/R\$\s?150,00 \/ dia/)).toBeTruthy();
+    expect(within(cartao).getByText(/R\$\s?1\.050,00/)).toBeTruthy();
+    expect(within(cartao).getByText(/a 1 km de você/)).toBeTruthy();
+    expect(within(cartao).getByText(/Bota de segurança \(a empresa fornece\)/)).toBeTruthy();
+    expect(within(cartao).getByText('2 de 3')).toBeTruthy();
+    const inapto = screen.getByRole('listitem', { name: 'Operar empilhadeira' });
+    expect(within(inapto).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
+    expect(within(inapto).getByText(/Esta vaga pede: Operador de empilhadeira/)).toBeTruthy();
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Tenho interesse' }));
+    await waitFor(() => expect(estado.ajudantes.candidatar).toHaveBeenCalledWith('vaga_1'));
+    expect(await screen.findByText(/Candidatura enviada para "Descarga no CD"/)).toBeTruthy();
+  });
+
+  it('filtros: por atividade e só os que posso me candidatar', async () => {
+    estado.ajudantes.feedVagasAjudante.mockResolvedValue([vaga(), vaga({ id: 'vaga_2', titulo: 'Operar empilhadeira', funcoes: ['empilhadeira'] })]);
+    abrir('/vagas/ajudante');
+    await screen.findByRole('listitem', { name: 'Descarga no CD' });
+    fireEvent.click(screen.getByLabelText('Só os que posso me candidatar'));
+    expect(screen.queryByRole('listitem', { name: 'Operar empilhadeira' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('Só os que posso me candidatar'));
+    fireEvent.change(screen.getByLabelText('Atividade'), { target: { value: 'empilhadeira' } });
+    expect(screen.queryByRole('listitem', { name: 'Descarga no CD' })).toBeNull();
+    expect(screen.getByRole('listitem', { name: 'Operar empilhadeira' })).toBeTruthy();
+  });
+
+  it('em análise: vê os serviços com o aviso, sem botão de candidatura', async () => {
+    estado.ajudantes.meuPerfilAjudante.mockResolvedValue(perfil({ verificacao: { status: 'pendente' } }));
+    abrir('/vagas/ajudante');
+    await screen.findByRole('listitem', { name: 'Descarga no CD' });
+    // O aviso geral e o motivo no cartão dizem a mesma coisa.
+    expect(screen.getAllByText(/ainda está em análise pela Torre/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
+  });
+
+  it('selecionado: vê o endereço, confirma e pode desistir com confirmação', async () => {
+    estado.ajudantes.minhasCandidaturasAjudante.mockResolvedValue([candidatura({ status: 'selecionada' })]);
+    estado.ajudantes.lerLocalDaVagaAjudante.mockResolvedValue({ endereco: 'Rua do CD, 100', contato: 'Portaria' });
+    estado.ajudantes.responderCandidatura.mockResolvedValue(undefined);
+    abrir('/vagas/ajudante');
+    const minha = await screen.findByRole('listitem', { name: 'Candidatura Descarga no CD' });
+    expect(await within(minha).findByText('Rua do CD, 100')).toBeTruthy();
+    expect(within(screen.getByRole('listitem', { name: 'Descarga no CD' })).getByText(/Você já se candidatou/)).toBeTruthy();
+    fireEvent.click(within(minha).getByRole('button', { name: 'Desistir' }));
+    expect(estado.ajudantes.responderCandidatura).not.toHaveBeenCalled();
+    fireEvent.click(within(minha).getByRole('button', { name: 'Voltar' }));
+    fireEvent.click(within(minha).getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(estado.ajudantes.responderCandidatura).toHaveBeenCalledWith('vaga_1', 'confirmar'));
+  });
+});
+
+// ---------------------------------------------------------
+// Empresa
+// ---------------------------------------------------------
+describe('ajudantes da empresa', () => {
+  it('publica: valida, confirma a localização, mostra a remuneração sem taxa e envia só os campos do formulário', async () => {
+    estado.ajudantes.publicarVaga.mockResolvedValue({ vagaId: 'v_n', dias: 7 });
+    abrir('/empresa/org_a/ajudantes');
+    fireEvent.click(await screen.findByRole('button', { name: 'Publicar serviço para ajudantes' }));
+    const form = screen.getByRole('form', { name: 'Publicar serviço para ajudantes' });
+    fireEvent.click(within(form).getByRole('button', { name: 'Publicar serviço' }));
+    expect(await screen.findByText('Dê um título ao serviço.')).toBeTruthy();
+    expect(screen.getByText('Escolha ao menos uma atividade.')).toBeTruthy();
+    expect(estado.ajudantes.publicarVaga).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Descarga no CD' } });
+    fireEvent.change(screen.getByLabelText('O que a equipe vai fazer'), { target: { value: 'Caixas de 20 kg.' } });
+    fireEvent.click(screen.getByLabelText(/Carga e descarga/));
+    fireEvent.change(screen.getByLabelText('Quantos ajudantes'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Cidade'), { target: { value: 'Campinas' } });
+    fireEvent.change(screen.getByLabelText('Estado'), { target: { value: 'SP' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar localização da cidade' }));
+    expect(await screen.findByText(/Localização confirmada/)).toBeTruthy();
+    expect(estado.cadastro.localizarCidade).toHaveBeenCalledWith('Campinas', 'SP');
+    fireEvent.change(screen.getByLabelText('Endereço de apresentação'), { target: { value: 'Rua do CD, 100' } });
+    fireEvent.change(screen.getByLabelText('Início'), { target: { value: daquiA(3) } });
+    fireEvent.change(screen.getByLabelText('Fim'), { target: { value: daquiA(9) } });
+    for (const d of ['Sáb', 'Dom']) fireEvent.click(screen.getByRole('button', { name: d }));
+    fireEvent.change(screen.getByLabelText('Alimentação'), { target: { value: 'fornecida' } });
+    fireEvent.change(screen.getByLabelText('Transporte'), { target: { value: 'vale_transporte' } });
+    fireEvent.click(screen.getByLabelText(/Bota de segurança/));
+    fireEvent.change(screen.getByLabelText('Diária por ajudante (R$)'), { target: { value: '150' } });
+    const resumo = screen.getByLabelText('Resumo da remuneração');
+    expect(within(resumo).getByText('7')).toBeTruthy();
+    expect(within(resumo).getByText(/1\.050,00/)).toBeTruthy();
+    expect(within(resumo).getByText(/3\.150,00/)).toBeTruthy();
+    expect(screen.getByText(/A taxa e a cobrança pelo FRETOGO entram em uma etapa futura/)).toBeTruthy();
+    fireEvent.click(within(form).getByRole('button', { name: 'Publicar serviço' }));
+
+    await waitFor(() => expect(estado.ajudantes.publicarVaga).toHaveBeenCalledTimes(1));
+    const [orgId, enviada] = estado.ajudantes.publicarVaga.mock.calls[0];
+    expect(orgId).toBe('org_a');
+    expect(enviada).toMatchObject({
+      titulo: 'Descarga no CD', funcoes: ['carga_descarga'], quantidade: 3, local: { lat: -22.9071, lng: -47.0632 },
+      diasDaSemana: [...TODOS], alimentacao: 'fornecida', transporte: 'vale_transporte', epis: ['bota'], episFornecidos: true, valorDiaria: 150,
+    });
+    expect(enviada).not.toHaveProperty('status');
+    expect(enviada).not.toHaveProperty('remuneracao');
+    expect(await screen.findByText(/Serviço publicado \(7 dias de trabalho\)/)).toBeTruthy();
+  });
+
+  it('candidatos: só o resumo; selecionar e não selecionar; cancelar com confirmação', async () => {
+    estado.ajudantes.listarVagasAjudanteDaEmpresa.mockResolvedValue([vaga()]);
+    estado.ajudantes.listarCandidaturasDaVaga.mockResolvedValue([
+      candidatura(),
+      candidatura({ id: 'vaga_1_u_2', profissionalUid: 'u_2', perfil: { ...candidatura().perfil, nome: 'Duda', porEmpresa: true } }),
+    ]);
+    estado.ajudantes.decidirCandidatura.mockResolvedValue(undefined);
+    estado.ajudantes.cancelarVaga.mockResolvedValue(undefined);
+    abrir('/empresa/org_a/ajudantes');
+    const cartao = await screen.findByRole('listitem', { name: 'Descarga no CD' });
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Ver candidatos' }));
+    const caio = await within(cartao).findByRole('listitem', { name: 'Candidato Caio' });
+    expect(within(caio).getByText(/Carga e descarga · Campinas\/SP · a 1 km · autônomo/)).toBeTruthy();
+    expect(within(cartao).getByText(/por empresa prestadora/)).toBeTruthy();
+    fireEvent.click(within(caio).getByRole('button', { name: 'Selecionar' }));
+    await waitFor(() => expect(estado.ajudantes.decidirCandidatura).toHaveBeenCalledWith('vaga_1', 'u_aj', 'selecionar'));
+    fireEvent.click(within(screen.getByRole('listitem', { name: 'Candidato Duda' })).getByRole('button', { name: 'Não selecionar' }));
+    await waitFor(() => expect(estado.ajudantes.decidirCandidatura).toHaveBeenCalledWith('vaga_1', 'u_2', 'recusar'));
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Cancelar serviço' }));
+    expect(estado.ajudantes.cancelarVaga).not.toHaveBeenCalled();
+    fireEvent.click(within(cartao).getByRole('button', { name: 'Confirmar cancelamento' }));
+    await waitFor(() => expect(estado.ajudantes.cancelarVaga).toHaveBeenCalledWith('vaga_1'));
+  });
+
+  it('financeiro só consulta; empresa sem a opção vê como ativar', async () => {
+    estado.empresa.lerOrganizacao.mockResolvedValue(org({ meuPapel: 'financeiro' }));
+    abrir('/empresa/org_a/ajudantes');
+    expect(await screen.findByText('Seu papel nesta empresa permite só consultar os serviços.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Publicar serviço para ajudantes' })).toBeNull();
+    cleanup();
+    estado.ajudantes.listarVagasAjudanteDaEmpresa.mockClear();
+    estado.empresa.lerOrganizacao.mockResolvedValue(org({ capacidades: { ...CAP, contrataAjudante: false } }));
+    abrir('/empresa/org_a/ajudantes');
+    expect((await screen.findByRole('link', { name: 'Ativar nos dados da empresa' })).getAttribute('href')).toBe('/empresa/org_a/dados');
+    expect(estado.ajudantes.listarVagasAjudanteDaEmpresa).not.toHaveBeenCalled();
+  });
+});

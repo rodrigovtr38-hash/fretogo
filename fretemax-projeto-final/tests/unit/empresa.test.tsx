@@ -167,8 +167,9 @@ describe('regras da área da empresa', () => {
   it('painel do dono: todos os atalhos, com o que não existe ainda sem destino', () => {
     const cartoes = cartoesDoPainel(dados({ papeis: { contratante: true, prestadora: true } }));
     expect(cartoes.map(c => [c.id, c.destino])).toEqual([
+      ['publicar_oportunidade', '/empresa/org_a/publicar'],
       ['publicar_frete', '/cliente?org=org_a'],
-      ['solicitar_ajudantes', null],
+      ['solicitar_ajudantes', '/empresa/org_a/ajudantes'],
       ['oportunidades', '/empresa/org_a/fretes'],
       ['prestar_servicos', null],
       ['equipe', '/empresa/org_a/equipe'],
@@ -180,10 +181,10 @@ describe('regras da área da empresa', () => {
 
   it('painel por papel: operador publica, financeiro só acompanha', () => {
     const ids = (papel: string) => cartoesDoPainel(dados({ meuPapel: papel })).map(c => c.id);
-    expect(ids('operador')).toEqual(['publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'minha_empresa']);
+    expect(ids('operador')).toEqual(['publicar_oportunidade', 'publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'minha_empresa']);
     // Etapa 1.5: o financeiro também consulta os fretes da empresa (só leitura).
     expect(ids('financeiro')).toEqual(['oportunidades', 'financeiro', 'minha_empresa']);
-    expect(ids('gestor')).toEqual(['publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'equipe', 'minha_empresa', 'configuracoes']);
+    expect(ids('gestor')).toEqual(['publicar_oportunidade', 'publicar_frete', 'solicitar_ajudantes', 'oportunidades', 'equipe', 'minha_empresa', 'configuracoes']);
   });
 
   it('painel respeita módulos, atuação e vínculo suspenso', () => {
@@ -193,7 +194,7 @@ describe('regras da área da empresa', () => {
     expect(ids({ modulos: { fretes: false, servicos: true }, meuPapel: 'financeiro' })).not.toContain('oportunidades');
     // Empresa antiga só prestadora, mas com Fretes ativo: o servidor sempre a deixou publicar
     // (critério era modulos.fretes); desde a E2 o painel mostra o mesmo que o servidor aceita.
-    expect(ids({ papeis: { contratante: false, prestadora: true } })).toEqual(['publicar_frete', 'oportunidades', 'prestar_servicos', 'equipe', 'financeiro', 'minha_empresa', 'configuracoes']);
+    expect(ids({ papeis: { contratante: false, prestadora: true } })).toEqual(['publicar_oportunidade', 'publicar_frete', 'oportunidades', 'prestar_servicos', 'equipe', 'financeiro', 'minha_empresa', 'configuracoes']);
     expect(ids({ papeis: { contratante: false, prestadora: true }, modulos: { fretes: false, servicos: true } })).toEqual(['prestar_servicos', 'equipe', 'financeiro', 'minha_empresa', 'configuracoes']);
     expect(ids({ meuStatus: 'suspenso' })).toEqual([]);
   });
@@ -282,8 +283,12 @@ describe('painel', () => {
     await screen.findByRole('heading', { level: 1, name: 'Transportes A' });
     expect(screen.getByText(/A publicação de fretes continua funcionando normalmente/)).toBeTruthy();
     const breve = screen.getByRole('region', { name: 'Chegando em breve' });
-    expect(within(breve).getByText('Solicitar ajudantes')).toBeTruthy();
+    expect(within(breve).getByText('Financeiro')).toBeTruthy();
     expect(within(breve).queryAllByRole('link')).toHaveLength(0);
+    // Fase E3 (T9): ajudantes e a escolha das três modalidades já funcionam.
+    expect(within(breve).queryByText('Solicitar ajudantes')).toBeNull();
+    expect(screen.getByRole('link', { name: /Solicitar ajudantes/ }).getAttribute('href')).toBe('/empresa/org_a/ajudantes');
+    expect(screen.getByRole('link', { name: /Publicar oportunidade/ }).getAttribute('href')).toBe('/empresa/org_a/publicar');
     expect(screen.getByRole('link', { name: /Minha equipe/ }).getAttribute('href')).toBe('/empresa/org_a/equipe');
     expect(screen.getByRole('link', { name: /Minhas oportunidades/ }).getAttribute('href')).toBe('/empresa/org_a/fretes');
     fireEvent.click(screen.getByRole('link', { name: /Publicar frete/ }));
