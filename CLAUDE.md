@@ -99,7 +99,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 80). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 81). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
@@ -209,7 +209,7 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Exclusão de conta (LGPD): a pessoa pede em `/conta` (`src/pages/MinhaConta.tsx`, link no `/inicio`) escrevendo `EXCLUIR`; a Torre decide na aba Frota (`src/pages/torre/FilaExclusoes.tsx`). Functions em `functions/modulos/conta.js` (`solicitarExclusaoConta`, `cancelarExclusaoConta`, `listarSolicitacoesExclusao`, `decidirExclusaoConta`); regras puras em `functions/lib/exclusao-conta.js`. Contexto `src/context/privacidadeContexto.ts` (real: `src/services/privacidadeService.ts`).
 - Impedimentos (conferidos de novo na execução): frete em andamento (cliente ou motorista), contrato `confirmada`, única pessoa dona de empresa.
 - Executar apaga: `prestadores/{uid}`, `motoristas_sem_veiculo/{uid}`, arquivos pessoais em `verificacoes/{uid}/` (os de verificação de organização e veículo ficam), fotos em `contratos/*/{uid}/`, `dispositivos`, login. Anonimiza: `usuarios/{uid}` (nome "Conta excluída", sem e-mail e telefone), `perfil` das candidaturas, foto e posição da presença, vínculos de equipe e frota (`removido`). Guarda: fretes, pagamentos, auditoria e `motoristas_cadastros` (retido até validação jurídica; a Torre vê o aviso).
-- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1, 80 desde a CONT-2).
+- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1, 80 desde a CONT-2, 81 desde a CONT-2b).
 - Homologação pelas telas: `node scripts/demo-homologacao.mjs <pasta>` com o demo rodando (18 etapas dos cinco perfis, incluindo bloqueios e rotas antigas; altera os dados, então reinicie o demo antes de rodar de novo). Resultado e limites em `docs/homologacao-automatizada.md`. `DEMO_COMPUTADOR=1` captura em 1366×900. No demo, a localização da cidade usa a tabela `cidadeDemo` (`src/lib/ambienteDemo.ts`), porque não há chave do Maps.
 
 
@@ -228,6 +228,6 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Desenho, parâmetros e limites: `docs/presenca.md`. Regras puras em `functions/lib/presenca.js` (cópia dos números e de `motivoPosicaoRecusada` em `src/lib/contrato.ts`, comparada em `tests/unit/presenca.test.ts`).
 - O raio é medido só até `vagas/{id}/privado/local.ponto`, marcado pela empresa por `definirPontoChegada` (endereço ou GPS no local). Nunca usar `localAproximado` nem `privado/local.local` (são o ponto da cidade, para o feed). Sem ponto, a entrada é recusada.
 - Entrada: foto obrigatória, posição nova com precisão ≤ `PRECISAO_MAXIMA_M` a até `RAIO_CHEGADA_M` e PIN de `gerarPinPresenca` (hash com sal em `candidaturas/{id}/presenca_pins/{dia}`, sem regra = fechado; nunca gravar o PIN em claro nem em auditoria). Saída: posição precisa obrigatória; fora do raio só alerta (`foraDoRaio`).
-- "Estou a caminho" (`deslocamentoPresenca`) grava em `presencas/{dia}.deslocamento`; posição apagada na entrada, ao parar e na exclusão de conta. Aviso à empresa só no início. O PWA não envia posição com o app fechado.
+- "Estou a caminho" (`deslocamentoPresenca`) grava em `presencas/{dia}.deslocamento`; posição apagada na entrada, ao parar, na exclusão de conta e pela limpeza agendada `limparDeslocamentosVencidos` (CONT-2b, a cada 15 min, pelo índice `deslocamentos_ativos`, fechado ao app). A limpeza nunca toca entrada e saída. Aviso à empresa só no início. O PWA não envia posição com o app fechado.
 - Parâmetros provisórios (300 m, 150 m, PIN 2 h e 5 tentativas, trajeto 4 h): não tratar como definitivos.
 - Testes: `tests/integracao/presenca.test.ts`; auxiliares `registrarEntrada`/`registrarDiaCompleto` em `tests/integracao/_contrato.ts`. No demo, a homologação usa GPS simulado por perfil (`posicionar`).

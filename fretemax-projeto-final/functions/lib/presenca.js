@@ -152,7 +152,41 @@ function motivoDeslocamentoRecusado({ acao, deslocamento, registroDoDia, agora }
 /** Atualização cedo demais é ignorada (não é erro): evita gravação a cada segundo. */
 const atualizacaoCedoDemais = (deslocamento, agora) => Boolean(deslocamento && deslocamento.atualizadoEmMs && agora - deslocamento.atualizadoEmMs < DESLOCAMENTO_INTERVALO_MS);
 
+// Limpeza do trajeto vencido (CONT-2b): a função agendada roda a cada 15 min
+// e trata no máximo este número de trajetos por rodada.
+const DESLOCAMENTO_LIMPEZA_LOTE = 200;
+const COLECAO_DESLOCAMENTOS_ATIVOS = 'deslocamentos_ativos';
+
+/** Id do índice de trajetos ativos (um por contrato por dia). */
+const idDeslocamentoAtivo = (candidaturaId, dia) => `${candidaturaId}_${dia}`;
+
+/**
+ * Trajeto vencido sem a posição: mantém só os horários e quem encerrou.
+ * Devolve null quando não há o que limpar (já limpo, ainda no prazo ou sem
+ * trajeto), o que torna a limpeza segura para repetir.
+ */
+function deslocamentoEncerradoPorPrazo(deslocamento, agora) {
+  if (!deslocamento || typeof deslocamento !== 'object') return null;
+  const temPosicao = deslocamento.posicao != null || deslocamento.distanciaMetros != null;
+  if (!deslocamento.ativo && !temPosicao) return null;
+  const expira = Number(deslocamento.expiraEmMs);
+  // Ativo e ainda no prazo: continua. Encerrado com posição esquecida: limpa já.
+  if (deslocamento.ativo && Number.isFinite(expira) && expira > agora) return null;
+  return {
+    ...deslocamento,
+    ativo: false,
+    posicao: null,
+    distanciaMetros: null,
+    encerradoPor: deslocamento.encerradoPor || 'prazo',
+    encerradoEmMs: deslocamento.encerradoEmMs || agora,
+  };
+}
+
 module.exports = {
+  DESLOCAMENTO_LIMPEZA_LOTE,
+  COLECAO_DESLOCAMENTOS_ATIVOS,
+  idDeslocamentoAtivo,
+  deslocamentoEncerradoPorPrazo,
   RAIO_CHEGADA_M,
   PRECISAO_MAXIMA_M,
   PIN_DIGITOS,

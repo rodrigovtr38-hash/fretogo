@@ -102,6 +102,7 @@ const VAGA = (extra: Record<string, unknown> = {}) => ({
 });
 
 const doc = async (caminho: string) => (await db.doc(caminho).get()).data();
+const existe = async (caminho: string) => (await db.doc(caminho).get()).exists;
 
 beforeAll(() => {
   if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_STORAGE_EMULATOR_HOST) {
@@ -313,6 +314,78 @@ describe('presença comprovada (CONT-2)', () => {
     expect(await registro()).toMatchObject({ ativo: false, posicao: null, encerradoPor: 'chegada' });
     expect((await erroDe(caminho('iniciar', PERTO))).message).toMatch(/já foi registrada/);
     expect((await auditoria('deslocamento_iniciar')).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('limpeza automática (CONT-2b): o trajeto vencido perde a posição sem a pessoa voltar ao app; repetir é seguro', async () => {
+    const vagaId = await servicoConfirmado(orgId);
+    const hoje = hojeSP();
+    const idIndice = `deslocamentos_ativos/${vagaId}_aj1_${hoje}`;
+    const caminhoDia = `candidaturas/${vagaId}_aj1/presencas/${hoje}`;
+    const limpar = () => fns.limparDeslocamentosVencidos.run({});
+
+    // Começar cria o índice, sem coordenada nenhuma.
+    await fns.deslocamentoPresenca.run({ vagaId, acao: 'iniciar', posicao: LONGE }, ctx('aj1'));
+    const indice = await doc(idIndice);
+    expect(Object.keys(indice).sort()).toEqual(['atualizadoEm', 'candidaturaId', 'dia', 'expiraEmMs', 'uid', 'vagaId']);
+    // Dentro do prazo, a limpeza não toca em nada.
+    await limpar();
+    expect((await doc(caminhoDia)).deslocamento).toMatchObject({ ativo: true, posicao: { lat: LONGE.lat } });
+
+    // Venceu (4 h): a próxima rodada apaga posição e distância e guarda só horários e quem encerrou.
+    const vencido = Date.now() - 1000;
+    await db.doc(caminhoDia).update({ 'deslocamento.expiraEmMs': vencido });
+    await db.doc(idIndice).update({ expiraEmMs: vencido });
+    await limpar();
+    const d = (await doc(caminhoDia)).deslocamento;
+    expect(d).toMatchObject({ ativo: false, posicao: null, distanciaMetros: null, encerradoPor: 'prazo', expiraEmMs: vencido, iniciadoEmMs: indice.expiraEmMs - 4 * 3600 * 1000 });
+    expect(d.encerradoEmMs).toBeGreaterThan(0);
+    expect(await existe(idIndice)).toBe(false);
+    expect(await auditoria('deslocamento_expirado')).toHaveLength(1);
+    expect(JSON.stringify(await auditoria('deslocamento_expirado'))).not.toMatch(/lat|lng/);
+    // Repetir não muda nada nem audita de novo.
+    await limpar();
+    expect((await doc(caminhoDia)).deslocamento).toEqual(d);
+    expect(await auditoria('deslocamento_expirado')).toHaveLength(1);
+
+    // Recomeçar depois de vencer ganha prazo novo; a limpeza não apaga esse.
+    await fns.deslocamentoPresenca.run({ vagaId, acao: 'iniciar', posicao: LONGE }, ctx('aj1'));
+    await limpar();
+    expect((await doc(caminhoDia)).deslocamento).toMatchObject({ ativo: true, posicao: { lat: LONGE.lat } });
+    // Parar e chegar apagam o índice.
+    await fns.deslocamentoPresenca.run({ vagaId, acao: 'parar' }, ctx('aj1'));
+    expect(await existe(idIndice)).toBe(false);
+    await fns.deslocamentoPresenca.run({ vagaId, acao: 'iniciar', posicao: LONGE }, ctx('aj1'));
+    await registrarEntrada(fns, ctx, vagaId, 'aj1', 'dono');
+    expect(await existe(idIndice)).toBe(false);
+    // Evidência do contrato (entrada) não é tocada pela limpeza.
+    const entrada = (await doc(caminhoDia)).entrada;
+    await db.doc(idIndice).set({ candidaturaId: `${vagaId}_aj1`, dia: hoje, uid: 'aj1', vagaId, expiraEmMs: vencido });
+    await limpar();
+    expect((await doc(caminhoDia)).entrada).toEqual(entrada);
+    expect(entrada.posicao).toMatchObject({ lat: PERTO.lat });
+    expect(await existe(idIndice)).toBe(false);
+  });
+
+  it('limpeza automática (CONT-2b): registro com defeito não impede os outros; índice sem presença é apagado', async () => {
+    const vagaId = await servicoConfirmado(orgId);
+    const hoje = hojeSP();
+    await fns.deslocamentoPresenca.run({ vagaId, acao: 'iniciar', posicao: LONGE }, ctx('aj1'));
+    const vencido = Date.now() - 1000;
+    await db.doc(`candidaturas/${vagaId}_aj1/presencas/${hoje}`).update({ 'deslocamento.expiraEmMs': vencido });
+    await db.doc(`deslocamentos_ativos/${vagaId}_aj1_${hoje}`).update({ expiraEmMs: vencido });
+    // Defeituoso (sem candidaturaId) e órfão (presença inexistente).
+    await db.doc('deslocamentos_ativos/defeito').set({ dia: hoje, uid: 'x', expiraEmMs: vencido - 5 });
+    await db.doc('deslocamentos_ativos/orfao').set({ candidaturaId: 'nao_existe_x', dia: hoje, uid: 'x', expiraEmMs: vencido - 4 });
+    const erroConsole = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await fns.limparDeslocamentosVencidos.run({});
+    } finally {
+      erroConsole.mockRestore();
+    }
+    expect((await doc(`candidaturas/${vagaId}_aj1/presencas/${hoje}`)).deslocamento).toMatchObject({ posicao: null, encerradoPor: 'prazo' });
+    expect(await existe('deslocamentos_ativos/orfao')).toBe(false);
+    // O defeituoso fica para a próxima rodada (e aparece no log), sem travar os outros.
+    expect(await existe('deslocamentos_ativos/defeito')).toBe(true);
   });
 
   it('contrato de vários dias: cada dia com o próprio PIN; concluir sem exceção só com todos os dias', async () => {

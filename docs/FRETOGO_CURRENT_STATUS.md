@@ -2,7 +2,15 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 28/12/2026, CONT-2
+## Última atualização: 28/12/2026, CONT-2b
+
+**CONT-2b, limpeza automática do trajeto (28/12/2026)**: branch `claude/cont-2b-limpeza-trajeto` (base: CONT-2). Detalhes: `docs/presenca.md`, seção 5.1.
+- Função agendada `limparDeslocamentosVencidos` (a cada 15 min) apaga posição e distância dos trajetos com mais de 4 h, sem depender de a pessoa voltar ao app; ficam só os horários e quem encerrou. Índice próprio `deslocamentos_ativos` (sem coordenada, fechado ao app) evita índice novo no painel.
+- Entrada e saída (evidência do contrato) nunca são tocadas. Repetir é seguro; registro com defeito não trava os outros; a exclusão de conta apaga o índice.
+- Exports: 81 (o deploy cria a função agendada; usa o mesmo Cloud Scheduler dos watchdogs). Regras sem mudança.
+- **Próximo passo exato:** CONT-3 (agenda no feed, lembretes, preferências), depois LEGACY-1 (inventário do código antigo), CONT-4, E5.
+
+## Atualização anterior: 28/12/2026, CONT-2
 
 **CONT-2, presença comprovada (28/12/2026)**: branch `claude/cont-2-presenca` (base: CONT-1). Detalhes: `docs/presenca.md`.
 - Lacuna encontrada e corrigida: o raio era medido até o centro da cidade (ajudante) ou até nenhum ponto (motorista). Agora a empresa marca o **ponto de chegada** da vaga (pelo endereço ou estando no local).
@@ -12,7 +20,7 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 - 3 funções novas (exports: 80; o deploy cria, não apaga nenhuma). Regras do Firestore sem mudança (o PIN fica numa subcoleção sem regra, logo fechada).
 - Parâmetros (300 m, 150 m, 2 h, 5 tentativas, 4 h) **provisórios**: dependem de medição em campo. PIN de saída avaliado e não exigido (ver `docs/presenca.md`, seção 4).
 - Testes: unitários 458, regras 82, funções 59, integração 130, type-check e build ok, homologação pelas telas 29/29 (ajudante e motorista sem veículo, profissional e empresa, positivos e negativos).
-- **Próximo passo exato:** CONT-3 (conflito de agenda visível no feed e lembretes), depois fluxo fiscal sem emissão (CONT-4), notificações (som/vibração no limite do PWA), auditoria Maps/Routes; Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
+- Próximo passo (na época): CONT-3 (conflito de agenda visível no feed e lembretes), depois fluxo fiscal sem emissão (CONT-4), notificações (som/vibração no limite do PWA), auditoria Maps/Routes; Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
 
 ## Atualização anterior: 27/12/2026, CONT-1
 
