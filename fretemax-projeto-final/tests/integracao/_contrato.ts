@@ -19,3 +19,20 @@ export async function assinarPelasDuasPartes(fns: any, ctx: Ctx, vagaId: string,
 export const termosDiaInteiro = (inicio: string, fim: string, dias: number) => ({
   inicio, fim, diasDaSemana: null, horario: { inicio: '00:00', fim: '23:59' }, dias,
 });
+
+// CONT-2: JPEG mínimo (só o cabeçalho confere) e uma posição precisa a ~45 m do
+// ponto das vagas dos testes (Campinas, -22.9071, -47.0632).
+export const FOTO_TESTE = { contentType: 'image/jpeg', conteudoBase64: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0, 1, 0xff, 0xd9]).toString('base64') };
+export const POSICAO_NO_LOCAL = { lat: -22.9075, lng: -47.0632, precisao: 15 };
+
+/** A empresa gera o PIN do dia e o profissional registra a entrada (foto, posição e PIN). */
+export async function registrarEntrada(fns: any, ctx: Ctx, vagaId: string, profissionalUid: string, empresaUid: string, extra: Record<string, unknown> = {}) {
+  const { pin } = await fns.gerarPinPresenca.run({ vagaId, uid: profissionalUid }, ctx(empresaUid));
+  return fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: POSICAO_NO_LOCAL, foto: FOTO_TESTE, pin, ...extra }, ctx(profissionalUid));
+}
+
+/** Entrada e saída de hoje, com as evidências exigidas. */
+export async function registrarDiaCompleto(fns: any, ctx: Ctx, vagaId: string, profissionalUid: string, empresaUid: string) {
+  await registrarEntrada(fns, ctx, vagaId, profissionalUid, empresaUid);
+  return fns.registrarPresenca.run({ vagaId, tipo: 'saida', posicao: POSICAO_NO_LOCAL }, ctx(profissionalUid));
+}

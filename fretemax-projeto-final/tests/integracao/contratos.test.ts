@@ -11,7 +11,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { createRequire } from 'module';
 import path from 'path';
 
-import { assinarPelasDuasPartes, termosDiaInteiro } from './_contrato';
+import { assinarPelasDuasPartes, termosDiaInteiro, registrarEntrada, registrarDiaCompleto } from './_contrato';
 
 const PROJECT_ID = 'demo-fretogo';
 process.env.GCLOUD_PROJECT = PROJECT_ID;
@@ -125,6 +125,8 @@ const PERTO = { lat: -22.9075, lng: -47.0632, precisao: 15 };
 /** Serviço confirmado por aj1, com a vaga valendo hoje o dia todo. */
 async function servicoConfirmado(orgId: string) {
   const { vagaId } = await fns.publicarVagaAjudante.run({ organizacaoId: orgId, vaga: VAGA() }, ctx('dono'));
+  // CONT-2: o raio da entrada usa o ponto de chegada marcado pela empresa.
+  await fns.definirPontoChegada.run({ vagaId, ponto: { lat: -22.9071, lng: -47.0632, origem: 'endereco' } }, ctx('dono'));
   await ajudante('aj1');
   await fns.candidatarVagaAjudante.run({ vagaId }, ctx('aj1'));
   await fns.decidirCandidaturaAjudante.run({ vagaId, uid: 'aj1', decisao: 'selecionar' }, ctx('dono'));
@@ -147,21 +149,22 @@ describe('meu contrato (E4-1)', () => {
     const vagaId = await servicoConfirmado(orgId);
     const hoje = hojeSP();
 
-    const entrada = await fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: PERTO, foto: FOTO }, ctx('aj1'));
+    const entrada = await registrarEntrada(fns, ctx, vagaId, 'aj1', 'dono');
     expect(entrada).toMatchObject({ success: true, dia: hoje, presenca: { dias: 1, completos: 0, ultimoDia: hoje } });
     expect(entrada.distanciaMetros).toBeLessThan(100);
     expect(entrada.hora).toMatch(/^\d{2}:\d{2}$/);
     // Segunda entrada no mesmo dia: recusada.
-    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, ctx('aj1')))).message).toMatch(/já foi registrada/);
+    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: PERTO, foto: FOTO, pin: '123456' }, ctx('aj1')))).message).toMatch(/já foi registrada/);
     // Depois de começar, desistir é com a empresa.
     expect((await erroDe(fns.responderCandidaturaAjudante.run({ vagaId, resposta: 'desistir' }, ctx('aj1')))).message).toMatch(/já começou/);
     // Concluir antes de um dia completo: recusado.
     expect((await erroDe(fns.concluirContratacao.run({ vagaId, uid: 'aj1' }, ctx('dono')))).message).toMatch(/entrada e saída/);
 
-    const saida = await fns.registrarPresenca.run({ vagaId, tipo: 'saida' }, ctx('aj1'));
+    const saida = await fns.registrarPresenca.run({ vagaId, tipo: 'saida', posicao: PERTO }, ctx('aj1'));
     expect(saida.presenca).toEqual({ dias: 1, completos: 1, ultimoDia: hoje });
     const dia = await doc(`candidaturas/${vagaId}_aj1/presencas/${hoje}`);
-    expect(dia).toMatchObject({ data: hoje, organizacaoId: orgId, profissionalUid: 'aj1', entrada: { posicao: { lat: -22.9075, lng: -47.0632, precisao: 15 } }, saida: { posicao: null, foto: null } });
+    expect(dia).toMatchObject({ data: hoje, organizacaoId: orgId, profissionalUid: 'aj1', entrada: { posicao: { lat: -22.9075, lng: -47.0632, precisao: 15 } }, saida: { posicao: PERTO, foto: null, foraDoRaio: false } });
+    expect(dia.entrada).toMatchObject({ pinConferido: true, foraDoRaio: false });
     expect(dia.entrada.foto).toBe(`contratos/${vagaId}/aj1/${hoje}_entrada.jpg`);
 
     // Foto: o próprio e a empresa leem; outra pessoa e outra empresa não.
@@ -187,7 +190,7 @@ describe('meu contrato (E4-1)', () => {
       status: 'concluida', concluidaPor: 'dono',
       excecaoConclusao: { justificativa: 'Serviço terminou antes do previsto.', diasPrevistos: 2, diasComprovados: 1, autorizadaPor: 'dono' },
     });
-    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, ctx('aj1')))).message).toMatch(/confirmou o serviço/);
+    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: PERTO, foto: FOTO }, ctx('aj1')))).message).toMatch(/confirmou o serviço/);
 
     await fns.avaliarContratacao.run({ vagaId, nota: 5, comentario: '  Empresa organizada.  ' }, ctx('aj1'));
     await fns.avaliarContratacao.run({ vagaId, uid: 'aj1', nota: 4 }, ctx('dono'));
@@ -215,7 +218,7 @@ describe('meu contrato (E4-1)', () => {
 
   it('presença recusada: sem confirmar, fora dos dias, saída sem entrada; foto falsa não grava arquivo', async () => {
     const vagaId = await servicoConfirmado(orgId);
-    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'saida' }, ctx('aj1')))).message).toMatch(/entrada antes da saída/);
+    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'saida', posicao: PERTO }, ctx('aj1')))).message).toMatch(/entrada antes da saída/);
     // Foto com conteúdo que não é imagem.
     const falsa = { contentType: 'image/jpeg', conteudoBase64: Buffer.from('não é foto').toString('base64') };
     expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada', foto: falsa }, ctx('aj1')))).code).toBe('invalid-argument');
@@ -228,21 +231,21 @@ describe('meu contrato (E4-1)', () => {
     // Disponível o dia todo, porque a vaga foi ajustada para 00:00–23:59.
     await ajudante('aj2', { disponibilidade: Object.fromEntries(Object.keys(TODOS_OS_DIAS).map(d => [d, [{ inicio: '00:00', fim: '23:59' }]])) });
     await fns.candidatarVagaAjudante.run({ vagaId }, ctx('aj2'));
-    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, ctx('aj2')))).message).toMatch(/confirmou o serviço/);
+    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: PERTO, foto: FOTO }, ctx('aj2')))).message).toMatch(/confirmou o serviço/);
 
     // Hoje fora do período: recusado.
     // CONT-1: quem manda é o contrato. Mudar só a vaga não muda os dias contratados.
     await db.doc(`vagas/${vagaId}`).update({ inicio: amanhaSP(), fim: amanhaSP() });
     await db.doc(`candidaturas/${vagaId}_aj1`).update({ 'contratoDigital.termos': termosDiaInteiro(amanhaSP(), amanhaSP(), 1) });
-    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, ctx('aj1')))).message).toMatch(/não é um dia de trabalho/);
+    expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: PERTO, foto: FOTO }, ctx('aj1')))).message).toMatch(/não é um dia de trabalho/);
+    expect((await erroDe(fns.gerarPinPresenca.run({ vagaId, uid: 'aj1' }, ctx('dono')))).message).toMatch(/não é um dia de trabalho/);
     expect(await doc(`candidaturas/${vagaId}_aj1`)).not.toHaveProperty('presenca');
   });
 
   it('sem login, nada; o financeiro da empresa não conclui', async () => {
     const vagaId = await servicoConfirmado(orgId);
     expect((await erroDe(fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, { auth: null }))).code).toBe('unauthenticated');
-    await fns.registrarPresenca.run({ vagaId, tipo: 'entrada' }, ctx('aj1'));
-    await fns.registrarPresenca.run({ vagaId, tipo: 'saida' }, ctx('aj1'));
+    await registrarDiaCompleto(fns, ctx, vagaId, 'aj1', 'dono');
     await registrar('fin');
     await db.doc(`organizacoes/${orgId}/membros/fin`).set({ uid: 'fin', papel: 'financeiro', status: 'ativo' });
     expect((await erroDe(fns.concluirContratacao.run({ vagaId, uid: 'aj1' }, ctx('fin')))).code).toBe('permission-denied');

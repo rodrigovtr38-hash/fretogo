@@ -59,14 +59,48 @@ export async function prepararFotoPresenca(arquivo: File): Promise<FotoPronta> {
   }
 }
 
-/** Posição atual do aparelho, ou null se a pessoa negar ou demorar (a presença vale sem ela). */
-export function lerPosicaoAtual(tempoMs = 10000): Promise<{ lat: number; lng: number; precisao: number | null } | null> {
-  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve(null);
+
+// ---------------------------------------------------------
+// CONT-2: posição exigida na entrada e na saída. Devolve o motivo da falha,
+// para a tela dizer o que fazer (permitir, ir para área aberta, tentar de novo).
+// Pede sempre uma leitura nova (maximumAge 0): posição guardada não prova chegada.
+// ---------------------------------------------------------
+export type Posicao = { lat: number; lng: number; precisao: number | null };
+export type FalhaPosicao = 'sem_suporte' | 'negada' | 'indisponivel' | 'demorou';
+export type LeituraPosicao = { posicao: Posicao } | { falha: FalhaPosicao };
+
+export const TEXTO_FALHA_POSICAO: Record<FalhaPosicao, string> = {
+  sem_suporte: 'Este aparelho ou navegador não informa a localização. Use o celular com o GPS ligado.',
+  negada: 'A localização está bloqueada para o FRETOGO. Libere nas permissões do navegador (cadeado ao lado do endereço) e tente de novo.',
+  indisponivel: 'O aparelho não conseguiu a localização. Ligue o GPS, vá para uma área aberta e tente de novo.',
+  demorou: 'A localização demorou demais. Confira se o GPS está ligado e tente de novo.',
+};
+
+const paraPosicao = (p: GeolocationPosition): Posicao => ({
+  lat: p.coords.latitude, lng: p.coords.longitude, precisao: Number.isFinite(p.coords.accuracy) ? Math.round(p.coords.accuracy) : null,
+});
+const falhaDoErro = (e: GeolocationPositionError): FalhaPosicao => (e.code === 1 ? 'negada' : e.code === 3 ? 'demorou' : 'indisponivel');
+
+export function obterPosicao(tempoMs = 20000): Promise<LeituraPosicao> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve({ falha: 'sem_suporte' });
   return new Promise(resolve => {
     navigator.geolocation.getCurrentPosition(
-      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: Number.isFinite(p.coords.accuracy) ? Math.round(p.coords.accuracy) : null }),
-      () => resolve(null),
-      { enableHighAccuracy: true, timeout: tempoMs, maximumAge: 60000 },
+      p => resolve({ posicao: paraPosicao(p) }),
+      e => resolve({ falha: falhaDoErro(e) }),
+      { enableHighAccuracy: true, timeout: tempoMs, maximumAge: 0 },
     );
   });
+}
+
+/**
+ * "Estou a caminho": acompanha a posição enquanto a tela está aberta (o PWA
+ * não envia a posição com o app fechado). Devolve a função que para.
+ */
+export function acompanharPosicao(aoMudar: (p: Posicao) => void, aoFalhar: (f: FalhaPosicao) => void): () => void {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    aoFalhar('sem_suporte');
+    return () => undefined;
+  }
+  const id = navigator.geolocation.watchPosition(p => aoMudar(paraPosicao(p)), e => aoFalhar(falhaDoErro(e)), { enableHighAccuracy: true, maximumAge: 30000, timeout: 60000 });
+  return () => navigator.geolocation.clearWatch(id);
 }

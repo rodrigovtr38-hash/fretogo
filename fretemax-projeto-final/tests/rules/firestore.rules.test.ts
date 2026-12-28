@@ -817,6 +817,19 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
     await assertFails(setDoc(doc(db(AJUDANTE), `candidaturas/vaga_ajudante_${AJUDANTE}/presencas/2027-01-05`), { profissionalUid: AJUDANTE, organizacaoId: 'org_e3_a', entrada: { hora: '07:00' } }));
     await assertFails(updateDoc(doc(db(AJUDANTE), presenca), { saida: { hora: '16:00' } }));
     await assertFails(updateDoc(doc(db(DONO_A), `candidaturas/vaga_ajudante_${AJUDANTE}`), { status: 'concluida' }));
+    // CONT-2: o PIN de entrada (hash) é só do servidor: ninguém lê nem grava pelo app, nem a Torre.
+    const pin = `candidaturas/vaga_ajudante_${AJUDANTE}/presenca_pins/2027-01-04`;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), pin), { hash: 'x', sal: 'y', dia: '2027-01-04', tentativas: 0 });
+    });
+    for (const quem of [db(AJUDANTE), db(DONO_A), db(OPERADOR_A), t]) {
+      await assertFails(getDoc(doc(quem, pin)));
+      await assertFails(getDocs(collection(quem, `candidaturas/vaga_ajudante_${AJUDANTE}/presenca_pins`)));
+    }
+    await assertFails(setDoc(doc(db(AJUDANTE), pin), { tentativas: 0 }));
+    await assertFails(updateDoc(doc(db(DONO_A), pin), { usadoEmMs: null }));
+    // CONT-2: "Estou a caminho" fica no registro do dia; o app não grava nele.
+    await assertFails(updateDoc(doc(db(AJUDANTE), presenca), { deslocamento: { ativo: true } }));
     // Reputação: nem a pessoa avaliada, nem a empresa, nem a Torre pelo app.
     await assertFails(getDoc(doc(db(AJUDANTE), `reputacao/prestadores_${AJUDANTE}`)));
     await assertFails(getDoc(doc(t, `reputacao/prestadores_${AJUDANTE}`)));

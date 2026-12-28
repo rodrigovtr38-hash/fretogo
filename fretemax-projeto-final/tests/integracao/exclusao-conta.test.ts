@@ -10,7 +10,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { createRequire } from 'module';
 import path from 'path';
 
-import { assinarPelasDuasPartes, termosDiaInteiro } from './_contrato';
+import { assinarPelasDuasPartes, termosDiaInteiro, registrarDiaCompleto } from './_contrato';
 
 const PROJECT_ID = 'demo-fretogo';
 process.env.GCLOUD_PROJECT = PROJECT_ID;
@@ -125,6 +125,8 @@ const PERTO = { lat: -22.9075, lng: -47.0632, precisao: 15 };
 /** Serviço confirmado por aj1, com a vaga valendo hoje o dia todo. */
 async function servicoConfirmado(orgId: string) {
   const { vagaId } = await fns.publicarVagaAjudante.run({ organizacaoId: orgId, vaga: VAGA() }, ctx('dono'));
+  // CONT-2: o raio da entrada usa o ponto de chegada marcado pela empresa.
+  await fns.definirPontoChegada.run({ vagaId, ponto: { lat: -22.9071, lng: -47.0632, origem: 'endereco' } }, ctx('dono'));
   await ajudante('aj1');
   await fns.candidatarVagaAjudante.run({ vagaId }, ctx('aj1'));
   await fns.decidirCandidaturaAjudante.run({ vagaId, uid: 'aj1', decisao: 'selecionar' }, ctx('dono'));
@@ -211,8 +213,7 @@ describe('exclusão de conta (E4-2)', () => {
   it('execução: apaga perfil, documentos, fotos, aparelhos e login; tira o nome do contrato; guarda fretes e motorista antigo', async () => {
     const vagaId = await servicoConfirmado(orgId);
     // Um dia completo com foto e posição; a empresa conclui (o contrato deixa de impedir).
-    await fns.registrarPresenca.run({ vagaId, tipo: 'entrada', posicao: PERTO, foto: FOTO }, ctx('aj1'));
-    await fns.registrarPresenca.run({ vagaId, tipo: 'saida' }, ctx('aj1'));
+    await registrarDiaCompleto(fns, ctx, vagaId, 'aj1', 'dono');
     await fns.concluirContratacao.run({ vagaId, uid: 'aj1', excecao: { justificativa: 'Só um dia foi necessário.' } }, ctx('dono'));
     const hoje = hojeSP();
     const caminhoFoto = `contratos/${vagaId}/aj1/${hoje}_entrada.jpg`;

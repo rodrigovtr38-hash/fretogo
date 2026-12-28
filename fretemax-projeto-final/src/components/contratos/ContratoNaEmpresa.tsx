@@ -7,26 +7,34 @@
 // CONT-1: o contrato digital (assinar a versão 1, PDF, aditivo). Na seleção,
 // só o contrato aparece; a presença começa depois das duas assinaturas.
 // Concluir pede todos os dias com entrada e saída ou uma justificativa.
+// CONT-2: "PIN de entrada de hoje" (individual, mostrado uma vez, vale 2 h e
+// uma entrada), aviso de "a caminho" com a distância e alertas de cada dia
+// (fora do raio, sem PIN nos registros antigos).
 // =========================================================
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import FormularioAvaliacao, { AvaliacaoFeita } from './FormularioAvaliacao';
 import ContratoDigital from './ContratoDigital';
-import { useServicosContratos } from '../../context/contratosContexto';
-import { DISTANCIA_DE_ALERTA_M, faltamParaConcluir, rotuloDia, rotuloDistancia, type PresencaDoDia, type ResumoContrato, type TipoPresenca } from '../../lib/contrato';
+import { useServicosContratos, type PinPresenca } from '../../context/contratosContexto';
+import {
+  DISTANCIA_DE_ALERTA_M, deslocamentoAtivo, faltamParaConcluir, momentoLocal, rotuloDia, rotuloDistancia,
+  type PresencaDoDia, type ResumoContrato, type TipoPresenca,
+} from '../../lib/contrato';
+
 import { mensagemDeErro } from '../../lib/empresa';
 import { estiloBotao } from '../../pages/empresa/ui';
 
-function Linha({ rotulo, r, aoVerFoto }: { rotulo: string; r: PresencaDoDia['entrada']; aoVerFoto: () => void }) {
+function Linha({ rotulo, r, aoVerFoto, entrada = false }: { rotulo: string; r: PresencaDoDia['entrada']; aoVerFoto: () => void; entrada?: boolean }) {
   if (!r) return <span className="text-slate-500">{rotulo}: —</span>;
   const distancia = rotuloDistancia(r.distanciaMetros);
-  const longe = r.distanciaMetros !== null && r.distanciaMetros > DISTANCIA_DE_ALERTA_M;
+  const longe = r.foraDoRaio || (r.distanciaMetros !== null && r.distanciaMetros > DISTANCIA_DE_ALERTA_M);
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span>{rotulo}: <strong className="text-tinta">{r.hora}</strong></span>
       {distancia && <span className={longe ? 'font-semibold text-red-700' : 'text-slate-600'}>{distancia}{longe ? ' (longe)' : ''}</span>}
       {!r.posicao && <span className="text-slate-500">sem localização</span>}
+      {entrada && (r.pinConferido ? <span className="text-emerald-800">PIN conferido</span> : <span className="text-slate-500">sem PIN</span>)}
       {r.comFoto
         ? <button type="button" onClick={aoVerFoto} className="font-semibold text-marinho underline underline-offset-2">Ver foto</button>
         : <span className="text-slate-500">sem foto</span>}
@@ -104,12 +112,30 @@ export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome
   const [aviso, setAviso] = useState<string | null>(null);
   const [propondo, setPropondo] = useState(false);
   const [justificativa, setJustificativa] = useState('');
+  const [pin, setPin] = useState<PinPresenca | null>(null);
 
   const carregar = useCallback(() => {
     servicos.listarPresencas(vagaId, uid).then(setDias).catch(e => setErro(mensagemDeErro(e, 'Não foi possível ler os dias registrados.')));
   }, [servicos, vagaId, uid]);
   useEffect(() => { if (status !== 'selecionada') carregar(); }, [carregar, status]);
   const faltam = faltamParaConcluir(contrato);
+  const hojeIso = momentoLocal(Date.now()).data;
+  const hoje = dias?.find(d => d.data === hojeIso) || null;
+  // CONT-2: o dia só com "a caminho" ainda não é um dia registrado.
+  const registrados = dias ? dias.filter(d => d.entrada || d.saida) : null;
+  const aCaminho = hoje && !hoje.entrada && deslocamentoAtivo(hoje.deslocamento, Date.now()) ? hoje.deslocamento : null;
+
+  async function gerarPin() {
+    setErro(null);
+    setOcupado(true);
+    try {
+      setPin(await servicos.gerarPinPresenca(vagaId, uid));
+    } catch (e) {
+      setErro(mensagemDeErro(e, 'Não foi possível gerar o PIN agora.'));
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   async function verFoto(data: string, tipo: TipoPresenca) {
     const rotulo = `Foto da ${tipo === 'entrada' ? 'entrada' : 'saída'} de ${rotuloDia(data)}`;
@@ -161,14 +187,40 @@ export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome
       </p>
       {erro && <p role="alert" className="text-sm font-semibold text-red-700">{erro}</p>}
       {aviso && <p role="status" className="text-sm font-semibold text-emerald-800">{aviso}</p>}
+      {aCaminho && (
+        <p role="status" className="rounded-xl border border-marinho/20 bg-white p-3 text-sm font-semibold text-marinho">
+          {nome} está a caminho{rotuloDistancia(aCaminho.distanciaMetros) ? `, ${rotuloDistancia(aCaminho.distanciaMetros)}` : ''}
+          {aCaminho.atualizadoEmMs ? ` (atualizado às ${momentoLocal(aCaminho.atualizadoEmMs).hora})` : ''}.
+        </p>
+      )}
+      {status === 'confirmada' && podeGerir && !hoje?.entrada && (
+        <div aria-label={`PIN de entrada de ${nome}`} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+          {pin && pin.dia === hojeIso ? (
+            <>
+              <p className="font-semibold text-tinta">PIN de entrada de hoje</p>
+              <p aria-label="PIN" className="text-center text-4xl font-black tracking-[0.3em] text-marinho">{pin.pin}</p>
+              <p className="text-xs text-slate-600">
+                Mostre só para {nome}, no local. Vale até as {momentoLocal(pin.expiraEmMs).hora}, para uma entrada. Gerar outro cancela este.
+              </p>
+              <button type="button" disabled={ocupado} onClick={() => void gerarPin()} className={estiloBotao.secundario}>Gerar outro PIN</button>
+            </>
+          ) : (
+            <>
+              <button type="button" disabled={ocupado} onClick={() => void gerarPin()} className={estiloBotao.secundario}>Gerar PIN de entrada de hoje</button>
+              <p className="text-xs text-slate-600">Na chegada, {nome} digita o PIN junto com a foto; a localização é conferida pelo servidor.</p>
+            </>
+          )}
+        </div>
+      )}
+      {status === 'confirmada' && <button type="button" onClick={carregar} className="self-start text-sm font-semibold text-marinho underline underline-offset-2">Atualizar os registros</button>}
       {dias === null && !erro && <p className="text-sm text-slate-600">Lendo os dias…</p>}
-      {dias && dias.length === 0 && <p className="text-sm text-slate-600">Nenhum dia registrado ainda.</p>}
-      {dias && dias.length > 0 && (
+      {registrados && registrados.length === 0 && <p className="text-sm text-slate-600">Nenhum dia registrado ainda.</p>}
+      {registrados && registrados.length > 0 && (
         <ul className="flex flex-col divide-y divide-slate-200 text-sm text-slate-700">
-          {dias.map(d => (
+          {registrados.map(d => (
             <li key={d.data} className="flex flex-col gap-1 py-2">
               <span className="font-semibold text-tinta">{rotuloDia(d.data)}</span>
-              <Linha rotulo="Entrada" r={d.entrada} aoVerFoto={() => void verFoto(d.data, 'entrada')} />
+              <Linha rotulo="Entrada" r={d.entrada} entrada aoVerFoto={() => void verFoto(d.data, 'entrada')} />
               <Linha rotulo="Saída" r={d.saida} aoVerFoto={() => void verFoto(d.data, 'saida')} />
             </li>
           ))}

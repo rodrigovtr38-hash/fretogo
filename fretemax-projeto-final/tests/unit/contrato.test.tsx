@@ -92,8 +92,13 @@ describe('cópia das regras de presença (app × servidor)', () => {
 
   it('leitura dos campos gravados pelo servidor nunca expõe o caminho da foto', () => {
     const dia = app.lerPresencaDoDia('2027-03-10', { data: '2027-03-10', entrada: { hora: '07:02', posicao: { lat: -22.9, lng: -47, precisao: 12 }, distanciaMetros: 40, foto: 'contratos/v/u/2027-03-10_entrada.jpg' }, saida: { hora: '16:00', posicao: null, distanciaMetros: null, foto: null } });
-    expect(dia.entrada).toEqual({ hora: '07:02', posicao: { lat: -22.9, lng: -47, precisao: 12 }, distanciaMetros: 40, comFoto: true });
+    expect(dia.entrada).toEqual({ hora: '07:02', posicao: { lat: -22.9, lng: -47, precisao: 12 }, distanciaMetros: 40, comFoto: true, foraDoRaio: false, pinConferido: false });
     expect(dia.saida?.comFoto).toBe(false);
+    // CONT-2: o deslocamento traz só estado e distância (nunca a posição exata).
+    const comCaminho = app.lerPresencaDoDia('2027-03-10', { deslocamento: { ativo: true, expiraEmMs: 10, atualizadoEmMs: 5, distanciaMetros: 800, posicao: { lat: 1, lng: 2, precisao: 9 } } });
+    expect(comCaminho.deslocamento).toEqual({ ativo: true, expiraEmMs: 10, atualizadoEmMs: 5, distanciaMetros: 800 });
+    expect(app.deslocamentoAtivo(comCaminho.deslocamento, 9)).toBe(true);
+    expect(app.deslocamentoAtivo(comCaminho.deslocamento, 11)).toBe(false);
     expect(JSON.stringify(dia)).not.toContain('contratos/');
     expect(app.lerResumoContrato({})).toEqual({ presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null, digital: null });
     expect(app.rotuloDistancia(120)).toBe('a 120 m do local');
@@ -161,6 +166,11 @@ const estado = vi.hoisted(() => ({
     assinarContratoDigital: vi.fn(),
     gerarContratoDigital: vi.fn(),
     proporAditivo: vi.fn(),
+    gerarPinPresenca: vi.fn(),
+    deslocamento: vi.fn(),
+    lerPontoChegada: vi.fn(),
+    definirPontoChegada: vi.fn(),
+    localizarEndereco: vi.fn(),
   } as Record<string, any>,
 }));
 
@@ -191,6 +201,7 @@ vi.mock('../../src/context/ContaLayout', async () => {
 
 import AppRoutes from '../../src/routes/AppRoutes';
 import ContratoNaEmpresa from '../../src/components/contratos/ContratoNaEmpresa';
+import PontoDeChegada from '../../src/components/contratos/PontoDeChegada';
 import { ContratosContexto } from '../../src/context/contratosContexto';
 
 const abrir = (caminho: string) => render(<MemoryRouter initialEntries={[caminho]}><AppRoutes /></MemoryRouter>);
@@ -209,7 +220,22 @@ const lidoDigital = (status: string, extra: Record<string, unknown> = {}, versoe
   versoes,
   pdf: { versao: versoes[versoes.length - 1].versao, conteudoBase64: btoa('%PDF-1.4 teste'), integro: true },
 });
-const reg = (hora: string, extra: Partial<app.RegistroPresenca> = {}): app.RegistroPresenca => ({ hora, posicao: null, distanciaMetros: null, comFoto: false, ...extra });
+const reg = (hora: string, extra: Partial<app.RegistroPresenca> = {}): app.RegistroPresenca => ({ hora, posicao: null, distanciaMetros: null, comFoto: false, foraDoRaio: false, pinConferido: false, ...extra });
+
+// CONT-2: GPS simulado. `ok` com a precisão dada; `negada` = permissão negada (código 1).
+function gps(resposta: { precisao: number } | 'negada' | 'indisponivel') {
+  const geolocation = {
+    getCurrentPosition: vi.fn((ok: PositionCallback, erro: PositionErrorCallback) => {
+      if (typeof resposta === 'object') ok({ coords: { latitude: -22.9075, longitude: -47.0632, accuracy: resposta.precisao } } as GeolocationPosition);
+      else erro({ code: resposta === 'negada' ? 1 : 2 } as GeolocationPositionError);
+    }),
+    watchPosition: vi.fn(() => 7),
+    clearWatch: vi.fn(),
+  };
+  Object.defineProperty(navigator, 'geolocation', { value: geolocation, configurable: true });
+  return geolocation;
+}
+const JPEG = () => new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], 'local.jpg', { type: 'image/jpeg' });
 
 const contrato = (extra: Partial<DetalheContrato> = {}): DetalheContrato => ({
   vagaId: 'vaga_1', tipo: 'ajudante', status: 'confirmada', titulo: 'Descarga no CD', organizacaoNome: 'Logística A', cidade: 'Campinas', uf: 'SP',
@@ -229,10 +255,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('Meu contrato (profissional)', () => {
-  it('registra a entrada sem foto e sem local, depois a saída; mostra endereço e dias', async () => {
+  it('entrada exige foto e PIN; vai com a localização; depois a saída; mostra endereço e dias', async () => {
+    gps({ precisao: 12 });
     estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato());
-    estado.contratos.registrarPresenca.mockResolvedValueOnce({ hora: '07:02', distanciaMetros: null });
-    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato({ presencas: [{ data: hoje(), entrada: reg('07:02'), saida: null }], contrato: { ...SEM, presenca: { dias: 1, completos: 0, ultimoDia: hoje() } } }));
+    estado.contratos.registrarPresenca.mockResolvedValueOnce({ hora: '07:02', distanciaMetros: 40, foraDoRaio: false });
+    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato({ presencas: [{ data: hoje(), entrada: reg('07:02', { pinConferido: true, comFoto: true }), saida: null }], contrato: { ...SEM, presenca: { dias: 1, completos: 0, ultimoDia: hoje() } } }));
     abrir('/vagas/ajudante/contrato/vaga_1');
 
     expect(await screen.findByText('Rua do Centro de Distribuição, 100')).toBeTruthy();
@@ -242,37 +269,100 @@ describe('Meu contrato (profissional)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Registrar entrada' }));
     const form = screen.getByRole('form', { name: 'Registrar entrada' });
-    fireEvent.click(within(form).getByRole('checkbox', { name: /localização/ }));
-    fireEvent.click(within(form).getByRole('button', { name: 'Confirmar entrada' }));
-
-    await waitFor(() => expect(estado.contratos.registrarPresenca).toHaveBeenCalledWith('vaga_1', 'entrada', {}));
-    expect(await screen.findByText(/Entrada registrada às 07:02/)).toBeTruthy();
-    expect(await screen.findByRole('button', { name: 'Registrar saída' })).toBeTruthy();
-    expect(screen.getAllByText('07:02').length).toBeGreaterThan(0);
-  });
-
-  it('foto escolhida aparece pelo nome, pode ser removida e vai junto com a entrada', async () => {
-    estado.contratos.lerMeuContrato.mockResolvedValue(contrato());
-    estado.contratos.registrarPresenca.mockResolvedValueOnce({ hora: '07:05', distanciaMetros: 25 });
-    abrir('/vagas/ajudante/contrato/vaga_1');
-    fireEvent.click(await screen.findByRole('button', { name: 'Registrar entrada' }));
-    const form = screen.getByRole('form', { name: 'Registrar entrada' });
+    // A localização não é mais opcional: não existe a caixa de marcar.
+    expect(within(form).queryByRole('checkbox')).toBeNull();
+    const confirmar = within(form).getByRole('button', { name: 'Confirmar entrada' }) as HTMLButtonElement;
+    expect(confirmar.disabled).toBe(true);
     expect(within(form).queryByText(/Choose File/)).toBeNull();
     const campo = within(form).getByLabelText('Tirar ou escolher foto') as HTMLInputElement;
-    const jpeg = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])], 'local.jpg', { type: 'image/jpeg' });
-    fireEvent.change(campo, { target: { files: [jpeg] } });
+    fireEvent.change(campo, { target: { files: [JPEG()] } });
     expect(within(form).getByText('local.jpg')).toBeTruthy();
     fireEvent.click(within(form).getByRole('button', { name: 'Remover' }));
     expect(within(form).queryByText('local.jpg')).toBeNull();
-    fireEvent.change(within(form).getByLabelText('Tirar ou escolher foto'), { target: { files: [jpeg] } });
-    fireEvent.click(within(form).getByRole('checkbox', { name: /localização/ }));
-    fireEvent.click(within(form).getByRole('button', { name: 'Confirmar entrada' }));
+    fireEvent.change(within(form).getByLabelText('Tirar ou escolher foto'), { target: { files: [JPEG()] } });
+    expect(confirmar.disabled).toBe(true); // falta o PIN
+    const pin = within(form).getByLabelText('PIN de entrada') as HTMLInputElement;
+    fireEvent.change(pin, { target: { value: '12a-34 56 7' } });
+    expect(pin.value).toBe('123456'); // só números, 6 dígitos
+    expect(confirmar.disabled).toBe(false);
+    fireEvent.click(confirmar);
+
     await waitFor(() => expect(estado.contratos.registrarPresenca).toHaveBeenCalled());
     const [, tipo, evidencias] = estado.contratos.registrarPresenca.mock.calls[0];
     expect(tipo).toBe('entrada');
+    expect(evidencias).toMatchObject({ pin: '123456', posicao: { lat: -22.9075, lng: -47.0632, precisao: 12 } });
     expect(evidencias.foto.contentType).toBe('image/jpeg');
     expect(Buffer.from(evidencias.foto.conteudoBase64, 'base64')[0]).toBe(0xff);
-    expect(await screen.findByText(/Entrada registrada às 07:05, a 25 m do local/)).toBeTruthy();
+    expect(await screen.findByText(/Entrada registrada às 07:02, a 40 m do local\./)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Registrar saída' })).toBeTruthy();
+    expect(screen.getAllByText(/PIN conferido/).length).toBeGreaterThan(0);
+  });
+
+  it('localização negada, indisponível ou com sinal fraco: explica e não envia', async () => {
+    estado.contratos.lerMeuContrato.mockResolvedValue(contrato());
+    const preencherEConfirmar = async () => {
+      const form = screen.getByRole('form', { name: 'Registrar entrada' });
+      fireEvent.change(within(form).getByLabelText(/^(Tirar ou escolher|Trocar) foto$/), { target: { files: [JPEG()] } });
+      fireEvent.change(within(form).getByLabelText('PIN de entrada'), { target: { value: '123456' } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Confirmar entrada' }));
+    };
+    abrir('/vagas/ajudante/contrato/vaga_1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar entrada' }));
+
+    gps('negada');
+    await preencherEConfirmar();
+    expect(await screen.findByText(/localização está bloqueada para o FRETOGO/)).toBeTruthy();
+    gps('indisponivel');
+    await preencherEConfirmar();
+    expect(await screen.findByText(/não conseguiu a localização/)).toBeTruthy();
+    gps({ precisao: 400 });
+    await preencherEConfirmar();
+    expect(await screen.findByText(/sinal do GPS está fraco \(precisão de 400 m\)/)).toBeTruthy();
+    expect(estado.contratos.registrarPresenca).not.toHaveBeenCalled();
+  });
+
+  it('erro do servidor (fora do raio, PIN incorreto) aparece; saída longe registra com alerta', async () => {
+    gps({ precisao: 10 });
+    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato());
+    estado.contratos.registrarPresenca.mockRejectedValueOnce(Object.assign(new Error('Você está a 2 km do local do serviço. A entrada só é registrada a até 300 m.'), { code: 'functions/failed-precondition' }));
+    abrir('/vagas/ajudante/contrato/vaga_1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar entrada' }));
+    const form = screen.getByRole('form', { name: 'Registrar entrada' });
+    fireEvent.change(within(form).getByLabelText('Tirar ou escolher foto'), { target: { files: [JPEG()] } });
+    fireEvent.change(within(form).getByLabelText('PIN de entrada'), { target: { value: '123456' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Confirmar entrada' }));
+    expect(await screen.findByText(/a 2 km do local do serviço/)).toBeTruthy();
+    cleanup();
+
+    estado.contratos.lerMeuContrato.mockReset();
+    estado.contratos.lerMeuContrato.mockResolvedValue(contrato({ presencas: [{ data: hoje(), entrada: reg('07:02'), saida: null }] }));
+    estado.contratos.registrarPresenca.mockResolvedValueOnce({ hora: '16:10', distanciaMetros: 2100, foraDoRaio: true });
+    abrir('/vagas/ajudante/contrato/vaga_1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar saída' }));
+    const saida = screen.getByRole('form', { name: 'Registrar saída' });
+    expect(within(saida).queryByLabelText('PIN de entrada')).toBeNull();
+    fireEvent.click(within(saida).getByRole('button', { name: 'Confirmar saída' }));
+    await waitFor(() => expect(estado.contratos.registrarPresenca).toHaveBeenCalledWith('vaga_1', 'saida', { posicao: { lat: -22.9075, lng: -47.0632, precisao: 10 } }));
+    expect(await screen.findByText(/Saída registrada às 16:10, a 2,1 km do local\. Você estava longe do local/)).toBeTruthy();
+  });
+
+  it('"Estou a caminho": começa com a posição, acompanha com a tela aberta e para', async () => {
+    const geo = gps({ precisao: 20 });
+    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato());
+    estado.contratos.deslocamento.mockResolvedValue({ ignorado: false });
+    const ativo = { ativo: true, expiraEmMs: Date.now() + 3600000, atualizadoEmMs: Date.now(), distanciaMetros: 2300 };
+    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato({ presencas: [{ data: hoje(), entrada: null, saida: null, deslocamento: ativo }] }));
+    estado.contratos.lerMeuContrato.mockResolvedValueOnce(contrato({ presencas: [{ data: hoje(), entrada: null, saida: null, deslocamento: { ...ativo, ativo: false } }] }));
+    abrir('/vagas/ajudante/contrato/vaga_1');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Estou a caminho' }));
+    await waitFor(() => expect(estado.contratos.deslocamento).toHaveBeenCalledWith('vaga_1', 'iniciar', { lat: -22.9075, lng: -47.0632, precisao: 20 }));
+    expect(await screen.findByText(/A empresa está vendo o seu trajeto\. Você está a 2,3 km do local\./)).toBeTruthy();
+    expect(geo.watchPosition).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Parar de compartilhar' }));
+    await waitFor(() => expect(estado.contratos.deslocamento).toHaveBeenCalledWith('vaga_1', 'parar'));
+    expect(geo.clearWatch).toHaveBeenCalledWith(7);
+    expect(await screen.findByRole('button', { name: 'Estou a caminho' })).toBeTruthy();
   });
 
   it('quem ainda não foi escolhido vê a orientação, não o registro', async () => {
@@ -346,6 +436,34 @@ describe('contrato na área da empresa', () => {
     expect(aoMudar).toHaveBeenCalled();
   });
 
+  it('CONT-2: gera o PIN de hoje, vê quem está a caminho e os alertas de cada registro', async () => {
+    estado.contratos.listarPresencas.mockResolvedValue([
+      { data: hoje(), entrada: null, saida: null, deslocamento: { ativo: true, expiraEmMs: Date.now() + 3600000, atualizadoEmMs: Date.now(), distanciaMetros: 900 } },
+      { data: '2027-03-10', entrada: reg('07:02', { pinConferido: true, comFoto: true, posicao: { lat: 1, lng: 1, precisao: 10 }, distanciaMetros: 40 }), saida: reg('16:05', { posicao: { lat: 1, lng: 1, precisao: 10 }, distanciaMetros: 2100, foraDoRaio: true }) },
+    ]);
+    estado.contratos.gerarPinPresenca.mockResolvedValueOnce({ pin: '482913', dia: hoje(), expiraEmMs: Date.now() + 7200000, validadeMinutos: 120 });
+    montar();
+    expect(await screen.findByText(/Caio está a caminho, a 900 m do local/)).toBeTruthy();
+    expect(screen.getByText('PIN conferido')).toBeTruthy();
+    expect(screen.getByText('a 2,1 km do local (longe)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar PIN de entrada de hoje' }));
+    await waitFor(() => expect(estado.contratos.gerarPinPresenca).toHaveBeenCalledWith('vaga_1', 'u_aj'));
+    expect((await screen.findByLabelText('PIN')).textContent).toBe('482913');
+    expect(screen.getByText(/Mostre só para Caio, no local/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Gerar outro PIN' })).toBeTruthy();
+  });
+
+  it('CONT-2: sem permissão não gera PIN; com a entrada de hoje feita, o PIN some', async () => {
+    estado.contratos.listarPresencas.mockResolvedValue([{ data: hoje(), entrada: reg('07:00', { pinConferido: true }), saida: null }]);
+    montar({ podeGerir: false });
+    await screen.findByText('PIN conferido');
+    expect(screen.queryByRole('button', { name: 'Gerar PIN de entrada de hoje' })).toBeNull();
+    cleanup();
+    montar();
+    await screen.findByText('PIN conferido');
+    expect(screen.queryByRole('button', { name: 'Gerar PIN de entrada de hoje' })).toBeNull();
+  });
+
   it('sem dia completo não oferece concluir; sem permissão não conclui nem avalia', async () => {
     estado.contratos.listarPresencas.mockResolvedValue([]);
     montar({ contrato: SEM });
@@ -371,6 +489,39 @@ describe('contrato na área da empresa', () => {
   });
 });
 
+
+describe('ponto de chegada (CONT-2)', () => {
+  const montar = (podeGerir = true) => render(
+    <ContratosContexto.Provider value={estado.contratos as any}><PontoDeChegada vagaId="vaga_1" podeGerir={podeGerir} /></ContratosContexto.Provider>,
+  );
+  it('sem ponto: avisa que ninguém registra a entrada; marca no local com GPS preciso ou pelo endereço', async () => {
+    gps({ precisao: 9 });
+    estado.contratos.lerPontoChegada.mockResolvedValueOnce({ ponto: null, endereco: 'Rua do CD, 100' });
+    estado.contratos.lerPontoChegada.mockResolvedValue({ ponto: { lat: -22.9, lng: -47, origem: 'aparelho', definidoEmMs: 1 }, endereco: 'Rua do CD, 100' });
+    estado.contratos.definirPontoChegada.mockResolvedValue(undefined);
+    estado.contratos.localizarEndereco.mockResolvedValueOnce({ lat: -22.91, lng: -47.01 });
+    montar();
+    expect(await screen.findByText(/sem ele, ninguém consegue registrar a entrada/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Estou no local agora' }));
+    await waitFor(() => expect(estado.contratos.definirPontoChegada).toHaveBeenCalledWith('vaga_1', { lat: -22.9075, lng: -47.0632, precisao: 9, origem: 'aparelho' }));
+    expect(await screen.findByText('Ponto de chegada marcado no local, pelo GPS.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Usar o endereço da vaga' }));
+    await waitFor(() => expect(estado.contratos.localizarEndereco).toHaveBeenCalledWith('Rua do CD, 100'));
+    expect(estado.contratos.definirPontoChegada).toHaveBeenLastCalledWith('vaga_1', { lat: -22.91, lng: -47.01, origem: 'endereco' });
+  });
+  it('GPS fraco não marca; sem permissão de publicar, só consulta', async () => {
+    gps({ precisao: 600 });
+    estado.contratos.lerPontoChegada.mockResolvedValue({ ponto: null, endereco: 'Rua do CD, 100' });
+    montar();
+    fireEvent.click(await screen.findByRole('button', { name: 'Estou no local agora' }));
+    expect(await screen.findByText(/sinal do GPS está fraco \(precisão de 600 m\)/)).toBeTruthy();
+    expect(estado.contratos.definirPontoChegada).not.toHaveBeenCalled();
+    cleanup();
+    montar(false);
+    await screen.findByText(/ninguém consegue registrar a entrada/);
+    expect(screen.queryByRole('button', { name: 'Estou no local agora' })).toBeNull();
+  });
+});
 
 describe('contrato digital (CONT-1)', () => {
   it('selecionado: lê o PDF, só assina depois de marcar a declaração; a assinatura confirma', async () => {

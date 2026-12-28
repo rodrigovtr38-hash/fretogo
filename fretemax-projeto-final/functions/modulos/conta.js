@@ -200,6 +200,8 @@ module.exports = function criarModuloConta({ functions, admin, db, FieldValue, i
         for (const tipo of ['entrada', 'saida']) {
           if (dados[tipo]) limpo[tipo] = { ...dados[tipo], foto: null, posicao: null };
         }
+        // CONT-2: posição do "Estou a caminho".
+        if (dados.deslocamento) limpo.deslocamento = { ...dados.deslocamento, ativo: false, posicao: null, distanciaMetros: null };
         await gravar(b => b.update(p.ref, { ...limpo, atualizadoEm: agora }));
         resumo.presencas += 1;
       }

@@ -38,6 +38,26 @@ export type { TermosContrato };
 export interface EvidenciasPresenca {
   posicao?: { lat: number; lng: number; precisao: number | null };
   foto?: { contentType: 'image/jpeg' | 'image/png'; conteudoBase64: string };
+  /** CONT-2: PIN de entrada que a empresa mostra no local. */
+  pin?: string;
+}
+
+/** CONT-2: PIN gerado pela empresa (só volta nesta resposta). */
+export interface PinPresenca {
+  pin: string;
+  dia: string;
+  expiraEmMs: number;
+  validadeMinutos: number;
+}
+
+export type AcaoDeslocamento = 'iniciar' | 'atualizar' | 'parar';
+
+/** CONT-2: ponto de chegada da vaga (o raio da entrada é medido a partir dele). */
+export interface PontoChegada {
+  lat: number;
+  lng: number;
+  origem: 'endereco' | 'aparelho';
+  definidoEmMs: number | null;
 }
 
 /** CONT-1: assinatura registrada (as partes não veem IP nem navegador; a Torre vê). */
@@ -78,7 +98,16 @@ export interface PropostaAditivo {
 export interface ServicosContratos {
   /** Contrato da própria pessoa (null se não existe ou não é dela). */
   lerMeuContrato: (vagaId: string) => Promise<DetalheContrato | null>;
-  registrarPresenca: (vagaId: string, tipo: TipoPresenca, evidencias: EvidenciasPresenca) => Promise<{ hora: string; distanciaMetros: number | null }>;
+  registrarPresenca: (vagaId: string, tipo: TipoPresenca, evidencias: EvidenciasPresenca) => Promise<{ hora: string; distanciaMetros: number | null; foraDoRaio?: boolean }>;
+  /** CONT-2: a empresa gera o PIN de entrada de hoje de um contratado. */
+  gerarPinPresenca: (vagaId: string, uid: string) => Promise<PinPresenca>;
+  /** CONT-2: "Estou a caminho" (o profissional começa, atualiza ou para). */
+  /** CONT-2: ponto de chegada e endereço da vaga (só a empresa e quem foi escolhido leem). */
+  lerPontoChegada: (vagaId: string) => Promise<{ ponto: PontoChegada | null; endereco: string | null }>;
+  definirPontoChegada: (vagaId: string, ponto: { lat: number; lng: number; precisao?: number | null; origem: 'endereco' | 'aparelho' }) => Promise<void>;
+  /** Endereço → coordenada (Maps no navegador). No demo não existe: a tela oferece "Estou no local". */
+  localizarEndereco: (endereco: string) => Promise<{ lat: number; lng: number }>;
+  deslocamento: (vagaId: string, acao: AcaoDeslocamento, posicao?: { lat: number; lng: number; precisao: number | null } | null) => Promise<{ ignorado: boolean }>;
   /** Presenças de um contratado (a própria pessoa ou a empresa da vaga). */
   listarPresencas: (vagaId: string, uid: string) => Promise<PresencaDoDia[]>;
   /** Foto de um registro, pronta para <img src>. */
@@ -110,6 +139,11 @@ const indisponivel = () => Promise.reject(new Error('Contratos indisponíveis.')
 export const ContratosContexto = createContext<ServicosContratos>({
   lerMeuContrato: indisponivel,
   registrarPresenca: indisponivel,
+  gerarPinPresenca: indisponivel,
+  lerPontoChegada: indisponivel,
+  definirPontoChegada: indisponivel,
+  localizarEndereco: indisponivel,
+  deslocamento: indisponivel,
   listarPresencas: indisponivel,
   lerFotoPresenca: indisponivel,
   concluir: indisponivel,

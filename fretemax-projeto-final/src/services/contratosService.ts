@@ -11,6 +11,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth, db } from '../firebase';
 import type { DetalheContrato, ServicosContratos, TipoVagaContrato } from '../context/contratosContexto';
 import { lerContratoDigital, lerItemContrato, lerPresencaDoDia, lerResumoContrato, vagaComTermos, type ItemContrato } from '../lib/contrato';
+import { modoDemoAtivo } from '../lib/ambienteDemo';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
   const resultado = await httpsCallable(getFunctions(app), nome)(dados);
@@ -75,6 +76,31 @@ export const servicosContratosFirebase: ServicosContratos = {
   },
 
   registrarPresenca: (vagaId, tipo, evidencias) => chamar('registrarPresenca', { vagaId, tipo, ...evidencias }),
+  gerarPinPresenca: (vagaId, uid) => chamar('gerarPinPresenca', { vagaId, uid }),
+  lerPontoChegada: async vagaId => {
+    const snap = await getDoc(doc(db, 'vagas', vagaId, 'privado', 'local'));
+    const d: any = snap.exists() ? snap.data() : {};
+    const p = d.ponto;
+    const ponto = p && typeof p.lat === 'number' && typeof p.lng === 'number'
+      ? { lat: p.lat, lng: p.lng, origem: p.origem === 'aparelho' ? 'aparelho' as const : 'endereco' as const, definidoEmMs: typeof p.definidoEmMs === 'number' ? p.definidoEmMs : null }
+      : null;
+    return { ponto, endereco: texto(d.endereco) };
+  },
+  definirPontoChegada: async (vagaId, ponto) => { await chamar('definirPontoChegada', { vagaId, ponto }); },
+  localizarEndereco: async endereco => {
+    // Com código: a tela mostra o próprio texto (mensagemDeErro).
+    if (modoDemoAtivo()) throw Object.assign(new Error('No modo demo não há busca de endereço (sem chave do Maps). Use "Estou no local agora".'), { code: 'failed-precondition' });
+    const { mapsLoader } = await import('./mapsLoader');
+    const google = await mapsLoader.load();
+    const { results } = await new google.maps.Geocoder().geocode({ address: `${endereco}, Brasil`, region: 'br' });
+    const local = results?.[0]?.geometry?.location;
+    if (!local) throw Object.assign(new Error('Endereço não encontrado. Confira o número e a rua, ou marque estando no local.'), { code: 'not-found' });
+    return { lat: local.lat(), lng: local.lng() };
+  },
+  deslocamento: async (vagaId, acao, posicao) => {
+    const r: any = await chamar('deslocamentoPresenca', { vagaId, acao, ...(posicao ? { posicao } : {}) });
+    return { ignorado: Boolean(r && r.ignorado) };
+  },
   listarPresencas: (vagaId, uid) => presencas(vagaId, uid),
 
   async lerFotoPresenca(vagaId, uid, data, tipo) {

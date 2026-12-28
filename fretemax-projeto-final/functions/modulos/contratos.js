@@ -18,6 +18,7 @@ const regras = require('../lib/cadastro-regras');
 const contratacoes = require('../lib/contratacoes');
 const contratos = require('../lib/contratos');
 const cd = require('../lib/contrato-digital');
+const presenca = require('../lib/presenca');
 const { capacidadesDaOrganizacao } = require('../lib/capacidades');
 
 const PERFIL_DO_TIPO = Object.freeze({ ajudante: 'prestadores', motorista: 'motoristas_sem_veiculo' });
@@ -28,7 +29,7 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
     try {
       return await handler(data || {}, context);
     } catch (erro) {
-      if (erro instanceof contratos.ErroContrato) throw new HttpsError('invalid-argument', erro.message, { campo: erro.campo });
+      if (erro instanceof contratos.ErroContrato || erro instanceof presenca.ErroPresenca) throw new HttpsError('invalid-argument', erro.message, { campo: erro.campo });
       throw erro;
     }
   });
@@ -87,6 +88,41 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
   // -------------------------------------------------------
   // Presença (profissional)
   // -------------------------------------------------------
+  // CONT-2: entrada exige localização precisa dentro do raio, foto e o PIN do
+  // dia gerado pela empresa (uso único). Saída exige localização precisa; a
+  // distância é registrada e a empresa vê o alerta se estiver fora do raio.
+  const pinRefDe = (candidaturaRef, dia) => candidaturaRef.collection('presenca_pins').doc(dia);
+  // O raio usa só o ponto de chegada marcado pela empresa (privado/local.ponto).
+  const localDaVaga = async (transaction, vagaId) => {
+    const ref = vagas().doc(vagaId).collection('privado').doc('local');
+    const snap = await (transaction ? transaction.get(ref) : ref.get());
+    const ponto = snap.exists && snap.data().ponto;
+    return ponto && Number.isFinite(ponto.lat) && Number.isFinite(ponto.lng) ? ponto : null;
+  };
+
+  // CONT-2: a empresa marca (ou corrige) o ponto de chegada da vaga.
+  const definirPontoChegada = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const vagaId = exigirId(data.vagaId, 'vagaId');
+    const resultado = await db.runTransaction(async transaction => {
+      const vagaSnap = await lerVaga(transaction, vagaId);
+      const vaga = vagaSnap.data();
+      await exigirEmpresaDaVaga(transaction, vaga, uid);
+      if (!['aberta', 'preenchida', 'em_execucao'].includes(vaga.status)) throw new HttpsError('failed-precondition', 'Esta vaga já foi encerrada.');
+      const ref = vagas().doc(vagaId).collection('privado').doc('local');
+      const localSnap = await transaction.get(ref);
+      const referencia = vaga.localAproximado && Number.isFinite(vaga.localAproximado.lat) ? vaga.localAproximado : null;
+      const ponto = presenca.validarPontoChegada(data.ponto, { referencia, distanciaMetros: contratos.distanciaMetros });
+      const anterior = localSnap.exists ? localSnap.data().ponto || null : null;
+      const registro = { ...ponto, definidoPor: uid, definidoEmMs: Date.now() };
+      transaction.set(ref, { ponto: registro, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
+      auditar(transaction, { tipo: anterior ? 'ponto_chegada_alterado' : 'ponto_chegada_definido', vagaId, organizacaoId: vaga.organizacaoId, uid, origem: ponto.origem, ...(anterior ? { distanciaDoAnteriorMetros: contratos.distanciaMetros(anterior, ponto) } : {}) });
+      return registro;
+    });
+    return { success: true, ponto: resultado };
+  });
+  const distanciaAte = (posicao, local) => (posicao && local ? contratos.distanciaMetros(posicao, local) : null);
+
   const registrarPresenca = onCall(async (data, context) => {
     const uid = exigirLogin(context);
     const vagaId = exigirId(data.vagaId, 'vagaId');
@@ -94,18 +130,27 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
     if (!contratos.TIPOS_PRESENCA.includes(tipo)) throw new HttpsError('invalid-argument', 'Registro deve ser entrada ou saída.');
     const posicao = contratos.validarPosicao(data.posicao);
     const foto = contratos.validarFoto(data.foto);
+    if (tipo === 'entrada' && !foto) throw new HttpsError('invalid-argument', 'Tire a foto de chegada no local para registrar a entrada.', { campo: 'foto' });
     const agora = Date.now();
     const { data: dia, hora } = contratos.momentoLocal(agora);
     const candidaturaRef = candidaturas().doc(contratacoes.idCandidatura(vagaId, uid));
     const presencaRef = candidaturaRef.collection('presencas').doc(dia);
 
     // Confere antes de gravar a foto, para não deixar arquivo solto.
-    const [vagaSnap0, cand0, reg0] = await Promise.all([lerVaga(null, vagaId), candidaturaRef.get(), presencaRef.get()]);
+    const [vagaSnap0, cand0, reg0, local0] = await Promise.all([lerVaga(null, vagaId), candidaturaRef.get(), presencaRef.get(), localDaVaga(null, vagaId)]);
     // CONT-1: dias e horário são os do contrato em vigor (podem ter mudado por aditivo).
     const motivo0 = contratos.motivoPresencaRecusada({
       tipo, vaga: cd.vagaComTermos(vagaSnap0.data(), cand0.exists ? cand0.data() : null), candidatura: cand0.exists ? cand0.data() : null, registroDoDia: reg0.exists ? reg0.data() : null, agora,
     });
     if (motivo0) throw new HttpsError('failed-precondition', motivo0);
+    const motivoLocal0 = presenca.motivoPosicaoRecusada({ tipo, posicao, distanciaMetros: distanciaAte(posicao, local0) });
+    if (motivoLocal0) throw new HttpsError('failed-precondition', motivoLocal0, { campo: 'posicao' });
+    if (tipo === 'entrada') {
+      const pin0 = await pinRefDe(candidaturaRef, dia).get();
+      const conferido0 = presenca.conferirPin(pin0.exists ? pin0.data() : null, data.pin, { dia, agora });
+      // Erro que não conta tentativa já sai aqui; o que conta é conferido na transação.
+      if (conferido0.motivo && !conferido0.contarTentativa) throw new HttpsError('failed-precondition', conferido0.motivo, { campo: 'pin' });
+    }
 
     let caminhoFoto = null;
     if (foto) {
@@ -116,48 +161,167 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
         metadata: { cacheControl: 'private, no-store', metadata: { enviadoPor: uid, vagaId, tipo } },
       });
     }
+    const descartarFoto = () => (caminhoFoto ? bucket().file(caminhoFoto).delete().catch(() => undefined) : Promise.resolve());
 
     const resultado = await db.runTransaction(async transaction => {
-      const [vagaSnap, candSnap, regSnap, localSnap] = await Promise.all([
+      const pinRef = pinRefDe(candidaturaRef, dia);
+      const [vagaSnap, candSnap, regSnap, local, pinSnap] = await Promise.all([
         lerVaga(transaction, vagaId),
         transaction.get(candidaturaRef),
         transaction.get(presencaRef),
-        transaction.get(vagas().doc(vagaId).collection('privado').doc('local')),
+        localDaVaga(transaction, vagaId),
+        tipo === 'entrada' ? transaction.get(pinRef) : Promise.resolve(null),
       ]);
       const vaga = vagaSnap.data();
       const candidatura = candSnap.exists ? candSnap.data() : null;
-      const motivo = contratos.motivoPresencaRecusada({ tipo, vaga: cd.vagaComTermos(vaga, candidatura), candidatura, registroDoDia: regSnap.exists ? regSnap.data() : null, agora });
+      const registroDoDia = regSnap.exists ? regSnap.data() : null;
+      const motivo = contratos.motivoPresencaRecusada({ tipo, vaga: cd.vagaComTermos(vaga, candidatura), candidatura, registroDoDia, agora });
       if (motivo) throw new HttpsError('failed-precondition', motivo);
+      const distancia = distanciaAte(posicao, local);
+      const motivoLocal = presenca.motivoPosicaoRecusada({ tipo, posicao, distanciaMetros: distancia });
+      if (motivoLocal) throw new HttpsError('failed-precondition', motivoLocal, { campo: 'posicao' });
 
-      const localServico = localSnap.exists && localSnap.data().local;
-      const distancia = posicao && localServico && Number.isFinite(localServico.lat)
-        ? contratos.distanciaMetros(posicao, localServico)
-        : null;
+      if (tipo === 'entrada') {
+        const registroPin = pinSnap && pinSnap.exists ? pinSnap.data() : null;
+        const conferido = presenca.conferirPin(registroPin, data.pin, { dia, agora });
+        if (conferido.motivo) {
+          if (conferido.contarTentativa) {
+            // O erro conta para o limite: grava a tentativa e recusa sem registrar a entrada.
+            transaction.update(pinRef, { tentativas: (registroPin.tentativas || 0) + 1 });
+            auditar(transaction, { tipo: 'presenca_pin_incorreto', vagaId, organizacaoId: vaga.organizacaoId, uid, dia, tentativa: (registroPin.tentativas || 0) + 1 });
+          }
+          return { recusa: conferido.motivo };
+        }
+        transaction.update(pinRef, { usadoEmMs: agora });
+      }
+
       const registro = {
         em: FieldValue.serverTimestamp(),
         hora,
-        posicao: posicao || null,
+        posicao,
         distanciaMetros: distancia,
+        foraDoRaio: presenca.foraDoRaio(distancia),
         foto: caminhoFoto,
+        ...(tipo === 'entrada' ? { pinConferido: true } : {}),
       };
-      transaction.set(presencaRef, {
+      const gravacao = {
         data: dia,
         vagaId,
         organizacaoId: vaga.organizacaoId,
         profissionalUid: uid,
         [tipo]: registro,
         atualizadoEm: FieldValue.serverTimestamp(),
-      }, { merge: true });
-      const presenca = contratos.resumoDepoisDoRegistro(candidatura.presenca, tipo, dia);
-      transaction.update(candidaturaRef, { presenca, atualizadoEm: FieldValue.serverTimestamp() });
-      auditar(transaction, { tipo: `presenca_${tipo}`, vagaId, organizacaoId: vaga.organizacaoId, uid, dia, comFoto: Boolean(caminhoFoto), comLocal: Boolean(posicao) });
-      return { dia, hora, distanciaMetros: distancia, presenca };
+      };
+      // Chegou: o acompanhamento do deslocamento termina e a posição dele é apagada.
+      if (tipo === 'entrada' && registroDoDia && registroDoDia.deslocamento) {
+        gravacao.deslocamento = { ...registroDoDia.deslocamento, ativo: false, posicao: null, distanciaMetros: null, encerradoPor: 'chegada', encerradoEmMs: agora };
+      }
+      transaction.set(presencaRef, gravacao, { merge: true });
+      const resumoPresenca = contratos.resumoDepoisDoRegistro(candidatura.presenca, tipo, dia);
+      transaction.update(candidaturaRef, { presenca: resumoPresenca, atualizadoEm: FieldValue.serverTimestamp() });
+      auditar(transaction, { tipo: `presenca_${tipo}`, vagaId, organizacaoId: vaga.organizacaoId, uid, dia, comFoto: Boolean(caminhoFoto), comLocal: true, distanciaMetros: distancia, ...(tipo === 'entrada' ? { pinConferido: true } : {}) });
+      return { dia, hora, distanciaMetros: distancia, foraDoRaio: registro.foraDoRaio, presenca: resumoPresenca };
     }).catch(async erro => {
       // A transação recusou: a foto já gravada não serve para nada.
-      if (caminhoFoto) await bucket().file(caminhoFoto).delete().catch(() => undefined);
+      await descartarFoto();
       throw erro;
     });
+    if (resultado.recusa) {
+      await descartarFoto();
+      throw new HttpsError('failed-precondition', resultado.recusa, { campo: 'pin' });
+    }
     return { success: true, ...resultado };
+  });
+
+  // CONT-2: PIN de entrada do dia, individual por contratado. Gerar de novo
+  // substitui o anterior. O PIN só volta nesta resposta; o banco guarda o hash.
+  const gerarPinPresenca = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const vagaId = exigirId(data.vagaId, 'vagaId');
+    const profissionalUid = exigirId(data.uid, 'uid');
+    const candidaturaRef = candidaturas().doc(contratacoes.idCandidatura(vagaId, profissionalUid));
+    const agora = Date.now();
+    const { data: dia } = contratos.momentoLocal(agora);
+    const pin = presenca.gerarPin();
+    const registro = presenca.novoRegistroDePin({ pin, dia, agora, geradoPor: uid });
+    await db.runTransaction(async transaction => {
+      const [vagaSnap, candSnap, regSnap] = await Promise.all([
+        lerVaga(transaction, vagaId),
+        transaction.get(candidaturaRef),
+        transaction.get(candidaturaRef.collection('presencas').doc(dia)),
+      ]);
+      const vaga = vagaSnap.data();
+      await exigirEmpresaDaVaga(transaction, vaga, uid);
+      const candidatura = candSnap.exists ? candSnap.data() : null;
+      if (!candidatura || candidatura.status !== 'confirmada') throw new HttpsError('failed-precondition', 'O PIN só é gerado para quem tem contrato assinado.');
+      if (vaga.status === 'cancelada') throw new HttpsError('failed-precondition', 'Este serviço foi cancelado.');
+      if (!contratos.ehDiaDeTrabalho(cd.vagaComTermos(vaga, candidatura), dia)) throw new HttpsError('failed-precondition', 'Hoje não é um dia de trabalho deste contrato.');
+      if (regSnap.exists && regSnap.data().entrada) throw new HttpsError('failed-precondition', 'A entrada de hoje já foi registrada.');
+      transaction.set(pinRefDe(candidaturaRef, dia), registro);
+      auditar(transaction, { tipo: 'presenca_pin_gerado', vagaId, organizacaoId: vaga.organizacaoId, profissionalUid, uid, dia });
+    });
+    return { success: true, pin, dia, expiraEmMs: registro.expiraEmMs, validadeMinutos: presenca.PIN_VALIDADE_MS / 60000 };
+  });
+
+  // CONT-2: "Estou a caminho". Só no dia de trabalho e antes da entrada; a
+  // posição fica no registro do dia (a empresa da vaga lê) e é apagada na
+  // chegada ou quando a pessoa para. Expira sozinho depois do prazo.
+  const deslocamentoPresenca = onCall(async (data, context) => {
+    const uid = exigirLogin(context);
+    const vagaId = exigirId(data.vagaId, 'vagaId');
+    const acao = data.acao;
+    if (!presenca.ACOES_DESLOCAMENTO.includes(acao)) throw new HttpsError('invalid-argument', 'Ação inválida.');
+    const posicao = acao === 'parar' ? null : contratos.validarPosicao(data.posicao);
+    const agora = Date.now();
+    const { data: dia } = contratos.momentoLocal(agora);
+    const candidaturaRef = candidaturas().doc(contratacoes.idCandidatura(vagaId, uid));
+    const presencaRef = candidaturaRef.collection('presencas').doc(dia);
+    const efeito = await db.runTransaction(async transaction => {
+      const [vagaSnap, candSnap, regSnap, local] = await Promise.all([
+        lerVaga(transaction, vagaId),
+        transaction.get(candidaturaRef),
+        transaction.get(presencaRef),
+        localDaVaga(transaction, vagaId),
+      ]);
+      const vaga = vagaSnap.data();
+      const candidatura = candSnap.exists ? candSnap.data() : null;
+      if (!candidatura || candidatura.status !== 'confirmada') throw new HttpsError('failed-precondition', 'Só quem tem contrato assinado compartilha o deslocamento.');
+      if (vaga.status === 'cancelada') throw new HttpsError('failed-precondition', 'Este serviço foi cancelado.');
+      if (!contratos.ehDiaDeTrabalho(cd.vagaComTermos(vaga, candidatura), dia)) throw new HttpsError('failed-precondition', 'Hoje não é um dia de trabalho deste contrato.');
+      const registroDoDia = regSnap.exists ? regSnap.data() : null;
+      const atual = registroDoDia && registroDoDia.deslocamento;
+      const motivo = presenca.motivoDeslocamentoRecusado({ acao, deslocamento: atual, registroDoDia, agora });
+      if (motivo) throw new HttpsError('failed-precondition', motivo);
+      if (acao === 'atualizar' && presenca.atualizacaoCedoDemais(atual, agora)) return { ignorado: true, deslocamento: atual };
+
+      const jaAtivo = Boolean(atual && atual.ativo && agora <= atual.expiraEmMs);
+      let deslocamento;
+      if (acao === 'parar') {
+        deslocamento = { ...atual, ativo: false, posicao: null, distanciaMetros: null, encerradoPor: 'profissional', encerradoEmMs: agora };
+      } else {
+        deslocamento = {
+          ativo: true,
+          iniciadoEmMs: acao === 'iniciar' && !jaAtivo ? agora : atual.iniciadoEmMs,
+          expiraEmMs: acao === 'iniciar' && !jaAtivo ? agora + presenca.DESLOCAMENTO_DURACAO_MS : atual.expiraEmMs,
+          atualizadoEmMs: agora,
+          posicao,
+          distanciaMetros: distanciaAte(posicao, local),
+          encerradoPor: null,
+          encerradoEmMs: null,
+        };
+      }
+      transaction.set(presencaRef, {
+        data: dia, vagaId, organizacaoId: vaga.organizacaoId, profissionalUid: uid, deslocamento, atualizadoEm: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      if (acao !== 'atualizar') auditar(transaction, { tipo: `deslocamento_${acao}`, vagaId, organizacaoId: vaga.organizacaoId, uid, dia });
+      // Aviso à empresa só quando o acompanhamento começa (não a cada atualização nem ao repetir).
+      const avisarEmpresa = acao === 'iniciar' && !jaAtivo;
+      return { deslocamento, avisarEmpresa, publicadoPor: vaga.publicadoPor, titulo: vaga.titulo, nome: (candidatura.perfil && candidatura.perfil.nome) || 'O profissional' };
+    });
+    if (efeito.avisarEmpresa && regras.idValido(efeito.publicadoPor)) {
+      await avisar(efeito.publicadoPor, 'A caminho do serviço', `${efeito.nome} está a caminho de "${efeito.titulo}".`, { tipo: 'deslocamento_iniciado', vagaId, uid });
+    }
+    return { success: true, ignorado: Boolean(efeito.ignorado), deslocamento: efeito.deslocamento };
   });
 
   const lerFotoPresenca = onCall(async (data, context) => {
@@ -283,5 +447,5 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
     });
   });
 
-  return { registrarPresenca, lerFotoPresenca, concluirContratacao, avaliarContratacao, resumoReputacao };
+  return { registrarPresenca, gerarPinPresenca, definirPontoChegada, deslocamentoPresenca, lerFotoPresenca, concluirContratacao, avaliarContratacao, resumoReputacao };
 };

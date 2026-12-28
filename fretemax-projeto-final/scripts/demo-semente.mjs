@@ -157,7 +157,7 @@ async function main() {
   await fns.decidirCandidaturaMotorista.run({ vagaId: vm.vagaId, uid: 'motorista-demo', decisao: 'selecionar' }, ctx('empresa-demo'));
   await fns.candidatarVagaAjudante.run({ vagaId: va.vagaId }, ctx('ajudante-demo'));
 
-  passo('Contrato em andamento: ajudante escolhido, contrato assinado pelas duas partes e entrada de hoje registrada');
+  passo('Contrato em andamento: ajudante escolhido, contrato assinado pelas duas partes, valendo hoje');
   await fns.decidirCandidaturaAjudante.run({ vagaId: va.vagaId, uid: 'ajudante-demo', decisao: 'selecionar' }, ctx('empresa-demo'));
   await assinarContrato(va.vagaId, 'ajudante-demo', 'empresa-demo');
   // A publicação não aceita data passada; para registrar hoje, o período começa hoje (só no demo).
@@ -168,12 +168,29 @@ async function main() {
     // Os termos do contrato mandam na presença: o demo os ajusta como a vaga.
     'contratoDigital.termos.inicio': hojeSP, 'contratoDigital.termos.horario': { inicio: '00:00', fim: '23:59' },
   });
-  await fns.registrarPresenca.run({
-    vagaId: va.vagaId, tipo: 'entrada',
-    posicao: { lat: -23.5302, lng: -46.6203, precisao: 18 },
-    // Imagem desenhada para o demo (scripts/demo-foto-presenca.jpg), sem pessoas nem dados reais.
-    foto: { contentType: 'image/jpeg', conteudoBase64: fs.readFileSync(path.join(aqui, 'demo-foto-presenca.jpg')).toString('base64') },
-  }, ctx('ajudante-demo'));
+  // CONT-2: a empresa marcou o ponto de chegada pelo endereço; o PIN, a entrada
+  // e a saída de hoje são feitos pelas telas (scripts/demo-homologacao.mjs).
+  await fns.definirPontoChegada.run({ vagaId: va.vagaId, ponto: { lat: -23.5302, lng: -46.6203, origem: 'endereco' } }, ctx('empresa-demo'));
+
+  passo('Contrato de hoje da motorista (CONT-2): assinado, sem ponto de chegada; a presença é feita pelas telas');
+  const vh = await fns.publicarVagaMotorista.run({
+    organizacaoId,
+    vaga: {
+      titulo: 'Motorista para entregas do CD de Guarulhos', descricao: 'Entregas na Grande São Paulo com o caminhão da empresa (demo).',
+      veiculo: { categoria: 'truck', composicao: 'rigido', pbtKg: 16000 }, cidade: 'Guarulhos', uf: 'SP',
+      inicio: daquiA(1), fim: daquiA(1), horario: { inicio: '06:00', fim: '18:00' }, quantidade: 1, experienciaMinimaAnos: 1,
+      endereco: 'Avenida do Pátio Fictício, 900, Guarulhos', contato: 'Portaria (11) 0000-0002',
+    },
+  }, ctx('empresa-demo'));
+  await fns.candidatarVagaMotorista.run({ vagaId: vh.vagaId }, ctx('motorista-demo'));
+  await fns.decidirCandidaturaMotorista.run({ vagaId: vh.vagaId, uid: 'motorista-demo', decisao: 'selecionar' }, ctx('empresa-demo'));
+  await assinarContrato(vh.vagaId, 'motorista-demo', 'empresa-demo');
+  // Só no demo: o contrato de um dia passa a ser hoje, o dia inteiro.
+  await db.doc(`vagas/${vh.vagaId}`).update({ inicio: hojeSP, fim: hojeSP, horario: { inicio: '00:00', fim: '23:59' } });
+  await db.doc(`candidaturas/${vh.vagaId}_motorista-demo`).update({
+    'vaga.inicio': hojeSP, 'vaga.fim': hojeSP, 'vaga.horario': { inicio: '00:00', fim: '23:59' },
+    'contratoDigital.termos': { inicio: hojeSP, fim: hojeSP, diasDaSemana: null, horario: { inicio: '00:00', fim: '23:59' }, dias: 1 },
+  });
 
   passo('Contrato cancelado pela empresa (aparece em "Cancelados" no histórico)');
   const vc = await fns.publicarVagaAjudante.run({
