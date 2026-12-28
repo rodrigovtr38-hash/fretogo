@@ -8,7 +8,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import path from 'path';
 
 import { ID_INSTALACAO, MANIFESTO } from '../../src/pwa/manifesto';
@@ -72,8 +72,18 @@ describe('index.html', () => {
 describe('sons locais', () => {
   it('arquivos existem e o código não usa áudio de site externo', () => {
     for (const som of Object.values(SONS)) expect(existsSync(path.join(raiz, 'public', som))).toBe(true);
-    expect(ler('src/services/notificationService.ts')).not.toMatch(/https?:\/\/[^'"]*\.(mp3|wav|ogg)/);
-    expect(ler('src/components/driver/dashboard/AvailableFreights.tsx')).not.toMatch(/https?:\/\/[^'"]*\.(mp3|wav|ogg)/);
+    // Todo o código do app, não só alguns arquivos (LEGACY-2: a checagem antiga lia um componente sem uso).
+    const arquivos: string[] = [];
+    const varrer = (pasta: string) => {
+      for (const nome of readdirSync(path.join(raiz, pasta), { withFileTypes: true })) {
+        const rel = `${pasta}/${nome.name}`;
+        if (nome.isDirectory()) varrer(rel);
+        else if (/\.(tsx?|jsx?)$/.test(nome.name)) arquivos.push(rel);
+      }
+    };
+    varrer('src');
+    expect(arquivos).toContain('src/services/notificationService.ts');
+    for (const arquivo of arquivos) expect(ler(arquivo), arquivo).not.toMatch(/https?:\/\/[^'"]*\.(mp3|wav|ogg)/);
   });
 });
 

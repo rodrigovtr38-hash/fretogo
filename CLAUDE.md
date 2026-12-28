@@ -89,7 +89,7 @@ Uma empresa usa os dois módulos com um só cadastro. A RR Operações é uma pr
 
 ## Testes (rodar dentro de `fretemax-projeto-final/`)
 ```
-npm run type-check      # falha só com erro NOVO; 16 erros antigos estão em tsc-baseline.txt
+npm run type-check      # falha só com erro NOVO; 3 erros antigos estão em tsc-baseline.txt
 npm run build
 npm run test:unit
 npm run test:rules      # emulador do Firestore
@@ -240,7 +240,7 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Preferências: `salvarPreferenciasNotificacao` grava `usuarios/{uid}.preferenciasNotificacao` (categorias `lembretes`, `assinaturas`, `pendencias` e silêncio). Cópia em `src/lib/avisos.ts`; tela em `/conta`. Silêncio adia sem registrar. Não afetam avisos imediatos nem Fretes.
 
 ## Código antigo (LEGACY-1)
-- Inventário dos 130 arquivos originais: `docs/legado-inventario.md` (classificação, uso real, testes, recomendação). Nada foi excluído.
+- Inventário dos 130 arquivos originais: `docs/legado-inventario.md` (classificação, uso real, testes, recomendação). A LEGACY-2 removeu os 40 sem uso (seção 8 do inventário); a linha de base do TypeScript caiu de 16 para 3 erros.
 - "Sem uso" só com alcançabilidade a partir das entradas (`main.tsx`, `pwa/sw.js`, `functions/index.js`, `api/*`, inclusive `import()` das rotas) **e** conferência pelo mapa do build; nunca só por busca de import.
 - Não remover `ClientContext`/`DriverContext` sem teste do retorno do Mercado Pago e da viagem ativa. A FTI antiga (`src/core/ai`, peças sem uso) fica para a etapa FTI/Gemini.
 
