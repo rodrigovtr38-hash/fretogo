@@ -85,9 +85,31 @@ Recomendação: **não exigir no lançamento**.
   empresa da vaga, Torre). Apagada na exclusão de conta.
 - Endereço e ponto: `privado/local`, lido só pela empresa e por quem foi selecionado.
 - Posição do trajeto: só com o toque em "Estou a caminho", só com a tela aberta,
-  apagada na chegada, ao parar e na exclusão de conta. Depois de 4 h o servidor
-  recusa atualizações e a tela deixa de mostrar; **a última posição continua
-  gravada até a pessoa parar, chegar ou excluir a conta** (limitação; ver 7).
+  apagada na chegada, ao parar, na exclusão de conta e, **sem depender da
+  pessoa**, pela limpeza automática (seção 5.1).
+
+### 5.1 Retenção do trajeto (CONT-2b)
+
+| Dado | Fica até | Depois |
+|---|---|---|
+| Posição e distância do trajeto (`presencas/{dia}.deslocamento.posicao`, `distanciaMetros`) | a chegada, "Parar", exclusão da conta ou **no máximo 4 h + 15 min** do início | apagadas (`null`) |
+| Horários do trajeto (`iniciadoEmMs`, `expiraEmMs`, `atualizadoEmMs`, `encerradoPor`, `encerradoEmMs`) | junto com o registro do dia | ficam: mostram que houve acompanhamento, sem dizer onde a pessoa estava |
+| Índice `deslocamentos_ativos/{candidatura}_{dia}` (uid, vaga, dia, prazo; nenhuma coordenada) | enquanto o trajeto está aberto | apagado na chegada, ao parar, na limpeza e na exclusão da conta |
+| Auditoria (`deslocamento_iniciar`, `_parar`, `_expirado`) | como o resto de `auditoria_cadastro` | nunca guarda coordenada |
+
+Mecanismo: função agendada `limparDeslocamentosVencidos` (a cada 15 min, até 200
+trajetos por rodada). Para cada índice vencido, numa transação: relê o índice
+(se a pessoa recomeçou, o prazo é novo e nada muda), apaga posição e distância
+do dia, marca `encerradoPor: 'prazo'` e apaga o índice. Repetir é seguro (sem
+posição, nada é gravado nem auditado). Um registro com defeito vai para o log e
+não impede os outros; o índice sem registro do dia é só apagado. Entrada e saída
+(evidência do contrato) **nunca** são tocadas.
+
+Alternativas avaliadas: a TTL do Firestore apaga documentos inteiros (apagaria o
+registro do dia com a entrada) e é configurada no painel; uma consulta direta às
+presenças precisaria de índice de *collection group* publicado no painel. O índice
+próprio evita os dois. A função agendada usa o mesmo Cloud Scheduler dos
+watchdogs que já rodam em produção.
 - Nenhuma chave nova. A busca do endereço usa a mesma chave do Maps que o app já
   carrega no navegador (chave de navegador, restrita por domínio no painel do
   Google); nenhum segredo de servidor vai para o app.
@@ -96,8 +118,8 @@ Recomendação: **não exigir no lançamento**.
 
 - Servidor: `functions/lib/presenca.js` (novo), `functions/modulos/contratos.js`
   (`registrarPresenca` reescrita; `gerarPinPresenca`, `deslocamentoPresenca`,
-  `definirPontoChegada` novas), `functions/modulos/conta.js` (apaga a posição do
-  trajeto). Exports: 77 → 80.
+  `definirPontoChegada` novas; `limparDeslocamentosVencidos` agendada, CONT-2b),
+  `functions/modulos/conta.js` (apaga a posição do trajeto e o índice). Exports: 77 → 81.
 - App: `src/lib/contrato.ts` (cópia das regras, tipos), `src/lib/fotoPresenca.ts`
   (`obterPosicao`, `acompanharPosicao`, textos por falha), `src/context/contratosContexto.ts`,
   `src/services/contratosService.ts`, `src/pages/contratos/MeuContrato.tsx`,
@@ -113,9 +135,8 @@ Recomendação: **não exigir no lançamento**.
 
 - **PWA não envia posição com o app fechado.** "Estou a caminho" só funciona com a
   tela aberta (limite do navegador; app nativo resolveria, decisão D7).
-- A última posição do trajeto expirado fica gravada até parar/chegar/excluir. Uma
-  limpeza agendada (função programada) resolveria; não foi criada para não
-  adicionar função nova agendada sem decisão.
+- Entre o fim do prazo (4 h) e a próxima rodada da limpeza, a posição pode ficar
+  gravada por até 15 min.
 - GPS falso (aplicativos de localização simulada) não é detectado no navegador. O
   PIN entregue em mão na portaria é a prova forte; o GPS é a segunda camada.
 - Sem GPS (permissão negada ou aparelho sem sinal) não há entrada; o dia fica sem

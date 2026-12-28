@@ -124,6 +124,7 @@ const EXPORTS_CONTRATOS = [
   // CONT-2: presença comprovada (PIN de entrada e "Estou a caminho")
   'gerarPinPresenca',
   'deslocamentoPresenca',
+  'limparDeslocamentosVencidos',
   'definirPontoChegada',
 ];
 
@@ -143,7 +144,7 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 80 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota + 5 das vagas de ajudante + 4 dos contratos + 4 da exclusão de conta + 1 da reputação + 4 do contrato digital + 3 da presença comprovada)', () => {
+  it('exporta exatamente as 81 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota + 5 das vagas de ajudante + 4 dos contratos + 4 da exclusão de conta + 1 da reputação + 4 do contrato digital + 3 da presença comprovada + 1 da limpeza do trajeto)', () => {
     expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
   });

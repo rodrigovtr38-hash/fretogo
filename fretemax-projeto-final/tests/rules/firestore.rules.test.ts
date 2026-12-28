@@ -830,6 +830,15 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
     await assertFails(updateDoc(doc(db(DONO_A), pin), { usadoEmMs: null }));
     // CONT-2: "Estou a caminho" fica no registro do dia; o app não grava nele.
     await assertFails(updateDoc(doc(db(AJUDANTE), presenca), { deslocamento: { ativo: true } }));
+    // CONT-2b: o índice dos trajetos em andamento é só do servidor.
+    const trajeto = `deslocamentos_ativos/vaga_ajudante_${AJUDANTE}_2027-01-04`;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), trajeto), { candidaturaId: `vaga_ajudante_${AJUDANTE}`, dia: '2027-01-04', uid: AJUDANTE, expiraEmMs: 1 });
+    });
+    for (const quem of [db(AJUDANTE), db(DONO_A), t]) {
+      await assertFails(getDoc(doc(quem, trajeto)));
+      await assertFails(setDoc(doc(quem, trajeto), { expiraEmMs: 9e15 }));
+    }
     // Reputação: nem a pessoa avaliada, nem a empresa, nem a Torre pelo app.
     await assertFails(getDoc(doc(db(AJUDANTE), `reputacao/prestadores_${AJUDANTE}`)));
     await assertFails(getDoc(doc(t, `reputacao/prestadores_${AJUDANTE}`)));

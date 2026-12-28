@@ -38,6 +38,8 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
   const candidaturas = () => db.collection('candidaturas');
   const organizacoes = () => db.collection('organizacoes');
   const reputacao = () => db.collection('reputacao');
+  // CONT-2b: índice dos trajetos em andamento (sem coordenada), para a limpeza agendada.
+  const deslocamentoAtivoRef = (candidaturaId, dia) => db.collection(presenca.COLECAO_DESLOCAMENTOS_ATIVOS).doc(presenca.idDeslocamentoAtivo(candidaturaId, dia));
 
   function exigirLogin(context) {
     if (!context.auth || !context.auth.uid) throw new HttpsError('unauthenticated', 'Faça login para continuar.');
@@ -215,6 +217,7 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
       // Chegou: o acompanhamento do deslocamento termina e a posição dele é apagada.
       if (tipo === 'entrada' && registroDoDia && registroDoDia.deslocamento) {
         gravacao.deslocamento = { ...registroDoDia.deslocamento, ativo: false, posicao: null, distanciaMetros: null, encerradoPor: 'chegada', encerradoEmMs: agora };
+        transaction.delete(deslocamentoAtivoRef(candidaturaRef.id, dia));
       }
       transaction.set(presencaRef, gravacao, { merge: true });
       const resumoPresenca = contratos.resumoDepoisDoRegistro(candidatura.presenca, tipo, dia);
@@ -313,6 +316,12 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
       transaction.set(presencaRef, {
         data: dia, vagaId, organizacaoId: vaga.organizacaoId, profissionalUid: uid, deslocamento, atualizadoEm: FieldValue.serverTimestamp(),
       }, { merge: true });
+      if (acao === 'parar') transaction.delete(deslocamentoAtivoRef(candidaturaRef.id, dia));
+      else if (acao === 'iniciar') {
+        transaction.set(deslocamentoAtivoRef(candidaturaRef.id, dia), {
+          candidaturaId: candidaturaRef.id, dia, vagaId, uid, expiraEmMs: deslocamento.expiraEmMs, atualizadoEm: FieldValue.serverTimestamp(),
+        });
+      }
       if (acao !== 'atualizar') auditar(transaction, { tipo: `deslocamento_${acao}`, vagaId, organizacaoId: vaga.organizacaoId, uid, dia });
       // Aviso à empresa só quando o acompanhamento começa (não a cada atualização nem ao repetir).
       const avisarEmpresa = acao === 'iniciar' && !jaAtivo;
@@ -323,6 +332,46 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
     }
     return { success: true, ignorado: Boolean(efeito.ignorado), deslocamento: efeito.deslocamento };
   });
+
+  // CONT-2b: apaga a posição dos trajetos vencidos sem depender de a pessoa
+  // voltar ao app. Fica só o mínimo para auditoria: início, prazo, última
+  // atualização, quem encerrou e quando. Entrada e saída não são tocadas.
+  async function limparTrajetosVencidos(agora = Date.now()) {
+    const vencidos = await db.collection(presenca.COLECAO_DESLOCAMENTOS_ATIVOS)
+      .where('expiraEmMs', '<=', agora).limit(presenca.DESLOCAMENTO_LIMPEZA_LOTE).get();
+    const resumo = { verificados: vencidos.size, limpos: 0, falhas: 0 };
+    for (const docIndice of vencidos.docs) {
+      try {
+        const limpo = await db.runTransaction(async transaction => {
+          const indiceSnap = await transaction.get(docIndice.ref);
+          if (!indiceSnap.exists) return false;
+          const indice = indiceSnap.data();
+          // Recomeçou depois de vencer: o índice ganhou prazo novo.
+          if (Number(indice.expiraEmMs) > agora) return false;
+          const presencaRef = candidaturas().doc(indice.candidaturaId).collection('presencas').doc(indice.dia);
+          const regSnap = await transaction.get(presencaRef);
+          const deslocamento = regSnap.exists ? regSnap.data().deslocamento : null;
+          const encerrado = presenca.deslocamentoEncerradoPorPrazo(deslocamento, agora);
+          if (encerrado) {
+            transaction.update(presencaRef, { deslocamento: encerrado, atualizadoEm: FieldValue.serverTimestamp() });
+            auditar(transaction, { tipo: 'deslocamento_expirado', vagaId: indice.vagaId || null, uid: indice.uid || null, dia: indice.dia });
+          }
+          transaction.delete(docIndice.ref);
+          return Boolean(encerrado);
+        });
+        if (limpo) resumo.limpos += 1;
+      } catch (erro) {
+        // Um registro com problema não impede os outros; o índice fica para a próxima rodada.
+        resumo.falhas += 1;
+        console.error('[LIMPEZA TRAJETO] falha', docIndice.id, erro && erro.message);
+      }
+    }
+    if (resumo.verificados) console.log(`[LIMPEZA TRAJETO] ${resumo.limpos} limpo(s) de ${resumo.verificados}; falhas: ${resumo.falhas}.`);
+    return resumo;
+  }
+
+  const limparDeslocamentosVencidos = functions.runWith(runtimeOpts).pubsub.schedule('every 15 minutes')
+    .onRun(async () => { await limparTrajetosVencidos(); return null; });
 
   const lerFotoPresenca = onCall(async (data, context) => {
     const uid = exigirLogin(context);
@@ -447,5 +496,5 @@ module.exports = function criarModuloContratos({ functions, admin, db, FieldValu
     });
   });
 
-  return { registrarPresenca, gerarPinPresenca, definirPontoChegada, deslocamentoPresenca, lerFotoPresenca, concluirContratacao, avaliarContratacao, resumoReputacao };
+  return { registrarPresenca, gerarPinPresenca, definirPontoChegada, deslocamentoPresenca, limparDeslocamentosVencidos, lerFotoPresenca, concluirContratacao, avaliarContratacao, resumoReputacao };
 };

@@ -117,4 +117,20 @@ describe('"Estou a caminho" (servidor)', () => {
     expect(servidor.atualizacaoCedoDemais(ativo, agora + 60_000)).toBe(false);
     expect(servidor.atualizacaoCedoDemais(null, agora)).toBe(false);
   });
+
+  it('limpeza do trajeto vencido (CONT-2b): tira posição e distância, guarda horários; repetir não muda nada', () => {
+    const agora = 1_700_000_000_000;
+    const ativo = { ativo: true, iniciadoEmMs: agora - 5 * 3600_000, expiraEmMs: agora - 3600_000, atualizadoEmMs: agora - 3700_000, posicao: { lat: -23, lng: -46, precisao: 10 }, distanciaMetros: 800, encerradoPor: null, encerradoEmMs: null };
+    const limpo = servidor.deslocamentoEncerradoPorPrazo(ativo, agora);
+    expect(limpo).toEqual({ ...ativo, ativo: false, posicao: null, distanciaMetros: null, encerradoPor: 'prazo', encerradoEmMs: agora });
+    expect(servidor.deslocamentoEncerradoPorPrazo(limpo, agora + 1)).toBeNull();
+    // Ainda no prazo, sem trajeto ou já encerrado sem posição: nada a fazer.
+    expect(servidor.deslocamentoEncerradoPorPrazo({ ...ativo, expiraEmMs: agora + 1 }, agora)).toBeNull();
+    expect(servidor.deslocamentoEncerradoPorPrazo(null, agora)).toBeNull();
+    expect(servidor.deslocamentoEncerradoPorPrazo({ ativo: false, posicao: null, distanciaMetros: null, encerradoPor: 'chegada' }, agora)).toBeNull();
+    // Encerrado mas com posição esquecida (dado antigo): a posição sai e o motivo original fica.
+    expect(servidor.deslocamentoEncerradoPorPrazo({ ativo: false, posicao: { lat: 1, lng: 1 }, encerradoPor: 'profissional', encerradoEmMs: 5, expiraEmMs: agora + 10 }, agora))
+      .toMatchObject({ posicao: null, encerradoPor: 'profissional', encerradoEmMs: 5 });
+    expect(servidor.idDeslocamentoAtivo('vaga_uid', '2027-01-04')).toBe('vaga_uid_2027-01-04');
+  });
 });
