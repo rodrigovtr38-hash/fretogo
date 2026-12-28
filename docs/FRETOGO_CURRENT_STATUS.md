@@ -8,7 +8,8 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 - 40 arquivos removidos (33 candidatos, 2 duplicatas, 5 substituídos), cada um conferido na `main` e na ponta dos 39 PRs abertos.
 - Regressão antes e depois: TypeScript de 16 para 3 erros antigos (nenhum novo); mesmas 581 fontes no pacote, mesmos 83 exports, mesmas 47 rotas; unitários 482, regras 82, funções 59, integração 142, PWA 11 e telas 31/31 iguais nos dois lados.
 - Fora da limpeza: FTI antiga, `ClientContext`/`DriverContext`, rotas antigas, Mercado Pago, Firebase, Functions, fretes, despacho, PIN, rastreamento e configuração da Vercel.
-- **Próximo passo exato:** plano de lançamento (`docs/plano-lancamento-producao.md`, PR só de documentação), depois CONT-4 (fluxo fiscal sem emissão) e E5.
+- Plano de lançamento em `docs/plano-lancamento-producao.md` (PR próprio, só documentação): ordem dos PRs, regras P1 a P4, Firebase de homologação, SEO (COM-7), testes dos cinco perfis e retorno.
+- **Próximo passo exato:** CONT-4 (fluxo fiscal sem emissão), depois E5. Pendentes do responsável: seção 8 do plano de lançamento.
 
 ## Atualização anterior: 28/12/2026, LEGACY-1
 
