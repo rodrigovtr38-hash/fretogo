@@ -2,7 +2,16 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 28/12/2026, CONT-3
+## Última atualização: 28/12/2026, LEGACY-1
+
+**LEGACY-1, inventário do código original (28/12/2026)**: branch `claude/legacy-1-inventario` (base: CONT-3), só documentação. Detalhes: `docs/legado-inventario.md`.
+- 130 arquivos da versão original (`main` em `2fb04e7`) avaliados, um por um: função original e atual, quem importa, rota, integrações, testes e recomendação.
+- Totais: 10 reaproveitados sem alteração, 14 modernizados, 4 divididos em módulos, 38 legado necessário, 7 substituídos, 2 duplicados, 22 sem uso comprovado (FTI antiga), 33 candidatos à remoção.
+- Uso medido por alcançabilidade a partir das entradas (incluindo import dinâmico das rotas) e conferido pelo mapa do build: os 62 arquivos fora de uso (4.571 linhas) não entram no pacote publicado. As 32 funções originais continuam exportadas. 13 dos 16 erros antigos de TypeScript estão nesses arquivos.
+- Nada excluído. Achado de integração: a cadeia não contém a `main` atual; o merge simulado é limpo e mantém o Node 22.
+- **Próximo passo exato:** aprovação da LEGACY-2 (remover 33 candidatos + 2 duplicatas + 5 substituídos, com regressão antes e depois); em paralelo, CONT-4 (fluxo fiscal sem emissão), E5, UX-4, FTI, E6, E7.
+
+## Atualização anterior: 28/12/2026, CONT-3
 
 **CONT-3, agenda e lembretes (28/12/2026)**: branch `claude/cont-3-agenda` (base: CONT-2b). Detalhes: `docs/agenda-lembretes.md`.
 - Auditoria: a recusa no servidor (candidatura e assinatura), o limite de 10 e "seleção não reserva" já existiam desde a CONT-1. Faltava o aviso no feed, os lembretes e as preferências.
@@ -11,7 +20,7 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 - Preferências em `/conta`: três categorias e horário de silêncio (adia, não descarta). Avisos imediatos e Fretes não mudam.
 - Exports: 83 (2 funções novas; o deploy cria, não apaga nenhuma). Regras do Firestore sem mudança.
 - Testes: unitários 482, regras 82, funções 59, integração 142, PWA 11, type-check e build ok, homologação pelas telas 31/31.
-- **Próximo passo exato:** LEGACY-1 (inventário do código antigo, PR só de documentação), depois CONT-4 (fluxo fiscal sem emissão), E5, UX-4, FTI, E6, E7.
+- Próximo passo (na época): LEGACY-1, depois CONT-4, E5, UX-4, FTI, E6, E7.
 
 ## Atualização anterior: 28/12/2026, CONT-2b
 

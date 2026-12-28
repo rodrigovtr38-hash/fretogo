@@ -239,3 +239,8 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Lembretes: agendada `lembretesContratos` (`functions/modulos/lembretes.js`, regras em `functions/lib/lembretes.js`). Sem repetição por `lembretes_enviados/{id}.create()` (fechado ao app, apagado na exclusão). Janelas provisórias.
 - Preferências: `salvarPreferenciasNotificacao` grava `usuarios/{uid}.preferenciasNotificacao` (categorias `lembretes`, `assinaturas`, `pendencias` e silêncio). Cópia em `src/lib/avisos.ts`; tela em `/conta`. Silêncio adia sem registrar. Não afetam avisos imediatos nem Fretes.
 
+## Código antigo (LEGACY-1)
+- Inventário dos 130 arquivos originais: `docs/legado-inventario.md` (classificação, uso real, testes, recomendação). Nada foi excluído.
+- "Sem uso" só com alcançabilidade a partir das entradas (`main.tsx`, `pwa/sw.js`, `functions/index.js`, `api/*`, inclusive `import()` das rotas) **e** conferência pelo mapa do build; nunca só por busca de import.
+- Não remover `ClientContext`/`DriverContext` sem teste do retorno do Mercado Pago e da viagem ativa. A FTI antiga (`src/core/ai`, peças sem uso) fica para a etapa FTI/Gemini.
+
