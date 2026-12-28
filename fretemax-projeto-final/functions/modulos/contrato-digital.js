@@ -455,8 +455,8 @@ module.exports = function criarModuloContratoDigital({ functions, admin, db, Fie
       const ativos = await contratosAtivos(transaction, uid, null);
       const termos = cd.termosDaVaga(vaga);
       for (const a of ativos) {
-        const data = cd.conflitoDeAgenda(termos, a.termos);
-        if (data) return `Você já tem um contrato confirmado em ${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)} nesse horário.`;
+        const texto = cd.textoDoConflito(termos, a);
+        if (texto) return texto;
       }
       return null;
     },

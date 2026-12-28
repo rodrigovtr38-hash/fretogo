@@ -15,6 +15,8 @@ import { Carregando } from '../../ui';
 import { useServicosContratos } from '../../context/contratosContexto';
 import { historicoVazio, secoesDoHistorico, separarContratos, seloDoContrato, situacaoDoContrato, type HistoricoContratos as Historico, type ItemContrato } from '../../lib/contrato';
 import { mensagemDeErro } from '../../lib/empresa';
+import { proximosCompromissos } from '../../lib/agenda';
+import { dataLocalISO } from '../../lib/feedOportunidades';
 
 const dataBR = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
 
@@ -64,7 +66,32 @@ export function ListaDeContratos({ historico, eu, destino, vazio }: {
   );
 }
 
-type Leitura = { estado: 'carregando' } | { estado: 'erro'; mensagem: string } | { estado: 'ok'; historico: Historico };
+type Leitura = { estado: 'carregando' } | { estado: 'erro'; mensagem: string } | { estado: 'ok'; historico: Historico; todos: ItemContrato[] };
+
+const NOME_MODALIDADE = { ajudante: 'Ajudante', motorista: 'Motorista' } as const;
+const dataCurta = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' });
+
+/** CONT-3: próximos 7 dias de trabalho, das duas modalidades (a agenda é da pessoa). */
+function ProximosDias({ itens }: { itens: ItemContrato[] }) {
+  const lista = proximosCompromissos(itens, dataLocalISO(new Date()));
+  if (!lista.length) return null;
+  return (
+    <section aria-label="Próximos dias de trabalho" className="rounded-2xl bg-white p-4 shadow-sm">
+      <h2 className="font-titulo text-base font-black text-tinta">Próximos dias de trabalho</h2>
+      <ul className="mt-2 flex flex-col divide-y divide-slate-100">
+        {lista.map(c => (
+          <li key={`${c.vagaId}_${c.data}`} className="flex items-center justify-between gap-3 py-2 text-sm">
+            <span>
+              <span className="block font-semibold text-tinta">{c.titulo}</span>
+              <span className="block text-xs text-slate-600">{NOME_MODALIDADE[c.tipo]} · {c.organizacaoNome}</span>
+            </span>
+            <span className="shrink-0 text-right font-semibold text-marinho">{dataCurta(c.data)}<br /><span className="text-xs font-normal text-slate-600">{c.horario.inicio} às {c.horario.fim}</span></span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export default function HistoricoContratos() {
   const { pathname } = useLocation();
@@ -74,7 +101,8 @@ export default function HistoricoContratos() {
 
   const carregar = useCallback(async () => {
     try {
-      setLeitura({ estado: 'ok', historico: separarContratos(await servicos.listarMeusContratos(), tipo) });
+      const todos = await servicos.listarMeusContratos();
+      setLeitura({ estado: 'ok', historico: separarContratos(todos, tipo), todos });
     } catch (e) {
       setLeitura({ estado: 'erro', mensagem: mensagemDeErro(e, 'Não foi possível ler os seus contratos agora.') });
     }
@@ -91,6 +119,7 @@ export default function HistoricoContratos() {
           <button type="button" onClick={() => { setLeitura({ estado: 'carregando' }); void carregar(); }} className={estiloBotao.secundario}>Tentar de novo</button>
         </>
       )}
+      {leitura.estado === 'ok' && <ProximosDias itens={leitura.todos} />}
       {leitura.estado === 'ok' && (
         <ListaDeContratos historico={leitura.historico} eu="profissional" destino={i => (i.status === 'cancelado' ? null : `/vagas/${i.tipo}/contrato/${i.vagaId}`)}
           vazio="Você ainda não tem contratos. Eles aparecem aqui depois que a empresa escolhe você e você confirma." />

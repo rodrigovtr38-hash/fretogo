@@ -839,6 +839,17 @@ describe('fase E3 (T3): frota, vagas e candidaturas', () => {
       await assertFails(getDoc(doc(quem, trajeto)));
       await assertFails(setDoc(doc(quem, trajeto), { expiraEmMs: 9e15 }));
     }
+    // CONT-3: registro dos lembretes enviados é só do servidor; preferências
+    // de aviso ficam em usuarios/{uid} (a pessoa lê, só o servidor grava).
+    const lembrete = `lembretes_enviados/${AJUDANTE}_turno_em_breve_x`;
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), lembrete), { uid: AJUDANTE, tipo: 'turno_em_breve', enviadoEmMs: 1 });
+    });
+    for (const quem of [db(AJUDANTE), db(DONO_A), t]) {
+      await assertFails(getDoc(doc(quem, lembrete)));
+      await assertFails(deleteDoc(doc(quem, lembrete)));
+    }
+    await assertFails(updateDoc(doc(db(AJUDANTE), `usuarios/${AJUDANTE}`), { preferenciasNotificacao: { lembretes: false } }));
     // Reputação: nem a pessoa avaliada, nem a empresa, nem a Torre pelo app.
     await assertFails(getDoc(doc(db(AJUDANTE), `reputacao/prestadores_${AJUDANTE}`)));
     await assertFails(getDoc(doc(t, `reputacao/prestadores_${AJUDANTE}`)));

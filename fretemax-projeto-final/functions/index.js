@@ -3230,6 +3230,13 @@ Object.assign(exports, require('./modulos/contratos')({
   enviarPush: sendPushInternal,
 }));
 
+// CONT-3: lembretes da contratação por período (agendada) e preferências de
+// aviso (categorias e horário de silêncio). Fretes não usam.
+Object.assign(exports, require('./modulos/lembretes')({
+  functions, db, FieldValue, runtimeOpts,
+  enviarPush: sendPushInternal,
+}).funcoes);
+
 // Fase E4 (E4-2): exclusão de conta (LGPD), pedida pela pessoa e decidida pela
 // Torre. Apaga e anonimiza dados pessoais; fretes, pagamentos e auditoria ficam.
 Object.assign(exports, require('./modulos/conta')({

@@ -27,7 +27,7 @@ const exclusao = require(path.resolve(__dirname, '../../functions/lib/exclusao-c
 const SEM = { presenca: { dias: 0, completos: 0, ultimoDia: null }, avaliacaoDaEmpresa: null, avaliacaoDoProfissional: null };
 const item = (extra: Partial<lib.ItemContrato> = {}): lib.ItemContrato => ({
   vagaId: 'v1', tipo: 'ajudante', profissionalUid: 'u_aj', profissionalNome: 'Caio', organizacaoId: 'org_a', organizacaoNome: 'Logística A',
-  titulo: 'Descarga no CD', cidade: 'Campinas', uf: 'SP', inicio: '2027-03-08', fim: '2027-03-12', status: 'confirmada', canceladoPor: null, contrato: SEM, ...extra,
+  titulo: 'Descarga no CD', cidade: 'Campinas', uf: 'SP', inicio: '2027-03-08', fim: '2027-03-12', status: 'confirmada', canceladoPor: null, contrato: SEM, termos: null, ...extra,
 });
 
 describe('histórico: regras puras', () => {
@@ -112,7 +112,7 @@ describe('exclusão de conta: regras puras do servidor', () => {
 
   it('anonimização tira nome, e-mail, telefone, atividades e vínculos', () => {
     const u = exclusao.usuarioAnonimizado('AGORA');
-    expect(u).toEqual({ nome: 'Conta excluída', email: null, telefone: null, atividades: {}, organizacoesIds: [], frotasIds: [], excluido: true, excluidoEm: 'AGORA', atualizadoEm: 'AGORA' });
+    expect(u).toEqual({ nome: 'Conta excluída', email: null, telefone: null, atividades: {}, organizacoesIds: [], frotasIds: [], preferenciasNotificacao: null, excluido: true, excluidoEm: 'AGORA', atualizadoEm: 'AGORA' });
     expect(exclusao.motivoDecisaoRecusada(null, 'executar')).toMatch(/não encontrado/);
     expect(exclusao.motivoDecisaoRecusada({ status: 'concluida' }, 'executar')).toMatch(/já foi decidido/);
     expect(exclusao.motivoDecisaoRecusada({ status: 'pendente' }, 'apagar')).toMatch(/inválida/);
@@ -129,7 +129,7 @@ describe('exclusão de conta: regras puras do servidor', () => {
 const estado = vi.hoisted(() => ({
   conta: null as any,
   contratos: { listarMeusContratos: vi.fn(), listarContratosDaEmpresa: vi.fn(), listarPresencas: vi.fn(), concluir: vi.fn(), avaliar: vi.fn(), lerFotoPresenca: vi.fn() } as Record<string, any>,
-  privacidade: { lerMeuPedido: vi.fn(), solicitar: vi.fn(), cancelar: vi.fn(), listarPedidos: vi.fn(), decidir: vi.fn() } as Record<string, any>,
+  privacidade: { lerMeuPedido: vi.fn(), solicitar: vi.fn(), cancelar: vi.fn(), listarPedidos: vi.fn(), decidir: vi.fn(), lerPreferenciasAvisos: vi.fn(), salvarPreferenciasAvisos: vi.fn() } as Record<string, any>,
   empresa: { lerOrganizacao: vi.fn() } as Record<string, any>,
 }));
 
@@ -184,6 +184,7 @@ beforeEach(() => {
   for (const g of [estado.contratos, estado.privacidade, estado.empresa]) for (const f of Object.values(g)) f.mockReset();
   estado.empresa.lerOrganizacao.mockResolvedValue(organizacao());
   estado.contratos.listarPresencas.mockResolvedValue([]);
+  estado.privacidade.lerPreferenciasAvisos.mockResolvedValue({ lembretes: true, assinaturas: true, pendencias: true, silencio: { ativo: false, inicio: '22:00', fim: '07:00' } });
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -246,6 +247,39 @@ describe('contratos da empresa', () => {
     abrir('/empresa/org_x/contratos');
     expect(await screen.findByText(/Você não tem acesso a esta empresa/)).toBeTruthy();
     expect(estado.contratos.listarContratosDaEmpresa).not.toHaveBeenCalled();
+  });
+});
+
+describe('CONT-3: avisos e próximos dias', () => {
+  it('preferências: desliga uma categoria, liga o silêncio e salva; silêncio igual é recusado sem chamar o servidor', async () => {
+    estado.privacidade.lerMeuPedido.mockResolvedValue(null);
+    estado.privacidade.salvarPreferenciasAvisos.mockResolvedValue(undefined);
+    abrir('/conta');
+    const form = await screen.findByRole('form', { name: 'Preferências de aviso' });
+    fireEvent.click(within(form).getByRole('checkbox', { name: /Pendências do dia/ }));
+    fireEvent.click(within(form).getByRole('checkbox', { name: /Não enviar lembretes neste horário/ }));
+    fireEvent.change(within(form).getByLabelText('Silêncio termina às'), { target: { value: '22:00' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar avisos' }));
+    expect(await within(form).findByText('O silêncio precisa começar e terminar em horários diferentes.')).toBeTruthy();
+    expect(estado.privacidade.salvarPreferenciasAvisos).not.toHaveBeenCalled();
+    fireEvent.change(within(form).getByLabelText('Silêncio termina às'), { target: { value: '06:30' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Salvar avisos' }));
+    expect(await within(form).findByText('Preferências salvas.')).toBeTruthy();
+    expect(estado.privacidade.salvarPreferenciasAvisos).toHaveBeenCalledWith({ lembretes: true, assinaturas: true, pendencias: false, silencio: { ativo: true, inicio: '22:00', fim: '06:30' } });
+  });
+
+  it('histórico do ajudante mostra os próximos dias das duas modalidades', async () => {
+    const hoje = new Date();
+    const iso = (d: number) => { const x = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+    estado.contratos.listarMeusContratos.mockResolvedValue([
+      item({ vagaId: 'a', inicio: iso(1), fim: iso(1), termos: { inicio: iso(1), fim: iso(1), diasDaSemana: null, horario: { inicio: '07:00', fim: '16:00' }, dias: 1 } }),
+      item({ vagaId: 'm', tipo: 'motorista', titulo: 'Rota noturna', inicio: iso(2), fim: iso(2), termos: { inicio: iso(2), fim: iso(2), diasDaSemana: null, horario: { inicio: '22:00', fim: '06:00' }, dias: 1 } }),
+    ]);
+    abrir('/vagas/ajudante/contratos');
+    const proximos = await screen.findByRole('region', { name: 'Próximos dias de trabalho' });
+    expect(within(proximos).getByText('Descarga no CD')).toBeTruthy();
+    expect(within(proximos).getByText('Rota noturna')).toBeTruthy();
+    expect(within(proximos).getByText('22:00 às 06:00')).toBeTruthy();
   });
 });
 

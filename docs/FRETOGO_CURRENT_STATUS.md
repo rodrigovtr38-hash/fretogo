@@ -2,13 +2,24 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 28/12/2026, CONT-2b
+## Última atualização: 28/12/2026, CONT-3
+
+**CONT-3, agenda e lembretes (28/12/2026)**: branch `claude/cont-3-agenda` (base: CONT-2b). Detalhes: `docs/agenda-lembretes.md`.
+- Auditoria: a recusa no servidor (candidatura e assinatura), o limite de 10 e "seleção não reserva" já existiam desde a CONT-1. Faltava o aviso no feed, os lembretes e as preferências.
+- Feeds de ajudante e de motorista sem veículo: vaga que choca com um contrato confirmado (de qualquer das duas modalidades) continua no feed com o aviso, a data e os dois horários, sem "Tenho interesse". Aviso quando há 10 contratos em andamento. Próximos 7 dias de trabalho no histórico.
+- Lembretes agendados a cada 15 min: véspera, turno (2 h antes, sem entrada), PIN do dia para a empresa, ponto de chegada sem marcar, saída esquecida, contrato aguardando assinatura (empresa e profissional). Nunca repete (registro criado antes do envio). Janelas provisórias.
+- Preferências em `/conta`: três categorias e horário de silêncio (adia, não descarta). Avisos imediatos e Fretes não mudam.
+- Exports: 83 (2 funções novas; o deploy cria, não apaga nenhuma). Regras do Firestore sem mudança.
+- Testes: unitários 482, regras 82, funções 59, integração 142, PWA 11, type-check e build ok, homologação pelas telas 31/31.
+- **Próximo passo exato:** LEGACY-1 (inventário do código antigo, PR só de documentação), depois CONT-4 (fluxo fiscal sem emissão), E5, UX-4, FTI, E6, E7.
+
+## Atualização anterior: 28/12/2026, CONT-2b
 
 **CONT-2b, limpeza automática do trajeto (28/12/2026)**: branch `claude/cont-2b-limpeza-trajeto` (base: CONT-2). Detalhes: `docs/presenca.md`, seção 5.1.
 - Função agendada `limparDeslocamentosVencidos` (a cada 15 min) apaga posição e distância dos trajetos com mais de 4 h, sem depender de a pessoa voltar ao app; ficam só os horários e quem encerrou. Índice próprio `deslocamentos_ativos` (sem coordenada, fechado ao app) evita índice novo no painel.
 - Entrada e saída (evidência do contrato) nunca são tocadas. Repetir é seguro; registro com defeito não trava os outros; a exclusão de conta apaga o índice.
 - Exports: 81 (o deploy cria a função agendada; usa o mesmo Cloud Scheduler dos watchdogs). Regras sem mudança.
-- **Próximo passo exato:** CONT-3 (agenda no feed, lembretes, preferências), depois LEGACY-1 (inventário do código antigo), CONT-4, E5.
+- Próximo passo (na época): CONT-3, depois LEGACY-1, CONT-4, E5.
 
 ## Atualização anterior: 28/12/2026, CONT-2
 

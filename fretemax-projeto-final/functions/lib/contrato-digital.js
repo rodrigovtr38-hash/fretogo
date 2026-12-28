@@ -379,10 +379,21 @@ function motivoAgendaRecusada(novo, ativos) {
     return `Você já tem ${LIMITE_CONTRATOS_ATIVOS} contratos ativos, o limite do FRETOGO. Conclua um deles antes de assinar outro.`;
   }
   for (const a of ativos) {
-    const data = conflitoDeAgenda(novo, a.termos);
-    if (data) return `Você já tem um contrato confirmado em ${dataBR(data)} nesse horário${a.titulo ? ` ("${a.titulo}")` : ''}.`;
+    const texto = textoDoConflito(novo, a);
+    if (texto) return texto;
   }
   return null;
+}
+
+/**
+ * CONT-3: explicação do conflito (data e os dois horários), a mesma no
+ * servidor e no feed (cópia em src/lib/agenda.ts). null se não há conflito.
+ */
+function textoDoConflito(novo, ativo) {
+  const data = conflitoDeAgenda(novo, ativo.termos);
+  if (!data) return null;
+  const titulo = ativo.titulo ? ` ("${ativo.titulo}", ${textoHorario(ativo.termos.horario)})` : ` (${textoHorario(ativo.termos.horario)})`;
+  return `Você já tem um contrato confirmado em ${dataBR(data)} nesse horário${titulo}. Este serviço é das ${textoHorario(novo.horario)}.`;
 }
 
 /**
@@ -423,6 +434,7 @@ module.exports = {
   prazoParaAssinar,
   validarAditivo,
   conflitoDeAgenda,
+  textoDoConflito,
   motivoAgendaRecusada,
   motivoConclusaoRecusada,
 };

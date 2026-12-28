@@ -24,6 +24,8 @@ import { mensagemDeErro } from '../../lib/empresa';
 import { notaCurta, textoReputacao } from '../../lib/contrato';
 import type { ResumoReputacao } from '../../context/contratosContexto';
 import { useReputacaoDasEmpresas } from '../../hooks/useReputacao';
+import { useAgendaConfirmada } from '../../hooks/useAgenda';
+import { LIMITE_CONTRATOS_ATIVOS, conflitoNaAgenda } from '../../lib/agenda';
 import { FUNCOES_PRESTADOR, NOME_FUNCAO } from '../../lib/prestador';
 import {
   CANDIDATURA_ATIVA,
@@ -62,17 +64,20 @@ function distanciaDaVaga(perfil: PerfilAjudante, vaga: VagaAjudante): number | n
   return distanciaKm({ lat, lng }, vaga.localAproximado);
 }
 
-function situacaoNaVaga(motivo: string | null, jaCandidatou: boolean): { tom: TomSituacao; texto: string } {
+function situacaoNaVaga(motivo: string | null, jaCandidatou: boolean, conflito: string | null = null): { tom: TomSituacao; texto: string } {
   if (jaCandidatou) return { tom: 'info', texto: 'Você se candidatou' };
+  // CONT-3: a vaga continua no feed; o cartão só avisa que choca com a agenda.
+  if (conflito && motivo === conflito) return { tom: 'atencao', texto: 'Choca com um contrato seu' };
   if (motivo) return { tom: 'atencao', texto: 'Não disponível para você' };
   return { tom: 'ok', texto: 'Você pode se candidatar' };
 }
 
-function CartaoVaga({ vaga, perfil, nota, motivo, jaCandidatou, aoAbrir }: {
+function CartaoVaga({ vaga, perfil, nota, motivo, conflito = null, jaCandidatou, aoAbrir }: {
   vaga: VagaAjudante;
   perfil: PerfilAjudante;
   nota: ResumoReputacao | null | undefined;
   motivo: string | null;
+  conflito?: string | null;
   jaCandidatou: boolean;
   aoAbrir: () => void;
 }) {
@@ -95,17 +100,18 @@ function CartaoVaga({ vaga, perfil, nota, motivo, jaCandidatou, aoAbrir }: {
         ...(vaga.esforco ? [NOME_ESFORCO[vaga.esforco]] : []),
         `${restantes} de ${vaga.quantidade} vaga${vaga.quantidade > 1 ? 's' : ''}`,
       ]}
-      situacao={situacaoNaVaga(motivo, jaCandidatou)}
+      situacao={situacaoNaVaga(motivo, jaCandidatou, conflito)}
       aoAbrir={aoAbrir}
     />
   );
 }
 
-function DetalheVaga({ vaga, perfil, nota, motivo, jaCandidatou, ocupado, aoCandidatar, aoFechar, aoVerCandidaturas }: {
+function DetalheVaga({ vaga, perfil, nota, motivo, conflito = null, jaCandidatou, ocupado, aoCandidatar, aoFechar, aoVerCandidaturas }: {
   vaga: VagaAjudante;
   perfil: PerfilAjudante;
   nota: ResumoReputacao | null | undefined;
   motivo: string | null;
+  conflito?: string | null;
   jaCandidatou: boolean;
   ocupado: boolean;
   aoCandidatar: () => void;
@@ -116,6 +122,8 @@ function DetalheVaga({ vaga, perfil, nota, motivo, jaCandidatou, ocupado, aoCand
   const restantes = vaga.quantidade - vaga.selecionados;
   const rodape = jaCandidatou ? (
     <button type="button" onClick={aoVerCandidaturas} className={`${estiloBotao.secundario} w-full`}>Já se candidatou · Ver candidaturas</button>
+  ) : conflito && motivo === conflito ? (
+    <p className="text-sm font-semibold text-amber-900">Candidatura indisponível: o horário choca com um contrato seu.</p>
   ) : motivo ? (
     <p className="text-sm font-semibold text-amber-900">{motivo}</p>
   ) : (
@@ -123,6 +131,13 @@ function DetalheVaga({ vaga, perfil, nota, motivo, jaCandidatou, ocupado, aoCand
   );
   return (
     <DetalheOportunidade titulo={vaga.titulo} subtitulo={`${vaga.organizacaoNome} · ${vaga.cidade}/${vaga.uf}`} rotuloVoltar="Voltar aos serviços" aoFechar={aoFechar} rodape={rodape}>
+      {conflito && !jaCandidatou && (
+        <section aria-label="Conflito de agenda" className="mb-4 rounded-2xl border border-amber-500/40 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-bold">Este serviço choca com a sua agenda</p>
+          <p className="mt-1">{conflito}</p>
+          <p className="mt-1 text-xs">Outros dias e horários continuam disponíveis no feed.</p>
+        </section>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-amarelo-claro p-4">
           <p className="text-xs font-bold uppercase tracking-wide text-marinho">Diária</p>
@@ -249,6 +264,10 @@ export default function VagasAjudante() {
 
   useEffect(() => { void carregar(); }, [carregar]);
 
+  // CONT-3: contratos confirmados (as duas modalidades) para avisar conflito de agenda.
+  const agenda = useAgendaConfirmada(leitura);
+  const conflitoDe = useCallback((v: Parameters<typeof conflitoNaAgenda>[0]) => conflitoNaAgenda(v, agenda), [agenda]);
+
   const vagasFiltradas = useMemo(() => {
     if (leitura.estado !== 'ok' || !leitura.perfil) return [];
     const perfil = leitura.perfil;
@@ -260,9 +279,9 @@ export default function VagasAjudante() {
       .filter(v => naDuracao(v.dias, duracao))
       .filter(v => !segmento || v.segmento === segmento)
       .filter(v => !esforco || v.esforco === esforco)
-      .filter(v => !soAptas || motivoDeInelegibilidadeAjudante(perfil, v) === null);
+      .filter(v => !soAptas || (motivoDeInelegibilidadeAjudante(perfil, v) === null && conflitoDe(v) === null));
     return ordenarVagas(filtradas, ordem, { distancia: v => distanciaDaVaga(perfil, v), valor: v => v.remuneracao.valorDiaria });
-  }, [leitura, quando, funcao, soAptas, ordem, turno, duracao, segmento, esforco]);
+  }, [leitura, quando, funcao, soAptas, ordem, turno, duracao, segmento, esforco, conflitoDe]);
   const notas = useReputacaoDasEmpresas(leitura.estado === 'ok' ? leitura.vagas.map(v => v.organizacaoId) : []);
 
   async function agir(acao: () => Promise<void>, texto: string, depois?: () => void) {
@@ -319,6 +338,11 @@ export default function VagasAjudante() {
           <Link to="/perfil/prestador" className="font-bold underline">Ver meu cadastro</Link>
         </Aviso>
       )}
+      {agenda.length >= LIMITE_CONTRATOS_ATIVOS && (
+        <Aviso>
+          Você tem {agenda.length} contratos em andamento, o limite do FRETOGO. Pode se candidatar, mas só assina outro contrato depois de concluir um.
+        </Aviso>
+      )}
       {escolhido.length > 0 && abaAtual !== 'candidaturas' && (
         <Aviso tom="ok">
           A empresa escolheu você em {escolhido.length === 1 ? 'um serviço' : `${escolhido.length} serviços`}.{' '}
@@ -368,7 +392,7 @@ export default function VagasAjudante() {
           ) : (
             <ul className="flex flex-col gap-3" aria-label="Serviços abertos">
               {vagasFiltradas.map(v => (
-                <CartaoVaga key={v.id} vaga={v} perfil={perfil} nota={notas[v.organizacaoId]} motivo={motivoDeInelegibilidadeAjudante(perfil, v)} jaCandidatou={candidatou.has(v.id)} aoAbrir={() => setAberta(v.id)} />
+                <CartaoVaga key={v.id} vaga={v} perfil={perfil} nota={notas[v.organizacaoId]} motivo={motivoDeInelegibilidadeAjudante(perfil, v) ?? conflitoDe(v)} conflito={conflitoDe(v)} jaCandidatou={candidatou.has(v.id)} aoAbrir={() => setAberta(v.id)} />
               ))}
             </ul>
           )}
@@ -405,7 +429,8 @@ export default function VagasAjudante() {
           vaga={vagaAberta}
           perfil={perfil}
           nota={notas[vagaAberta.organizacaoId]}
-          motivo={motivoDeInelegibilidadeAjudante(perfil, vagaAberta)}
+          motivo={motivoDeInelegibilidadeAjudante(perfil, vagaAberta) ?? conflitoDe(vagaAberta)}
+          conflito={conflitoDe(vagaAberta)}
           jaCandidatou={candidatou.has(vagaAberta.id)}
           ocupado={ocupado}
           aoFechar={() => setAberta(null)}

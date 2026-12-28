@@ -184,6 +184,38 @@ await etapa('ajudante', 'Abre "Meu contrato", lê o PDF e assina: a contrataçã
 // ---------------------------------------------------------
 // Contrato do dia (semente): saída, conclusão e avaliações
 // ---------------------------------------------------------
+await etapa('ajudante', 'Vaga que choca com o contrato assinado continua no feed com aviso, sem candidatura (CONT-3)', async (p) => {
+  await ir(p, '/vagas/ajudante');
+  const cartao = p.locator('ul[aria-label="Serviços abertos"] > li').filter({ hasText: 'Carga de feira no fim da tarde' });
+  await cartao.getByText('Choca com um contrato seu').waitFor({ timeout: 15000 });
+  await cartao.locator('button').click();
+  const dialogo = p.getByRole('dialog');
+  await dialogo.getByRole('region', { name: 'Conflito de agenda' }).getByText(/Você já tem um contrato confirmado em .* nesse horário \("Homologação: conferência de estoque", 08:00 às 17:00\)\. Este serviço é das 14:00 às 18:00\./).waitFor();
+  if (await dialogo.getByRole('button', { name: 'Tenho interesse' }).count()) throw new Error('Mostrou "Tenho interesse" numa vaga que choca com a agenda.');
+  await p.keyboard.press('Escape');
+});
+
+await etapa('ajudante', 'Próximos dias no histórico e preferências de aviso salvas em Minha conta (CONT-3)', async (p) => {
+  await ir(p, '/vagas/ajudante/contratos');
+  await p.getByRole('region', { name: 'Próximos dias de trabalho' }).getByText('Descarga de caminhão no CD').first().waitFor();
+  await ir(p, '/conta');
+  const form = p.getByRole('form', { name: 'Preferências de aviso' });
+  await form.getByRole('checkbox', { name: /Não enviar lembretes neste horário/ }).check();
+  await form.getByLabel('Silêncio começa às').fill('22:00');
+  await form.getByLabel('Silêncio termina às').fill('22:00');
+  await form.getByRole('button', { name: 'Salvar avisos' }).click();
+  await form.getByText('O silêncio precisa começar e terminar em horários diferentes.').waitFor();
+  await form.getByLabel('Silêncio termina às').fill('06:30');
+  await form.getByRole('checkbox', { name: /Pendências do dia/ }).uncheck();
+  await form.getByRole('button', { name: 'Salvar avisos' }).click();
+  await form.getByText('Preferências salvas.').waitFor({ timeout: 15000 });
+  await p.reload();
+  const depois = p.getByRole('form', { name: 'Preferências de aviso' });
+  await depois.getByLabel('Silêncio termina às').waitFor();
+  if ((await depois.getByLabel('Silêncio termina às').inputValue()) !== '06:30') throw new Error('As preferências não foram gravadas.');
+  if (await depois.getByRole('checkbox', { name: /Pendências do dia/ }).isChecked()) throw new Error('Pendências continuou ligada.');
+});
+
 await etapa('empresa', 'Gera o PIN de entrada de hoje do ajudante (ponto já marcado pelo endereço)', async (p) => {
   await ir(p, 'ORG/ajudantes');
   const cartao = p.getByRole('listitem', { name: 'Descarga de caminhão no CD' });

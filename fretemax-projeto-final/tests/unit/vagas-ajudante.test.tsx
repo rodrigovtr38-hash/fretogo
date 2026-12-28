@@ -39,7 +39,7 @@ const estado = vi.hoisted(() => ({
     decidirCandidatura: vi.fn(),
   },
   // FEED-2: só a reputação; as outras operações de contrato ficam como no padrão.
-  reputacao: { reputacaoDasEmpresas: vi.fn(), reputacaoDosCandidatos: vi.fn() },
+  reputacao: { reputacaoDasEmpresas: vi.fn(), reputacaoDosCandidatos: vi.fn(), listarMeusContratos: vi.fn() },
 }));
 
 function marcador(nome: string) {
@@ -135,6 +135,7 @@ beforeEach(() => {
   estado.ajudantes.listarCandidaturasDaVaga.mockResolvedValue([]);
   estado.reputacao.reputacaoDasEmpresas.mockReset().mockResolvedValue({});
   estado.reputacao.reputacaoDosCandidatos.mockReset().mockResolvedValue({});
+  estado.reputacao.listarMeusContratos.mockReset().mockResolvedValue([]);
 });
 afterEach(cleanup);
 
@@ -325,6 +326,40 @@ describe('feed de serviços para ajudante', () => {
     await waitFor(() => expect(estado.ajudantes.candidatar).toHaveBeenCalledWith('vaga_1'));
     expect(await screen.findByText(/Candidatura enviada para "Descarga no CD"/)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('CONT-3: vaga que choca com contrato confirmado continua no feed com o aviso; outras datas seguem livres; o detalhe explica e não deixa candidatar', async () => {
+    estado.ajudantes.feedVagasAjudante.mockResolvedValue([vaga(), vaga({ id: 'vaga_2', titulo: 'Inventário noturno', inicio: daquiA(10), fim: daquiA(12), dias: 3 })]);
+    estado.reputacao.listarMeusContratos.mockResolvedValue([{
+      vagaId: 'outra', tipo: 'motorista', profissionalUid: 'u', profissionalNome: 'Eu', organizacaoId: 'org_x', organizacaoNome: 'Outra',
+      titulo: 'Rota da manhã', cidade: 'Campinas', uf: 'SP', inicio: daquiA(4), fim: daquiA(4), status: 'confirmada', canceladoPor: null,
+      contrato: null, termos: { inicio: daquiA(4), fim: daquiA(4), diasDaSemana: null, horario: { inicio: '06:00', fim: '10:00' }, dias: 1 },
+    }]);
+    abrir('/vagas/ajudante');
+    const cartao = await screen.findByRole('listitem', { name: 'Descarga no CD' });
+    expect(await within(cartao).findByText('Choca com um contrato seu')).toBeTruthy();
+    const livre = screen.getByRole('listitem', { name: 'Inventário noturno' });
+    expect(within(livre).getByText('Você pode se candidatar')).toBeTruthy();
+    fireEvent.click(within(cartao).getByRole('button'));
+    const aviso = await screen.findByRole('region', { name: 'Conflito de agenda' });
+    const dia = daquiA(4);
+    expect(within(aviso).getByText(`Você já tem um contrato confirmado em ${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)} nesse horário ("Rota da manhã", 06:00 às 10:00). Este serviço é das 07:00 às 16:00.`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
+  });
+
+  it('CONT-3: com 10 contratos em andamento, aviso do limite; falha ao ler a agenda não quebra o feed', async () => {
+    estado.reputacao.listarMeusContratos.mockResolvedValue(Array.from({ length: 10 }, (_, i) => ({
+      vagaId: `c${i}`, tipo: 'ajudante', profissionalUid: 'u', profissionalNome: 'Eu', organizacaoId: 'o', organizacaoNome: 'O', titulo: `C${i}`, cidade: 'X', uf: 'SP',
+      inicio: '2030-01-01', fim: '2030-01-01', status: 'confirmada', canceladoPor: null, contrato: null,
+      termos: { inicio: '2030-01-01', fim: '2030-01-01', diasDaSemana: null, horario: { inicio: '07:00', fim: '08:00' }, dias: 1 },
+    })));
+    abrir('/vagas/ajudante');
+    expect(await screen.findByText(/Você tem 10 contratos em andamento, o limite do FRETOGO/)).toBeTruthy();
+    cleanup();
+    estado.reputacao.listarMeusContratos.mockRejectedValue(new Error('falhou'));
+    abrir('/vagas/ajudante');
+    const cartao = await screen.findByRole('listitem', { name: 'Descarga no CD' });
+    expect(within(cartao).getByText('Você pode se candidatar')).toBeTruthy();
   });
 
   it('Esc fecha o detalhe', async () => {
