@@ -1,6 +1,6 @@
 # LEGACY-1: inventário do código original
 
-Só documentação: nenhum arquivo foi excluído, movido ou alterado nesta etapa. A limpeza é a LEGACY-2, depois da sua aprovação.
+LEGACY-1 foi só documentação. A limpeza aprovada (LEGACY-2) removeu os 40 arquivos listados na seção 8, com a regressão antes e depois registrada lá. A tabela da seção 6 continua como o retrato da LEGACY-1.
 
 ## 1. Método
 
@@ -216,3 +216,89 @@ Os scripts usados ficam fora do repositório, porque são de análise e não de 
 - `git diff -M --name-status 2fb04e7 HEAD` e `git diff -M --numstat 2fb04e7 HEAD` mostram o estado e as linhas mudadas.
 - A alcançabilidade é a leitura dos `import`/`import()`/`require` a partir das entradas.
 - O build com mapa é `npx vite build --sourcemap --outDir <pasta temporária>`, comparando o campo `sources` dos `.map`.
+
+## 8. LEGACY-2: limpeza executada
+
+Aprovada pelo responsável. Branch `claude/legacy-2-limpeza` (base: LEGACY-1).
+
+### Conferência individual antes de excluir
+- Busca de `import`, `import()`, `export from` e `require` de cada um dos 40 arquivos na `main` atual (`8e691db`) e na ponta de **cada um dos 39 PRs abertos** (#8 a #47, inclusive o #20, que não está na cadeia linear). Nenhuma referência fora dos próprios 40.
+- Controle positivo da mesma busca: `tripStateMachine` (10 arquivos), `ClientContext` (1) e `mapsLoader` (2 a 4) são encontrados em todas as versões.
+- Nenhum dos 40 está fora da lista aprovada. Ficaram de fora, como combinado:
+  - os 22 arquivos da FTI antiga sem uso comprovado;
+  - `ClientContext` e `DriverContext`;
+  - rotas antigas, Mercado Pago (`api/*`, `paymentService`), Firebase, as 32 Cloud Functions originais;
+  - fretes, despacho, PIN e rastreamento;
+  - `vercel.json` e as configurações.
+- Único teste que lia um dos arquivos: `tests/unit/pwa.test.tsx` lia `AvailableFreights.tsx` para conferir que não havia som externo. A checagem passou a varrer **todo** o `src`, o que é mais forte. Controle negativo: um arquivo com `https://x.com/a.mp3` faz o teste falhar.
+
+### Arquivos excluídos (40)
+- `src/components/OfertaModal.tsx`
+- `src/components/client/ClientDriverCard.tsx`
+- `src/components/client/ClientToast.tsx`
+- `src/components/driver/dashboard/AvailableFreights.tsx`
+- `src/components/driver/dashboard/OnlinePulse.tsx`
+- `src/components/driver/dashboard/RadarStatus.tsx`
+- `src/components/home/BenefitsSection.tsx`
+- `src/components/home/HeroSection.tsx`
+- `src/components/home/Navbar.tsx`
+- `src/components/home/RadarBackground.tsx`
+- `src/components/motorista/DriverDashboard.tsx`
+- `src/components/motorista/OfertaModal.tsx`
+- `src/core/ai/components/FTIChat.tsx`
+- `src/core/ai/config/ia.config.ts`
+- `src/core/ai/engine/ia.router.ts`
+- `src/core/ai/events/ia.events.ts`
+- `src/core/ai/utils/ia.format.ts`
+- `src/hooks/useClientMap.ts`
+- `src/hooks/useClientPayment.ts`
+- `src/hooks/useClientRealtime.ts`
+- `src/hooks/useFreightSecurity.ts`
+- `src/hooks/useRealtimeSystem.ts`
+- `src/hooks/useTripRealtime.ts`
+- `src/layouts/AppLayout.tsx`
+- `src/layouts/PageContainer.tsx`
+- `src/lib/firestore-errors.ts`
+- `src/lib/utils.ts`
+- `src/services/dispatchQueueService.ts`
+- `src/services/driverMatchingService.ts`
+- `src/services/driverRealtimeListener.ts`
+- `src/services/matchingEngine.ts`
+- `src/services/motoristaFlow.ts`
+- `src/services/orchestrator.ts`
+- `src/services/realtimeDriverService.ts`
+- `src/services/realtimeOrchestrator.ts`
+- `src/services/stateSynchronizationService.ts`
+- `src/services/tripRealtimeListener.ts`
+- `src/services/tripStateService.ts`
+- `src/types/driver.ts`
+- `src/types/index.ts`
+
+### Antes e depois (mesmas verificações)
+
+| Verificação | Antes | Depois |
+|---|---|---|
+| Erros de TypeScript (`tsc --noEmit`) | 16 | **3** (nenhum novo; os 13 que sumiram eram dos arquivos removidos) |
+| `npm run type-check` | ok | ok |
+| `tsc-baseline.txt` | 16 linhas | 3 linhas (só remoções, nenhuma linha acrescentada) |
+| Build | ok | ok |
+| Fontes no mapa do pacote | 581 | 581, **lista idêntica** |
+| Arquivos do pacote | 89 (+ mapas) | 89, mesmos nomes |
+| JavaScript do pacote | — | igual, exceto o nome com hash dos arquivos e o `sw.js` |
+| `sw.js` | — | só muda a `revision` do `index.html` na lista de cache (efeito do nome novo da folha de estilos) |
+| Folha de estilos | — | 171 regras a menos, todas de classes escritas só nos arquivos removidos (nenhuma aparece como classe no código que ficou) |
+| Exports do servidor | 83 | 83, lista idêntica |
+| Rotas (`AppRoutes.tsx`) | 47 | 47, lista idêntica |
+| Unitários | 482 | 482 |
+| Regras do Firestore | 82 | 82 |
+| Funções | 59 | 59 |
+| Integração | 142 | 142 |
+| PWA (Chromium) | 11 | 11 |
+| Homologação pelas telas (5 perfis) | 31/31 | 31/31, mesmas etapas |
+
+Conclusão: nenhum fluxo, export do servidor, rota ou comportamento do aplicativo mudou. O código-fonte perdeu 40 arquivos sem uso. Regras, integrações, domínio, DNS, configuração de produção e pagamentos não foram tocados.
+
+### O que continua para depois
+- FTI antiga (22 arquivos): etapa FTI/Gemini.
+- `ClientContext` e `DriverContext`: etapa com teste do retorno do Mercado Pago e da viagem ativa.
+- Os 3 erros antigos de TypeScript restantes (`FTIWidget.tsx`, `useFTI.ts`, `useDriverRealtime.ts`): corrigir ao tocar nesses arquivos.

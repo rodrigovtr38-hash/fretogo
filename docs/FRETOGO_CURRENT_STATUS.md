@@ -2,14 +2,22 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 28/12/2026, LEGACY-1
+## Última atualização: 28/12/2026, LEGACY-2
+
+**LEGACY-2, limpeza do código sem uso (28/12/2026)**: branch `claude/legacy-2-limpeza` (base: LEGACY-1). Evidências: seção 8 de `docs/legado-inventario.md`.
+- 40 arquivos removidos (33 candidatos, 2 duplicatas, 5 substituídos), cada um conferido na `main` e na ponta dos 39 PRs abertos.
+- Regressão antes e depois: TypeScript de 16 para 3 erros antigos (nenhum novo); mesmas 581 fontes no pacote, mesmos 83 exports, mesmas 47 rotas; unitários 482, regras 82, funções 59, integração 142, PWA 11 e telas 31/31 iguais nos dois lados.
+- Fora da limpeza: FTI antiga, `ClientContext`/`DriverContext`, rotas antigas, Mercado Pago, Firebase, Functions, fretes, despacho, PIN, rastreamento e configuração da Vercel.
+- **Próximo passo exato:** plano de lançamento (`docs/plano-lancamento-producao.md`, PR só de documentação), depois CONT-4 (fluxo fiscal sem emissão) e E5.
+
+## Atualização anterior: 28/12/2026, LEGACY-1
 
 **LEGACY-1, inventário do código original (28/12/2026)**: branch `claude/legacy-1-inventario` (base: CONT-3), só documentação. Detalhes: `docs/legado-inventario.md`.
 - 130 arquivos da versão original (`main` em `2fb04e7`) avaliados, um por um: função original e atual, quem importa, rota, integrações, testes e recomendação.
 - Totais: 10 reaproveitados sem alteração, 14 modernizados, 4 divididos em módulos, 38 legado necessário, 7 substituídos, 2 duplicados, 22 sem uso comprovado (FTI antiga), 33 candidatos à remoção.
 - Uso medido por alcançabilidade a partir das entradas (incluindo import dinâmico das rotas) e conferido pelo mapa do build: os 62 arquivos fora de uso (4.571 linhas) não entram no pacote publicado. As 32 funções originais continuam exportadas. 13 dos 16 erros antigos de TypeScript estão nesses arquivos.
 - Nada excluído. Achado de integração: a cadeia não contém a `main` atual; o merge simulado é limpo e mantém o Node 22.
-- **Próximo passo exato:** aprovação da LEGACY-2 (remover 33 candidatos + 2 duplicatas + 5 substituídos, com regressão antes e depois); em paralelo, CONT-4 (fluxo fiscal sem emissão), E5, UX-4, FTI, E6, E7.
+- Próximo passo (na época): aprovação da LEGACY-2 (remover 33 candidatos + 2 duplicatas + 5 substituídos, com regressão antes e depois); em paralelo, CONT-4 (fluxo fiscal sem emissão), E5, UX-4, FTI, E6, E7.
 
 ## Atualização anterior: 28/12/2026, CONT-3
 

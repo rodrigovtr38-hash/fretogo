@@ -60,3 +60,4 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | CONT-2b | Limpeza automática do trajeto vencido (função agendada a cada 15 min, índice sem coordenada), retenção documentada; exports 81 | aberto |
 | CONT-3 | Agenda e lembretes: vaga que choca com contrato confirmado fica no feed com aviso, data e horários (sem candidatura); próximos dias no histórico; lembretes agendados (véspera, turno, PIN, ponto, saída, assinatura) sem repetição; preferências e silêncio em `/conta`; 2 funções (exports 83); `docs/agenda-lembretes.md` | aberto |
 | LEGACY-1 | Inventário dos 130 arquivos originais (só documentação): classificação, uso real por alcançabilidade + mapa do build, totais e proposta da LEGACY-2; nada excluído; `docs/legado-inventario.md` | aberto |
+| LEGACY-2 | 40 arquivos sem uso removidos; regressão idêntica antes e depois (pacote, exports, rotas, 6 suítes e telas 31/31); TypeScript de 16 para 3 erros antigos | aberto |

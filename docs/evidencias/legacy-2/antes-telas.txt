@@ -1,0 +1,32 @@
+✔ 1. [empresa] Painel da empresa abre com as três contratações e a frota (/empresa/HvnM2nwYKBfc4w5ZDhGM)
+✔ 2. [empresa] Publica serviço para ajudantes (formulário completo, cidade localizada)
+✔ 3. [ajudante] Encontra o serviço novo no feed e diz "Tenho interesse"
+✔ 4. [empresa] Vê o candidato e seleciona
+✔ 5. [empresa] Lê e assina o contrato digital do ajudante escolhido (CONT-1)
+✔ 6. [ajudante] Abre "Meu contrato", lê o PDF e assina: a contratação fica confirmada
+✔ 7. [ajudante] Vaga que choca com o contrato assinado continua no feed com aviso, sem candidatura (CONT-3)
+✔ 8. [ajudante] Próximos dias no histórico e preferências de aviso salvas em Minha conta (CONT-3)
+✔ 9. [empresa] Gera o PIN de entrada de hoje do ajudante (ponto já marcado pelo endereço)
+✔ 10. [ajudante] Sem foto não confirma; entrada com foto, GPS e PIN; saída com a localização (CONT-2)
+✔ 11. [empresa] Conclui o serviço com confirmação e avalia o ajudante
+✔ 12. [ajudante] Vê o contrato concluído no histórico e avalia a empresa
+✔ 13. [empresa] Assina o contrato da motorista escolhida na vaga de carreta
+✔ 14. [motorista] Assina o contrato e ele aparece no histórico
+✔ 15. [motorista] "Estou a caminho": compartilha o trajeto a 2 km do pátio
+✔ 16. [empresa] Vê a motorista a caminho, marca o ponto de chegada no local e gera o PIN do dia (PIN de 6 dígitos gerado)
+✔ 17. [motorista] Entrada recusada: longe do pátio (fora do raio de 300 m)
+✔ 18. [motorista] Entrada recusada: localização bloqueada no navegador
+✔ 19. [motorista] Entrada recusada: GPS sem precisão (sinal fraco)
+✔ 20. [motorista] Entrada recusada: PIN incorreto (conta tentativa)
+✔ 21. [motorista] Entrada registrada no pátio com foto, GPS e o PIN certo
+✔ 22. [motorista] PIN reutilizado e entrada duplicada não passam; saída registrada
+✔ 23. [empresa] Vê o dia comprovado (PIN, foto, distância) e conclui sem exceção
+✔ 24. [torre] Recusa o pedido de exclusão com motivo
+✔ 25. [transportador] Vê a recusa e o motivo em Minha conta
+✔ 26. [ajudante] Pede exclusão e a tela mostra o impedimento (contrato confirmado)
+✔ 27. [ajudante] Não abre a empresa de outra pessoa
+✔ 28. [ajudante] Não vê vagas de motorista (feeds separados) (feed de motorista pede o cadastro próprio)
+✔ 29. [motorista] Não vê serviços de ajudante (feeds separados)
+✔ 30. [transportador] Sem permissão de Torre, /admin não mostra a fila
+✔ 31. [transportador] Rotas antigas: /motoristas leva a /motorista; /cliente?order= guarda o pedido
+31/31 etapas aprovadas. Relatório: /tmp/claude-0/s/194820372941/scratchpad/legacy2/homolog-antes/relatorio.md

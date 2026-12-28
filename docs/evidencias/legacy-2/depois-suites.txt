@@ -1,0 +1,5 @@
+test:unit saida=0       Tests  482 passed (482)
+test:rules saida=0       Tests  82 passed (82)
+test:functions saida=0       Tests  59 passed (59)
+test:integracao saida=0       Tests  142 passed (142)
+test:pwa saida=0       Tests  11 passed (11)
