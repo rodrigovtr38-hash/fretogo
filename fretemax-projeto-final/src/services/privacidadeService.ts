@@ -10,6 +10,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { app, auth, db } from '../firebase';
 import type { Impedimento, PedidoNaTorre, ServicosPrivacidade } from '../context/privacidadeContexto';
+import { preferenciasDe } from '../lib/avisos';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
   const resultado = await httpsCallable(getFunctions(app), nome)(dados);
@@ -43,4 +44,11 @@ export const servicosPrivacidadeFirebase: ServicosPrivacidade = {
     return (r?.pedidos || []).map(p => ({ ...p, criadoEm: p.criadoEm ? new Date(p.criadoEm) : null, impedimentos: impedimentos(p.impedimentos) }));
   },
   decidir: async (uid, decisao, motivo) => { await chamar('decidirExclusaoConta', { uid, decisao, motivo }); },
+  async lerPreferenciasAvisos() {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return preferenciasDe(null);
+    const snap = await getDoc(doc(db, 'usuarios', uid));
+    return preferenciasDe(snap.exists() ? snap.data().preferenciasNotificacao : null);
+  },
+  salvarPreferenciasAvisos: async (preferencias) => { await chamar('salvarPreferenciasNotificacao', { preferencias }); },
 };

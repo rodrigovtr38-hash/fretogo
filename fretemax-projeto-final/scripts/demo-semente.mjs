@@ -192,6 +192,20 @@ async function main() {
     'contratoDigital.termos': { inicio: hojeSP, fim: hojeSP, diasDaSemana: null, horario: { inicio: '00:00', fim: '23:59' }, dias: 1 },
   });
 
+  passo('Serviço aberto que vai chocar com o contrato da homologação (CONT-3: aviso no feed)');
+  // A homologação contrata o ajudante de daquiA(10) a daquiA(12), das 08:00 às 17:00;
+  // esta vaga é no dia 11, das 14:00 às 18:00, e aparece com "Choca com um contrato seu".
+  await fns.publicarVagaAjudante.run({
+    organizacaoId,
+    vaga: {
+      titulo: 'Carga de feira no fim da tarde', descricao: 'Carregar e descarregar barracas (demo).',
+      funcoes: ['carga_descarga'], quantidade: 2, cidade: 'São Paulo', uf: 'SP', local: { lat: -23.55, lng: -46.63 },
+      inicio: daquiA(11), fim: daquiA(11), diasDaSemana: ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'], turno: { inicio: '14:00', fim: '18:00' },
+      alimentacao: 'nao_fornecida', transporte: 'nao_fornecido', epis: [], episFornecidos: false, segmento: 'varejo', esforco: 'moderado',
+      valorDiaria: 120, endereco: 'Praça Fictícia, 10',
+    },
+  }, ctx('empresa-demo'));
+
   passo('Contrato cancelado pela empresa (aparece em "Cancelados" no histórico)');
   const vc = await fns.publicarVagaAjudante.run({
     organizacaoId,

@@ -42,6 +42,7 @@ const estado = vi.hoisted(() => ({
     listarCandidaturasDaVaga: vi.fn(),
     decidirCandidatura: vi.fn(),
   },
+  contratos: { listarMeusContratos: vi.fn() } as Record<string, any>,
 }));
 
 function marcador(nome: string) {
@@ -58,6 +59,8 @@ vi.mock('../../src/context/ContaLayout', async () => {
   const { CadastroContexto } = await import('../../src/context/cadastroContexto');
   const { FrotaContexto } = await import('../../src/context/frotaContexto');
   const { VagasContexto } = await import('../../src/context/vagasContexto');
+  const { ContratosContexto } = await import('../../src/context/contratosContexto');
+  const React = await import('react');
   const nada = async () => undefined;
   return {
     default: function ContaLayoutSimulado() {
@@ -66,9 +69,11 @@ vi.mock('../../src/context/ContaLayout', async () => {
           <EmpresaContexto.Provider value={estado.empresa as any}>
             <CadastroContexto.Provider value={estado.cadastro as any}>
               <FrotaContexto.Provider value={estado.frota as any}>
+                <ContratosContexto.Provider value={{ ...React.useContext(ContratosContexto), ...estado.contratos } as any}>
                 <VagasContexto.Provider value={estado.vagas}>
                   <Outlet />
                 </VagasContexto.Provider>
+                </ContratosContexto.Provider>
               </FrotaContexto.Provider>
             </CadastroContexto.Provider>
           </EmpresaContexto.Provider>
@@ -128,6 +133,7 @@ beforeEach(() => {
   estado.vagas.lerLocalDaVaga.mockResolvedValue(null);
   estado.vagas.listarVagasDaEmpresa.mockResolvedValue([]);
   estado.vagas.listarCandidaturasDaVaga.mockResolvedValue([]);
+  estado.contratos.listarMeusContratos.mockReset().mockResolvedValue([]);
 });
 afterEach(cleanup);
 
@@ -309,6 +315,23 @@ describe('feed de vagas de motorista', () => {
     // Filtro "só as que posso".
     fireEvent.click(screen.getByLabelText('Só as que posso me candidatar'));
     expect(screen.queryByRole('listitem', { name: 'Vaga com 10 anos' })).toBeNull();
+  });
+
+  it('CONT-3: vaga que choca com um contrato de ajudante confirmado aparece com o aviso e sem candidatura', async () => {
+    estado.contratos.listarMeusContratos.mockResolvedValue([{
+      vagaId: 'aj', tipo: 'ajudante', profissionalUid: 'u', profissionalNome: 'Eu', organizacaoId: 'o', organizacaoNome: 'Outra', titulo: 'Inventário', cidade: 'X', uf: 'SP',
+      inicio: daquiA(6), fim: daquiA(6), status: 'confirmada', canceladoPor: null, contrato: null,
+      termos: { inicio: daquiA(6), fim: daquiA(6), diasDaSemana: null, horario: { inicio: '17:00', fim: '22:00' }, dias: 1 },
+    }]);
+    abrir('/vagas/motorista');
+    const cartao = await screen.findByRole('listitem', { name: 'Motorista de carreta SP-PR' });
+    expect(await within(cartao).findByText('Choca com um contrato seu')).toBeTruthy();
+    fireEvent.click(within(cartao).getByRole('button'));
+    const detalhe = await screen.findByRole('dialog', { name: 'Motorista de carreta SP-PR' });
+    expect(within(detalhe).getByText('Esta vaga choca com a sua agenda')).toBeTruthy();
+    expect(within(detalhe).getByText(/\("Inventário", 17:00 às 22:00\)\. Este serviço é das 06:00 às 18:00\./)).toBeTruthy();
+    expect(within(detalhe).getByText('Candidatura indisponível: o horário choca com um contrato seu.')).toBeTruthy();
+    expect(within(detalhe).queryByRole('button', { name: 'Tenho interesse' })).toBeNull();
   });
 
   it('em análise: vê as vagas com o aviso, sem botão de candidatura', async () => {

@@ -231,6 +231,8 @@ describe('exclusão de conta (E4-2)', () => {
     await db.doc('fretes/antigo').set({ motoristaId: 'aj1', status: 'finalizado' });
 
     // CONT-2b: índice de trajeto que ficou para trás (sem coordenada).
+    // CONT-3: registro de lembrete já enviado.
+    await db.doc('lembretes_enviados/aj1_turno_em_breve_x').set({ uid: 'aj1', tipo: 'turno_em_breve', enviadoEmMs: Date.now() });
     await db.doc(`deslocamentos_ativos/${vagaId}_aj1_${hoje}`).set({ candidaturaId: `${vagaId}_aj1`, dia: hoje, uid: 'aj1', vagaId, expiraEmMs: Date.now() + 60000 });
     await fns.solicitarExclusaoConta.run({ confirmacao: 'EXCLUIR' }, ctx('aj1'));
     expect((await fns.listarSolicitacoesExclusao.run({}, TORRE)).pedidos[0]).toMatchObject({ uid: 'aj1', motoristaLegado: true, impedimentos: [] });
@@ -250,6 +252,8 @@ describe('exclusão de conta (E4-2)', () => {
     expect(await arquivo('verificacoes/aj1/rg.jpg')).toBe(false);
     expect((await db.collection('dispositivos').where('uid', '==', 'aj1').get()).size).toBe(0);
     expect((await db.collection('deslocamentos_ativos').where('uid', '==', 'aj1').get()).size).toBe(0);
+    expect((await db.collection('lembretes_enviados').where('uid', '==', 'aj1').get()).size).toBe(0);
+    expect((await doc('usuarios/aj1')).preferenciasNotificacao).toBeNull();
     expect((await erroDe(admin.auth().getUser('aj1'))).code).toBe('auth/user-not-found');
     expect((await doc('verificacoes/v_pessoal')).documentos).toEqual([]);
     // Anonimizado: o documento da conta fica sem nome, e-mail e telefone.

@@ -76,6 +76,8 @@ function usuarioAnonimizado(agora) {
     atividades: {},
     organizacoesIds: [],
     frotasIds: [],
+    // CONT-3: preferências de aviso não fazem sentido numa conta excluída.
+    preferenciasNotificacao: null,
     excluido: true,
     excluidoEm: agora,
     atualizadoEm: agora,

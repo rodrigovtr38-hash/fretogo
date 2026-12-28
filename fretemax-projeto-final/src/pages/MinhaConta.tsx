@@ -13,6 +13,7 @@ import { Carregando } from '../ui';
 import { useConta } from '../context/contaContexto';
 import { FRASE_CONFIRMACAO, useServicosPrivacidade, type Impedimento, type PedidoDeExclusao } from '../context/privacidadeContexto';
 import { mensagemDeErro } from '../lib/empresa';
+import { CATEGORIAS_AVISO, DESCRICAO_CATEGORIA, motivoPreferenciasInvalidas, type PreferenciasAvisos } from '../lib/avisos';
 
 const NOME_ESTADO: Record<PedidoDeExclusao['status'], string> = {
   pendente: 'Em análise pela Torre',
@@ -151,6 +152,75 @@ function Exclusao() {
   );
 }
 
+/** CONT-3: o que a pessoa quer receber de lembrete e quando ficar em silêncio. */
+function PreferenciasDeAviso() {
+  const servicos = useServicosPrivacidade();
+  const [prefs, setPrefs] = useState<PreferenciasAvisos | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvo, setSalvo] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    servicos.lerPreferenciasAvisos().then(setPrefs).catch(e => setErro(mensagemDeErro(e, 'Não foi possível ler as preferências agora.')));
+  }, [servicos]);
+  if (!prefs) return erro ? <Aviso tom="erro">{erro}</Aviso> : <Carregando texto="Carregando avisos…" />;
+  const mudar = (p: PreferenciasAvisos) => { setPrefs(p); setSalvo(false); };
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    if (!prefs) return;
+    const motivo = motivoPreferenciasInvalidas(prefs);
+    if (motivo) { setErro(motivo); return; }
+    setSalvando(true);
+    setErro(null);
+    try {
+      await servicos.salvarPreferenciasAvisos(prefs);
+      setSalvo(true);
+    } catch (e2) {
+      setErro(mensagemDeErro(e2, 'Não foi possível salvar agora.'));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={salvar} aria-label="Preferências de aviso" className="mt-3 flex flex-col gap-3">
+      <p className="text-sm text-slate-700">Lembretes dos contratos de ajudante e de motorista sem veículo. Avisos de seleção e de contrato novo continuam chegando sempre.</p>
+      {CATEGORIAS_AVISO.map(c => (
+        <label key={c} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3">
+          <input type="checkbox" className="mt-1 h-5 w-5" checked={prefs[c]} onChange={e => mudar({ ...prefs, [c]: e.target.checked })} />
+          <span>
+            <span className="block font-semibold text-tinta">{DESCRICAO_CATEGORIA[c].titulo}</span>
+            <span className="block text-xs text-slate-600">{DESCRICAO_CATEGORIA[c].texto}</span>
+          </span>
+        </label>
+      ))}
+      <fieldset className="rounded-xl border border-slate-200 bg-white p-3">
+        <legend className="px-1 text-sm font-semibold text-tinta">Horário de silêncio</legend>
+        <label className="flex items-center gap-3 text-sm">
+          <input type="checkbox" className="h-5 w-5" checked={prefs.silencio.ativo} onChange={e => mudar({ ...prefs, silencio: { ...prefs.silencio, ativo: e.target.checked } })} />
+          Não enviar lembretes neste horário
+        </label>
+        <div className="mt-2 grid grid-cols-2 gap-3">
+          <label className="text-sm">De
+            <input type="time" aria-label="Silêncio começa às" value={prefs.silencio.inicio} disabled={!prefs.silencio.ativo}
+              onChange={e => mudar({ ...prefs, silencio: { ...prefs.silencio, inicio: e.target.value } })}
+              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" />
+          </label>
+          <label className="text-sm">Até
+            <input type="time" aria-label="Silêncio termina às" value={prefs.silencio.fim} disabled={!prefs.silencio.ativo}
+              onChange={e => mudar({ ...prefs, silencio: { ...prefs.silencio, fim: e.target.value } })}
+              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2" />
+          </label>
+        </div>
+        <p className="mt-2 text-xs text-slate-600">Durante o silêncio o lembrete espera; se ainda fizer sentido, chega quando o silêncio acabar. Um lembrete de turno pode se perder se o turno começar antes.</p>
+      </fieldset>
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+      {salvo && <Aviso tom="ok">Preferências salvas.</Aviso>}
+      <button type="submit" disabled={salvando} className={estiloBotao.principal}>Salvar avisos</button>
+    </form>
+  );
+}
+
 export default function MinhaConta() {
   const { conta } = useConta();
   return (
@@ -161,6 +231,9 @@ export default function MinhaConta() {
           <div><dt className="font-semibold text-slate-600">E-mail de acesso</dt><dd className="break-all text-tinta">{conta.email || '—'}</dd></div>
         </dl>
         <p className="mt-3 text-sm text-slate-600">Seus dados são tratados conforme a Lei Geral de Proteção de Dados (LGPD). Você pode pedir a exclusão da conta a qualquer momento.</p>
+      </Secao>
+      <Secao titulo="Avisos">
+        <PreferenciasDeAviso />
       </Secao>
       <Secao titulo="Excluir minha conta">
         <Exclusao />

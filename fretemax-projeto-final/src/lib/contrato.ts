@@ -317,6 +317,8 @@ export interface ItemContrato {
   /** Só em 'cancelado': quem encerrou. */
   canceladoPor: 'empresa' | 'profissional' | null;
   contrato: ResumoContrato;
+  /** CONT-3: termos em vigor (do contrato assinado ou, em contrato antigo, da vaga gravada). */
+  termos: TermosContrato | null;
 }
 
 /**
@@ -344,7 +346,18 @@ export function lerItemContrato(d: Record<string, any>): ItemContrato | null {
     status: cancelado ? 'cancelado' : d.status,
     canceladoPor: cancelado ? (d.status === 'desistiu' ? 'profissional' : 'empresa') : null,
     contrato: lerResumoContrato(d),
+    termos: termosDaCandidatura(d),
   };
+}
+
+/** Termos em vigor da candidatura (mesma regra de termosEmVigor no servidor). */
+function termosDaCandidatura(d: Record<string, any>): TermosContrato | null {
+  const doContrato = lerTermos(d.contratoDigital?.termos);
+  if (doContrato) return doContrato;
+  const v = d.vaga || {};
+  const h = v.turno || v.horario;
+  if (typeof v.inicio !== 'string' || typeof v.fim !== 'string' || !h || typeof h.inicio !== 'string' || typeof h.fim !== 'string') return null;
+  return { inicio: v.inicio, fim: v.fim, diasDaSemana: Array.isArray(v.diasDaSemana) && v.diasDaSemana.length ? v.diasDaSemana.map(String) : null, horario: { inicio: h.inicio, fim: h.fim }, dias: 0 };
 }
 
 export interface HistoricoContratos {

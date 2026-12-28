@@ -224,6 +224,9 @@ module.exports = function criarModuloConta({ functions, admin, db, FieldValue, i
     // CONT-2b: índice de trajetos em andamento (as posições já foram apagadas acima).
     const trajetos = await db.collection('deslocamentos_ativos').where('uid', '==', uid).get();
     for (const t of trajetos.docs) await gravar(b => b.delete(t.ref));
+    // CONT-3: registros de lembretes já enviados.
+    const lembretesEnviados = await db.collection('lembretes_enviados').where('uid', '==', uid).get();
+    for (const l of lembretesEnviados.docs) await gravar(b => b.delete(l.ref));
     const aparelhos = await db.collection('dispositivos').where('uid', '==', uid).get();
     for (const a of aparelhos.docs) { await gravar(b => b.delete(a.ref)); resumo.aparelhos += 1; }
     await gravar(b => b.delete(db.collection('prestadores').doc(uid)));

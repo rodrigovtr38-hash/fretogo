@@ -7,6 +7,8 @@
 
 import { createContext, useContext } from 'react';
 
+import type { PreferenciasAvisos } from '../lib/avisos';
+
 export const FRASE_CONFIRMACAO = 'EXCLUIR';
 
 export interface Impedimento {
@@ -41,6 +43,9 @@ export interface ServicosPrivacidade {
   cancelar: () => Promise<void>;
   listarPedidos: () => Promise<PedidoNaTorre[]>;
   decidir: (uid: string, decisao: 'executar' | 'recusar', motivo: string | null) => Promise<void>;
+  /** CONT-3: preferências de aviso da contratação por período (usuarios/{uid}). */
+  lerPreferenciasAvisos: () => Promise<PreferenciasAvisos>;
+  salvarPreferenciasAvisos: (p: PreferenciasAvisos) => Promise<void>;
 }
 
 const indisponivel = async (): Promise<never> => {
@@ -53,6 +58,8 @@ export const PrivacidadeContexto = createContext<ServicosPrivacidade>({
   cancelar: indisponivel,
   listarPedidos: indisponivel,
   decidir: indisponivel,
+  lerPreferenciasAvisos: indisponivel,
+  salvarPreferenciasAvisos: indisponivel,
 });
 
 export const useServicosPrivacidade = () => useContext(PrivacidadeContexto);
