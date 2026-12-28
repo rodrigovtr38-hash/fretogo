@@ -39,6 +39,7 @@ import {
 } from '../../lib/vagasMotorista';
 import { EstadoDaLeitura, useOrganizacao } from './useOrganizacao';
 import ContratoNaEmpresa from '../../components/contratos/ContratoNaEmpresa';
+import PontoDeChegada from '../../components/contratos/PontoDeChegada';
 import { Aviso, Campo, Marcacao, Pagina, Secao, Selecao, Selo, estiloBotao } from './ui';
 
 const VAGA_ATIVA = ['aberta', 'preenchida'];
@@ -231,6 +232,7 @@ function CartaoVaga({ vaga, org, podeGerir, ocupado, aoAgir }: {
           </>
         )}
       </div>
+      {aberta && ativa && <PontoDeChegada vagaId={vaga.id} podeGerir={podeGerir} />}
       {aberta && (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-2">
           {erro && <Aviso tom="erro">{erro}</Aviso>}

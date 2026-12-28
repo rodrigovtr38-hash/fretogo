@@ -2,7 +2,19 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 27/12/2026, CONT-1
+## Última atualização: 28/12/2026, CONT-2
+
+**CONT-2, presença comprovada (28/12/2026)**: branch `claude/cont-2-presenca` (base: CONT-1). Detalhes: `docs/presenca.md`.
+- Lacuna encontrada e corrigida: o raio era medido até o centro da cidade (ajudante) ou até nenhum ponto (motorista). Agora a empresa marca o **ponto de chegada** da vaga (pelo endereço ou estando no local).
+- Entrada: foto obrigatória + localização precisa (≤ 150 m) a até 300 m do ponto + PIN do dia gerado pela empresa (individual, 2 h, uso único, 5 tentativas, só hash no banco). Saída: localização precisa obrigatória; longe do ponto registra com alerta.
+- "Estou a caminho": opcional, com a tela aberta, até a chegada ou 4 h; a empresa recebe um aviso e vê a distância; a posição é apagada na chegada, ao parar e na exclusão de conta.
+- Painel da empresa: PIN do dia, "a caminho", PIN conferido, fora do raio, foto, distância. Conclusão: todos os dias ou exceção (CONT-1).
+- 3 funções novas (exports: 80; o deploy cria, não apaga nenhuma). Regras do Firestore sem mudança (o PIN fica numa subcoleção sem regra, logo fechada).
+- Parâmetros (300 m, 150 m, 2 h, 5 tentativas, 4 h) **provisórios**: dependem de medição em campo. PIN de saída avaliado e não exigido (ver `docs/presenca.md`, seção 4).
+- Testes: unitários 458, regras 82, funções 59, integração 130, type-check e build ok, homologação pelas telas 29/29 (ajudante e motorista sem veículo, profissional e empresa, positivos e negativos).
+- **Próximo passo exato:** CONT-3 (conflito de agenda visível no feed e lembretes), depois fluxo fiscal sem emissão (CONT-4), notificações (som/vibração no limite do PWA), auditoria Maps/Routes; Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
+
+## Atualização anterior: 27/12/2026, CONT-1
 
 **CONT-1, contrato digital (27/12/2026)**: branch `claude/cont-1-contrato-digital` (base: FEED-2). Detalhes: `docs/contrato-digital.md`.
 - Seleção gera o contrato em PDF (número único, todas as cláusulas, hash SHA-256); empresa assina, depois o profissional; só então a contratação fica confirmada. Recusa, prazo de assinatura, aditivo com versão nova, agenda com limite de 10 contratos e sem conflito de horário, tudo no servidor.
@@ -11,7 +23,7 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 - 4 funções novas (exports: 77; o deploy da `main` cria, não apaga nenhuma). Regras do Firestore sem mudança.
 - Testes: unitários 444, regras 82, funções 59, integração 123, type-check e build ok, homologação pelas telas 19/19.
 - Validade jurídica da assinatura **não** declarada: precisa do jurídico antes da produção.
-- **Próximo passo exato:** CONT-2 (foto obrigatória, PIN da empresa, raio de proximidade, "Estou a caminho"), depois agenda no feed, fluxo fiscal (sem emissão), auditoria Maps/Routes, notificações; Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
+- Próximo passo (na época): CONT-2 (foto obrigatória, PIN da empresa, raio de proximidade, "Estou a caminho"), depois agenda no feed, fluxo fiscal (sem emissão), auditoria Maps/Routes, notificações; Firebase de homologação, inventário do código antigo, E5. Merges: #8 em diante, um por vez, com autorização.
 
 ## Atualização anterior: 27/12/2026, FEED-2
 

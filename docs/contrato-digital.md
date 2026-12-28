@@ -98,7 +98,7 @@ Regras do Firestore: **sem mudança**. `contrato_versoes` não tem regra, então
 
 | PR | Conteúdo | Depende de |
 |---|---|---|
-| CONT-2 presença | foto obrigatória, PIN da empresa (individual, temporário, uso único, tentativas limitadas), raio de proximidade, "Estou a caminho", saída com evidências | decisão do raio e da política de PIN |
+| CONT-2 presença | feito: `docs/presenca.md` (ponto de chegada, foto, PIN, raio, "Estou a caminho", saída com evidências) | medir raio e precisão em campo |
 | CONT-3 agenda no feed | marcar no feed "choca com seu contrato" antes de se candidatar; lembretes | CONT-1 |
 | CONT-4 fiscal | pedido do documento, envio do PDF, conferência, devolução | validação jurídica e contábil (CPF, MEI, CNPJ, RPA, NFS-e); nada é emitido em nome do profissional |
 | E5 financeiro | remuneração, taxa, retenções e líquido separados; liberação depois da validação | decisões CM3 a CM5; nenhum pagamento real sem autorização |

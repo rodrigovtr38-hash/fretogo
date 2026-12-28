@@ -3,7 +3,10 @@
 // Fase E4 (E4-1): "Meu contrato" do profissional, para os dois tipos de vaga:
 //   /vagas/ajudante/contrato/:vagaId   e   /vagas/motorista/contrato/:vagaId
 // (o caminho mantém o menu inferior da atividade).
-// - Hoje: registrar entrada e saída, com foto e localização opcionais.
+// - Hoje: registrar entrada e saída. CONT-2: entrada com foto, localização
+//   precisa dentro do raio e PIN da empresa; saída com localização. "Estou a
+//   caminho" compartilha a posição com a empresa só enquanto a tela está
+//   aberta e até a chegada (ou até a pessoa parar).
 // - Onde e quando: endereço e contato (só para quem foi escolhido).
 // - Dias registrados.
 // - Depois da conclusão pela empresa: avaliar a empresa.
@@ -12,9 +15,9 @@
 // Sem valores nem pagamento (fase E5).
 // =========================================================
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Camera, CheckCircle2, Clock, MapPin } from 'lucide-react';
+import { Camera, CheckCircle2, Clock, MapPin, Navigation } from 'lucide-react';
 
 import { Aviso, Pagina, Selo, estiloBotao } from '../empresa/ui';
 import { Carregando } from '../../ui';
@@ -22,8 +25,11 @@ import { Info } from '../../components/oportunidades/Feed';
 import FormularioAvaliacao, { AvaliacaoFeita } from '../../components/contratos/FormularioAvaliacao';
 import ContratoDigital from '../../components/contratos/ContratoDigital';
 import { useServicosContratos, type DetalheContrato } from '../../context/contratosContexto';
-import { rotuloDia, rotuloDistancia, situacaoDeHoje, momentoLocal, type PresencaDoDia, type TipoPresenca } from '../../lib/contrato';
-import { lerPosicaoAtual, prepararFotoPresenca } from '../../lib/fotoPresenca';
+import {
+  PIN_DIGITOS, RAIO_CHEGADA_M, deslocamentoAtivo, motivoPosicaoRecusada, rotuloDia, rotuloDistancia, situacaoDeHoje, momentoLocal,
+  type PresencaDoDia, type TipoPresenca,
+} from '../../lib/contrato';
+import { TEXTO_FALHA_POSICAO, acompanharPosicao, obterPosicao, prepararFotoPresenca, type Posicao } from '../../lib/fotoPresenca';
 import { mensagemDeErro } from '../../lib/empresa';
 import { NOME_STATUS_CANDIDATURA } from '../../lib/vagasMotorista';
 
@@ -33,28 +39,37 @@ const dataBR = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/$
 
 function Registro({ rotulo, r }: { rotulo: string; r: PresencaDoDia['entrada'] }) {
   if (!r) return <span className="text-slate-500">{rotulo}: —</span>;
-  const extras = [r.comFoto ? 'com foto' : null, r.posicao ? (rotuloDistancia(r.distanciaMetros) || 'com localização') : null].filter(Boolean);
+  const extras = [
+    r.comFoto ? 'com foto' : null,
+    r.posicao ? (rotuloDistancia(r.distanciaMetros) || 'com localização') : null,
+    r.pinConferido ? 'PIN conferido' : null,
+    r.foraDoRaio ? 'fora do raio' : null,
+  ].filter(Boolean);
   return <span>{rotulo}: <strong className="text-tinta">{r.hora}</strong>{extras.length ? <span className="text-slate-600"> · {extras.join(' · ')}</span> : null}</span>;
 }
+
+const SO_DIGITOS = new RegExp(`^\\d{${PIN_DIGITOS}}$`);
 
 function PainelRegistro({ tipo, ocupado, aoConfirmar, aoCancelar }: {
   tipo: TipoPresenca;
   ocupado: boolean;
-  aoConfirmar: (opcoes: { arquivo: File | null; comLocal: boolean }) => void;
+  aoConfirmar: (opcoes: { arquivo: File | null; pin: string }) => void;
   aoCancelar: () => void;
 }) {
   const [arquivo, setArquivo] = useState<File | null>(null);
-  const [comLocal, setComLocal] = useState(true);
-  const nome = tipo === 'entrada' ? 'entrada' : 'saída';
+  const [pin, setPin] = useState('');
+  const entrada = tipo === 'entrada';
+  const nome = entrada ? 'entrada' : 'saída';
+  const pronto = entrada ? Boolean(arquivo) && SO_DIGITOS.test(pin) : true;
   function enviar(e: FormEvent) {
     e.preventDefault();
-    aoConfirmar({ arquivo, comLocal });
+    if (pronto) aoConfirmar({ arquivo, pin });
   }
   return (
     <form aria-label={`Registrar ${nome}`} onSubmit={enviar} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
       {/* Botão próprio: o do navegador mostra textos em inglês ("Choose File"). */}
       <div className="flex flex-col gap-2 text-sm">
-        <span className="font-semibold text-tinta">Foto do local (opcional)</span>
+        <span className="font-semibold text-tinta">{entrada ? 'Foto de chegada no local (obrigatória)' : 'Foto do fim do serviço (opcional)'}</span>
         <label className={`${estiloBotao.secundario} cursor-pointer focus-within:ring-2 focus-within:ring-marinho`}>
           <Camera size={18} aria-hidden="true" />
           {arquivo ? 'Trocar foto' : 'Tirar ou escolher foto'}
@@ -67,16 +82,105 @@ function PainelRegistro({ tipo, ocupado, aoConfirmar, aoCancelar }: {
           </p>
         )}
       </div>
-      <label className="flex min-h-12 items-center gap-3 text-sm text-tinta">
-        <input type="checkbox" checked={comLocal} onChange={e => setComLocal(e.target.checked)} className="h-5 w-5 accent-marinho" />
-        Enviar minha localização agora
-      </label>
-      <p className="text-xs text-slate-600">A hora é a do servidor. Foto e localização ajudam a empresa a confirmar o serviço e ficam visíveis só para ela e para a equipe do FRETOGO.</p>
+      {entrada && (
+        <div className="flex flex-col gap-1 text-sm">
+          <label htmlFor="pin-entrada" className="font-semibold text-tinta">PIN de entrada</label>
+          <input id="pin-entrada" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, PIN_DIGITOS))} inputMode="numeric" autoComplete="one-time-code"
+            aria-describedby="ajuda-pin" className="min-h-12 rounded-xl border border-slate-300 bg-white px-3 text-center text-2xl font-black tracking-[0.4em] text-tinta" />
+          <span id="ajuda-pin" className="text-xs text-slate-600">Peça à empresa no local. O PIN vale só hoje, só para você e uma vez.</span>
+        </div>
+      )}
+      <p className="text-xs text-slate-600">
+        {entrada
+          ? `Ao confirmar, o aparelho envia a sua localização agora: a entrada só vale a até ${RAIO_CHEGADA_M} m do local, com o GPS ligado.`
+          : 'Ao confirmar, o aparelho envia a sua localização agora (GPS ligado).'}
+        {' '}A hora é a do servidor. Foto e localização ficam visíveis só para a empresa e para a equipe do FRETOGO.
+      </p>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="submit" disabled={ocupado} className={estiloBotao.principal}>{ocupado ? 'Registrando…' : `Confirmar ${nome}`}</button>
+        <button type="submit" disabled={ocupado || !pronto} className={estiloBotao.principal}>{ocupado ? 'Registrando…' : `Confirmar ${nome}`}</button>
         <button type="button" disabled={ocupado} onClick={aoCancelar} className={estiloBotao.secundario}>Voltar</button>
       </div>
     </form>
+  );
+}
+
+const INTERVALO_ENVIO_MS = 60 * 1000;
+
+/** CONT-2: "Estou a caminho". Compartilha a posição só com a tela aberta, até a chegada ou até parar. */
+function EstouACaminho({ vagaId, deslocamento, aoMudar }: { vagaId: string; deslocamento: PresencaDoDia['deslocamento']; aoMudar: () => void }) {
+  const servicos = useServicosContratos();
+  const [acompanhando, setAcompanhando] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const ultimoEnvio = useRef(0);
+  const ativoNoServidor = deslocamentoAtivo(deslocamento, Date.now());
+
+  useEffect(() => {
+    if (!acompanhando) return undefined;
+    const parar = acompanharPosicao(posicao => {
+      if (Date.now() - ultimoEnvio.current < INTERVALO_ENVIO_MS) return;
+      ultimoEnvio.current = Date.now();
+      servicos.deslocamento(vagaId, 'atualizar', posicao).catch(e => { setErro(mensagemDeErro(e)); setAcompanhando(false); });
+    }, falha => { setErro(TEXTO_FALHA_POSICAO[falha]); setAcompanhando(false); });
+    return parar;
+  }, [acompanhando, servicos, vagaId]);
+
+  async function comecar() {
+    setErro(null);
+    setOcupado(true);
+    try {
+      const leitura = await obterPosicao();
+      if ('falha' in leitura) { setErro(TEXTO_FALHA_POSICAO[leitura.falha]); return; }
+      await servicos.deslocamento(vagaId, 'iniciar', leitura.posicao);
+      ultimoEnvio.current = Date.now();
+      setAcompanhando(true);
+      aoMudar();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+  async function parar() {
+    setErro(null);
+    setOcupado(true);
+    setAcompanhando(false);
+    try {
+      await servicos.deslocamento(vagaId, 'parar');
+      aoMudar();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const ativo = acompanhando || ativoNoServidor;
+  const distancia = deslocamento && ativoNoServidor ? rotuloDistancia(deslocamento.distanciaMetros) : null;
+  return (
+    <div aria-label="Estou a caminho" className="mb-3 flex flex-col gap-2 rounded-xl border border-slate-200 bg-nevoa p-3 text-sm">
+      {ativo ? (
+        <>
+          <p role="status" className="flex items-start gap-2 font-semibold text-tinta">
+            <Navigation size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-marinho" />
+            {acompanhando ? 'A empresa está vendo o seu trajeto.' : 'A empresa vê a sua última posição.'}{distancia ? ` Você está ${distancia}.` : ''}
+          </p>
+          <p className="text-xs text-slate-600">A posição é enviada a cada minuto enquanto esta tela estiver aberta, e é apagada quando você registra a entrada ou para de compartilhar.</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {!acompanhando && <button type="button" disabled={ocupado} onClick={() => void comecar()} className={estiloBotao.secundario}>Continuar compartilhando</button>}
+            <button type="button" disabled={ocupado} onClick={() => void parar()} className={estiloBotao.secundario}>Parar de compartilhar</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button type="button" disabled={ocupado} onClick={() => void comecar()} className={estiloBotao.secundario}>
+            <Navigation size={18} aria-hidden="true" /> {ocupado ? 'Pegando a localização…' : 'Estou a caminho'}
+          </button>
+          <p className="text-xs text-slate-600">Opcional. Avisa a empresa e mostra a sua distância até o local enquanto você chega. Só durante o trajeto de hoje.</p>
+        </>
+      )}
+      {erro && <p role="alert" className="font-semibold text-red-700">{erro}</p>}
+    </div>
   );
 }
 
@@ -145,21 +249,28 @@ export default function MeuContrato() {
   const hojeIso = momentoLocal(agora).data;
   const hoje = c.presencas.find(p => p.data === hojeIso) || null;
   const situacao = situacaoDeHoje(c.vaga, c.status, hoje, agora);
+  const diasComRegistro = c.presencas.filter(p => p.entrada || p.saida);
 
-  async function registrar(tipo: TipoPresenca, opcoes: { arquivo: File | null; comLocal: boolean }) {
+  async function registrar(tipo: TipoPresenca, opcoes: { arquivo: File | null; pin: string }) {
     setMensagem(null);
     setOcupado(true);
     try {
-      const [foto, posicao] = await Promise.all([
+      const [foto, leitura] = await Promise.all([
         opcoes.arquivo ? prepararFotoPresenca(opcoes.arquivo) : Promise.resolve(null),
-        opcoes.comLocal ? lerPosicaoAtual() : Promise.resolve(null),
+        obterPosicao(),
       ]);
-      const r = await servicos.registrarPresenca(vagaId, tipo, { ...(foto ? { foto } : {}), ...(posicao ? { posicao } : {}) });
+      if ('falha' in leitura) { setMensagem({ tom: 'erro', texto: TEXTO_FALHA_POSICAO[leitura.falha] }); return; }
+      const posicao: Posicao = leitura.posicao;
+      // Sinal fraco já é recusado aqui (o raio só o servidor confere: ele guarda o ponto exato do local).
+      const fraco = motivoPosicaoRecusada({ tipo: 'saida', posicao, distanciaMetros: null });
+      if (fraco) { setMensagem({ tom: 'erro', texto: fraco }); return; }
+      const r = await servicos.registrarPresenca(vagaId, tipo, { posicao, ...(foto ? { foto } : {}), ...(tipo === 'entrada' ? { pin: opcoes.pin } : {}) });
       const distancia = rotuloDistancia(r.distanciaMetros);
-      const semLocal = opcoes.comLocal && !posicao ? ' Não conseguimos a sua localização; o registro valeu mesmo assim.' : '';
-      setMensagem({ tom: semLocal ? 'atencao' : 'ok', texto: `${tipo === 'entrada' ? 'Entrada' : 'Saída'} registrada às ${r.hora}${distancia ? `, ${distancia}` : ''}.${semLocal}` });
+      const longe = r.foraDoRaio ? ' Você estava longe do local: a empresa vai ver esse alerta.' : '';
+      // Recarrega antes de avisar, para a mensagem e o painel do dia aparecerem juntos.
       setRegistrando(null);
       await carregar();
+      setMensagem({ tom: longe ? 'atencao' : 'ok', texto: `${tipo === 'entrada' ? 'Entrada' : 'Saída'} registrada às ${r.hora}${distancia ? `, ${distancia}` : ''}.${longe}` });
     } catch (e) {
       setMensagem({ tom: 'erro', texto: mensagemDeErro(e) });
     } finally {
@@ -200,6 +311,9 @@ export default function MeuContrato() {
           </p>
         )}
         <div className="mt-3">
+          {situacao.acao === 'entrada' && c.status === 'confirmada' && registrando !== 'entrada' && (
+            <EstouACaminho vagaId={vagaId} deslocamento={hoje?.deslocamento || null} aoMudar={() => void carregar()} />
+          )}
           {situacao.acao === 'nenhuma' ? (
             <p className="flex items-start gap-2 text-sm font-semibold text-slate-700">
               {c.status === 'concluida' || (hoje?.entrada && hoje.saida) ? <CheckCircle2 size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-emerald-700" /> : null}
@@ -240,11 +354,12 @@ export default function MeuContrato() {
 
       <section aria-labelledby="titulo-dias" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 id="titulo-dias" className="text-lg font-black text-marinho">Dias registrados</h2>
-        {c.presencas.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-600">Nenhum dia registrado ainda. No dia do serviço, registre a entrada ao chegar.</p>
+        {/* CONT-2: o dia só com "Estou a caminho" ainda não é um dia registrado. */}
+        {diasComRegistro.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-600">Nenhum dia registrado ainda. No dia do serviço, registre a entrada ao chegar, com a foto e o PIN que a empresa mostra no local.</p>
         ) : (
           <ul className="mt-2 flex flex-col divide-y divide-slate-200">
-            {c.presencas.map(p => (
+            {diasComRegistro.map(p => (
               <li key={p.data} aria-label={`Dia ${p.data}`} className="flex flex-col gap-1 py-3 text-sm">
                 <span className="font-bold text-tinta">{rotuloDia(p.data)}</span>
                 <Registro rotulo="Entrada" r={p.entrada} />

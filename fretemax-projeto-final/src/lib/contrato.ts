@@ -110,12 +110,25 @@ export interface RegistroPresenca {
   posicao: { lat: number; lng: number; precisao: number | null } | null;
   distanciaMetros: number | null;
   comFoto: boolean;
+  /** CONT-2: posição a mais de RAIO_CHEGADA_M do local (só a saída pode ficar assim). */
+  foraDoRaio: boolean;
+  /** CONT-2: entrada conferida com o PIN da empresa (registros antigos: false). */
+  pinConferido: boolean;
+}
+
+/** CONT-2: "Estou a caminho" de hoje (só enquanto ativo e no prazo). */
+export interface DeslocamentoDoDia {
+  ativo: boolean;
+  expiraEmMs: number | null;
+  atualizadoEmMs: number | null;
+  distanciaMetros: number | null;
 }
 
 export interface PresencaDoDia {
   data: string;
   entrada: RegistroPresenca | null;
   saida: RegistroPresenca | null;
+  deslocamento?: DeslocamentoDoDia | null;
 }
 
 /** Dados da vaga que importam para a presença (os dois tipos). */
@@ -156,12 +169,25 @@ function lerRegistro(r: any): RegistroPresenca | null {
   const pos = r.posicao && typeof r.posicao.lat === 'number' && typeof r.posicao.lng === 'number'
     ? { lat: r.posicao.lat, lng: r.posicao.lng, precisao: numero(r.posicao.precisao) }
     : null;
-  return { hora: r.hora, posicao: pos, distanciaMetros: numero(r.distanciaMetros), comFoto: typeof r.foto === 'string' && r.foto.length > 0 };
+  return {
+    hora: r.hora, posicao: pos, distanciaMetros: numero(r.distanciaMetros), comFoto: typeof r.foto === 'string' && r.foto.length > 0,
+    foraDoRaio: r.foraDoRaio === true, pinConferido: r.pinConferido === true,
+  };
+}
+
+function lerDeslocamento(d: any): DeslocamentoDoDia | null {
+  if (!d || typeof d !== 'object') return null;
+  return { ativo: d.ativo === true, expiraEmMs: numero(d.expiraEmMs), atualizadoEmMs: numero(d.atualizadoEmMs), distanciaMetros: numero(d.distanciaMetros) };
+}
+
+/** O deslocamento ainda vale agora? (o servidor também para de aceitar depois do prazo). */
+export function deslocamentoAtivo(d: DeslocamentoDoDia | null | undefined, agora: number): boolean {
+  return Boolean(d && d.ativo && d.expiraEmMs !== null && agora <= d.expiraEmMs);
 }
 
 /** Documento candidaturas/{id}/presencas/{dia}. O caminho da foto nunca sai daqui: só se sabe que existe. */
 export function lerPresencaDoDia(id: string, d: Record<string, any>): PresencaDoDia {
-  return { data: typeof d.data === 'string' ? d.data : id, entrada: lerRegistro(d.entrada), saida: lerRegistro(d.saida) };
+  return { data: typeof d.data === 'string' ? d.data : id, entrada: lerRegistro(d.entrada), saida: lerRegistro(d.saida), deslocamento: lerDeslocamento(d.deslocamento) };
 }
 
 /** Data (AAAA-MM-DD) e hora (HH:MM) de um instante no fuso de São Paulo (o mesmo do servidor). */
@@ -227,8 +253,37 @@ export function rotuloDistancia(metros: number | null): string | null {
   return `a ${(metros / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km do local`;
 }
 
-/** Acima disto, a empresa vê um alerta (o servidor só registra, não bloqueia). */
-export const DISTANCIA_DE_ALERTA_M = 500;
+// CONT-2: cópia de functions/lib/presenca.js (comparada em tests/unit/presenca.test.ts).
+// Valores provisórios: dependem de teste em campo (ver docs/presenca.md).
+export const RAIO_CHEGADA_M = 300;
+export const PRECISAO_MAXIMA_M = 150;
+export const PIN_DIGITOS = 6;
+
+/** Acima disto, a empresa vê um alerta. Desde a CONT-2 é o mesmo raio da entrada. */
+export const DISTANCIA_DE_ALERTA_M = RAIO_CHEGADA_M;
+
+const metrosOuKm = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`);
+
+/** Mesma regra do servidor (functions/lib/presenca.js): a posição serve para o registro? */
+export function motivoPosicaoRecusada({ tipo, posicao, distanciaMetros }: {
+  tipo: TipoPresenca;
+  posicao: { lat: number; lng: number; precisao: number | null } | null;
+  distanciaMetros: number | null;
+}): string | null {
+  const nome = tipo === 'entrada' ? 'a entrada' : 'a saída';
+  if (!posicao) return `Para registrar ${nome}, permita a localização do aparelho e tente de novo.`;
+  if (posicao.precisao === null || posicao.precisao === undefined || posicao.precisao > PRECISAO_MAXIMA_M) {
+    const p = posicao.precisao === null || posicao.precisao === undefined ? 'desconhecida' : `de ${metrosOuKm(posicao.precisao)}`;
+    return `O sinal do GPS está fraco (precisão ${p}). Vá para uma área aberta, perto da entrada, e tente de novo.`;
+  }
+  if (tipo === 'entrada') {
+    if (distanciaMetros === null || distanciaMetros === undefined) return 'A empresa ainda não marcou o ponto de chegada deste serviço. Peça para ela marcar e tente de novo.';
+    if (distanciaMetros > RAIO_CHEGADA_M) {
+      return `Você está a ${metrosOuKm(distanciaMetros)} do local do serviço. A entrada só é registrada a até ${RAIO_CHEGADA_M} m.`;
+    }
+  }
+  return null;
+}
 
 export const NOTAS = [1, 2, 3, 4, 5] as const;
 export const NOME_NOTA: Record<number, string> = { 1: 'Ruim', 2: 'Regular', 3: 'Bom', 4: 'Muito bom', 5: 'Excelente' };

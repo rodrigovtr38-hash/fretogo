@@ -37,7 +37,11 @@ let n = 0;
 
 async function sessao(perfil) {
   if (sessoes[perfil]) return sessoes[perfil];
-  const contexto = await browser.newContext({ viewport: process.env.DEMO_COMPUTADOR ? { width: 1366, height: 900 } : { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'pt-BR' });
+  // CONT-2: GPS simulado (permissão concedida); cada etapa posiciona o aparelho com posicionar().
+  const contexto = await browser.newContext({
+    viewport: process.env.DEMO_COMPUTADOR ? { width: 1366, height: 900 } : { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'pt-BR',
+    permissions: ['geolocation'], geolocation: { latitude: -23.55, longitude: -46.63, accuracy: 15 },
+  });
   const pagina = await contexto.newPage();
   const erros = [];
   pagina.on('pageerror', (e) => erros.push(String(e.message).slice(0, 200)));
@@ -46,7 +50,7 @@ async function sessao(perfil) {
     .filter({ has: pagina.locator('span.font-bold', { hasText: new RegExp(`^${ROTULOS[perfil]}$`) }) }).click();
   await pagina.waitForURL((url) => url.pathname === '/inicio', { timeout: 30000 });
   await pagina.waitForTimeout(1500);
-  sessoes[perfil] = { pagina, erros };
+  sessoes[perfil] = { pagina, erros, contexto };
   return sessoes[perfil];
 }
 
@@ -76,6 +80,18 @@ async function etapa(perfil, nome, fn) {
 }
 
 const esperarTexto = (pagina, texto, timeout = 15000) => pagina.getByText(texto).first().waitFor({ timeout });
+
+// CONT-2: pontos do demo. Ajudante: CD de São Paulo (ponto marcado na semente).
+// Motorista: pátio de Guarulhos (a empresa marca pelas telas, estando no local).
+const LOCAL_AJUDANTE = { latitude: -23.5303, longitude: -46.6202, accuracy: 12 };
+const PATIO = { latitude: -23.4543, longitude: -46.5337, accuracy: 8 };
+const PERTO_DO_PATIO = { latitude: -23.4546, longitude: -46.5335, accuracy: 14 };
+const LONGE_DO_PATIO = { latitude: -23.4723, longitude: -46.5337, accuracy: 10 }; // ~2 km
+const FOTO_DEMO = path.resolve(path.dirname(new URL(import.meta.url).pathname), 'demo-foto-presenca.jpg');
+const TITULO_HOJE = 'Motorista para entregas do CD de Guarulhos';
+let pinDoDia = null;
+let pinAjudante = null;
+const posicionar = async (perfil, coords) => (await sessao(perfil)).contexto.setGeolocation(coords);
 
 // ---------------------------------------------------------
 // Empresa: descobre a organização e publica um serviço novo pelas telas
@@ -168,13 +184,34 @@ await etapa('ajudante', 'Abre "Meu contrato", lê o PDF e assina: a contrataçã
 // ---------------------------------------------------------
 // Contrato do dia (semente): saída, conclusão e avaliações
 // ---------------------------------------------------------
-await etapa('ajudante', 'Registra a saída no contrato de hoje (sem foto, sem local)', async (p) => {
+await etapa('empresa', 'Gera o PIN de entrada de hoje do ajudante (ponto já marcado pelo endereço)', async (p) => {
+  await ir(p, 'ORG/ajudantes');
+  const cartao = p.getByRole('listitem', { name: 'Descarga de caminhão no CD' });
+  if (await cartao.getByRole('button', { name: 'Ver candidatos' }).count()) await cartao.getByRole('button', { name: 'Ver candidatos' }).click();
+  await cartao.getByLabel('Ponto de chegada').getByText('Ponto de chegada marcado pelo endereço.').waitFor({ timeout: 15000 });
+  await cartao.getByRole('button', { name: 'Gerar PIN de entrada de hoje' }).click();
+  const pin = cartao.getByLabel('PIN', { exact: true });
+  await pin.waitFor({ timeout: 15000 });
+  pinAjudante = (await pin.textContent()).trim();
+  if (!/^\d{6}$/.test(pinAjudante)) throw new Error(`PIN inesperado: ${pinAjudante}`);
+});
+
+await etapa('ajudante', 'Sem foto não confirma; entrada com foto, GPS e PIN; saída com a localização (CONT-2)', async (p) => {
+  await posicionar('ajudante', LOCAL_AJUDANTE);
   await ir(p, '/vagas/ajudante/contratos');
   await p.getByRole('link', { name: /Descarga de caminhão no CD/ }).first().click();
+  await p.getByRole('button', { name: 'Registrar entrada' }).click();
+  const form = p.getByRole('form', { name: 'Registrar entrada' });
+  await form.getByLabel('PIN de entrada').fill(pinAjudante);
+  if (await form.getByRole('button', { name: 'Confirmar entrada' }).isEnabled()) throw new Error('confirmou sem a foto obrigatória');
+  await form.locator('input[type=file]').setInputFiles(FOTO_DEMO);
+  await form.getByRole('button', { name: 'Confirmar entrada' }).click();
+  await esperarTexto(p, /Entrada registrada às \d{2}:\d{2}, a \d+ m do local\./);
   await p.getByRole('button', { name: 'Registrar saída' }).click();
-  await p.getByLabel('Enviar minha localização agora').uncheck();
   await p.getByRole('button', { name: 'Confirmar saída' }).click();
-  await p.getByText(/Saída: \d{2}:\d{2}|Saída registrada/).first().waitFor({ timeout: 15000 });
+  await esperarTexto(p, /Saída registrada às \d{2}:\d{2}, a \d+ m do local\./);
+  await esperarTexto(p, /Dia completo/);
+  await esperarTexto(p, /PIN conferido/);
 });
 
 await etapa('empresa', 'Conclui o serviço com confirmação e avalia o ajudante', async (p) => {
@@ -228,7 +265,113 @@ await etapa('motorista', 'Assina o contrato e ele aparece no histórico', async 
   await contrato.getByRole('button', { name: /Li, concordo e assino digitalmente/ }).click();
   await esperarTexto(p, /Contrato assinado pelas duas partes/);
   await ir(p, '/vagas/motorista/contratos');
-  await p.getByRole('region', { name: 'Em andamento (1)' }).waitFor();
+  // O contrato de hoje (semente) e o que acabou de ser assinado.
+  await p.getByRole('region', { name: 'Em andamento (2)' }).waitFor();
+});
+
+// ---------------------------------------------------------
+// CONT-2: presença comprovada da motorista, do trajeto à conclusão
+// ---------------------------------------------------------
+const abrirContratoDeHoje = async (p) => {
+  await ir(p, '/vagas/motorista/contratos');
+  await p.getByRole('link', { name: new RegExp(TITULO_HOJE) }).first().click();
+  await p.getByRole('heading', { name: /^Hoje,/ }).waitFor({ timeout: 15000 });
+};
+const cartaoDaVagaDeHoje = async (p) => {
+  await ir(p, 'ORG/vagas');
+  const cartao = p.getByRole('listitem', { name: TITULO_HOJE });
+  if (await cartao.getByRole('button', { name: 'Ver candidatos' }).count()) await cartao.getByRole('button', { name: 'Ver candidatos' }).click();
+  return cartao;
+};
+const tentarEntrada = async (p, pin) => {
+  if (!(await p.getByRole('form', { name: 'Registrar entrada' }).count())) await p.getByRole('button', { name: 'Registrar entrada' }).click();
+  const form = p.getByRole('form', { name: 'Registrar entrada' });
+  await form.locator('input[type=file]').setInputFiles(FOTO_DEMO);
+  await form.getByLabel('PIN de entrada').fill(pin);
+  await form.getByRole('button', { name: 'Confirmar entrada' }).click();
+};
+
+await etapa('motorista', '"Estou a caminho": compartilha o trajeto a 2 km do pátio', async (p) => {
+  await posicionar('motorista', LONGE_DO_PATIO);
+  await abrirContratoDeHoje(p);
+  await p.getByRole('button', { name: 'Estou a caminho' }).click();
+  await esperarTexto(p, 'A empresa está vendo o seu trajeto.');
+});
+
+await etapa('empresa', 'Vê a motorista a caminho, marca o ponto de chegada no local e gera o PIN do dia', async (p) => {
+  await posicionar('empresa', PATIO);
+  const cartao = await cartaoDaVagaDeHoje(p);
+  const ponto = cartao.getByLabel('Ponto de chegada');
+  await ponto.getByText(/ninguém consegue registrar a entrada/).waitFor({ timeout: 15000 });
+  await cartao.getByText(/está a caminho/).first().waitFor({ timeout: 15000 });
+  await ponto.getByRole('button', { name: 'Estou no local agora' }).click();
+  await ponto.getByText('Ponto de chegada marcado no local, pelo GPS.').waitFor({ timeout: 15000 });
+  await cartao.getByRole('button', { name: 'Gerar PIN de entrada de hoje' }).click();
+  const pin = cartao.getByLabel('PIN', { exact: true });
+  await pin.waitFor({ timeout: 15000 });
+  pinDoDia = (await pin.textContent()).trim();
+  if (!/^\d{6}$/.test(pinDoDia)) throw new Error(`PIN inesperado: ${pinDoDia}`);
+  return 'PIN de 6 dígitos gerado';
+});
+
+await etapa('motorista', 'Entrada recusada: longe do pátio (fora do raio de 300 m)', async (p) => {
+  await posicionar('motorista', LONGE_DO_PATIO);
+  await abrirContratoDeHoje(p);
+  await tentarEntrada(p, pinDoDia);
+  await esperarTexto(p, /Você está a 2 km do local do serviço\. A entrada só é registrada a até 300 m\./);
+});
+
+await etapa('motorista', 'Entrada recusada: localização bloqueada no navegador', async (p) => {
+  const { contexto } = await sessao('motorista');
+  await contexto.clearPermissions();
+  try {
+    await tentarEntrada(p, pinDoDia);
+    await esperarTexto(p, /localização está bloqueada para o FRETOGO/);
+  } finally {
+    await contexto.grantPermissions(['geolocation']);
+  }
+});
+
+await etapa('motorista', 'Entrada recusada: GPS sem precisão (sinal fraco)', async (p) => {
+  await posicionar('motorista', { ...PERTO_DO_PATIO, accuracy: 600 });
+  await tentarEntrada(p, pinDoDia);
+  await esperarTexto(p, /sinal do GPS está fraco \(precisão de 600 m\)/);
+});
+
+await etapa('motorista', 'Entrada recusada: PIN incorreto (conta tentativa)', async (p) => {
+  await posicionar('motorista', PERTO_DO_PATIO);
+  await tentarEntrada(p, pinDoDia === '000000' ? '111111' : '000000');
+  await esperarTexto(p, /PIN incorreto\. Restam 4 tentativa/);
+});
+
+await etapa('motorista', 'Entrada registrada no pátio com foto, GPS e o PIN certo', async (p) => {
+  await posicionar('motorista', PERTO_DO_PATIO);
+  await tentarEntrada(p, pinDoDia);
+  await esperarTexto(p, /Entrada registrada às \d{2}:\d{2}, a \d+ m do local\./);
+  await esperarTexto(p, /PIN conferido/);
+  // A chegada encerra o "Estou a caminho".
+  if (await p.getByRole('button', { name: 'Estou a caminho' }).count()) throw new Error('o compartilhamento continuou depois da entrada');
+});
+
+await etapa('motorista', 'PIN reutilizado e entrada duplicada não passam; saída registrada', async (p) => {
+  // Depois da entrada, a tela só oferece a saída (a entrada duplicada é recusada também pelo servidor).
+  if (await p.getByRole('button', { name: 'Registrar entrada' }).count()) throw new Error('a tela ofereceu uma segunda entrada');
+  await p.getByRole('button', { name: 'Registrar saída' }).click();
+  await p.getByRole('button', { name: 'Confirmar saída' }).click();
+  await esperarTexto(p, /Saída registrada às \d{2}:\d{2}/);
+  await esperarTexto(p, /Dia completo/);
+});
+
+await etapa('empresa', 'Vê o dia comprovado (PIN, foto, distância) e conclui sem exceção', async (p) => {
+  const cartao = await cartaoDaVagaDeHoje(p);
+  await cartao.getByText('PIN conferido').first().waitFor({ timeout: 15000 });
+  if (await cartao.getByRole('button', { name: 'Gerar PIN de entrada de hoje' }).count()) throw new Error('o PIN continuou disponível depois da entrada');
+  await cartao.getByRole('button', { name: 'Ver foto' }).first().click();
+  await cartao.getByRole('img', { name: /Foto da entrada/ }).waitFor({ timeout: 15000 });
+  await cartao.getByRole('button', { name: 'Concluir serviço' }).click();
+  // Contrato de 1 dia, 1 dia comprovado: sem justificativa.
+  await cartao.getByRole('button', { name: 'Confirmar conclusão' }).click();
+  await esperarTexto(p, /Serviço concluído/);
 });
 
 // ---------------------------------------------------------
