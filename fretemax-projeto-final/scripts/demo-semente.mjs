@@ -232,6 +232,11 @@ async function main() {
   });
   await db.doc('fretes/frete-demo-1/secrets/pins').set({ pinColeta: '4321', pinEntregas: ['1111'] });
 
+  passo('ADMIN-1: dois fretes de teste (QA) e um real ainda não pago, para a limpeza da Torre');
+  await db.doc('fretes/frete-demo-qa-1').set({ clienteId: 'empresa-demo', categoria: 'carro', status: 'aguardando_pagamento', isQA: true, isQAFreight: true, criadoEm: admin.firestore.FieldValue.serverTimestamp() });
+  await db.doc('fretes/frete-demo-qa-2').set({ clienteId: 'empresa-demo', categoria: 'moto', status: 'entregue', pagamentoStatus: 'aprovado', isQA: true, transactionId: 'QA_BYPASS_demo', pagamentoId: 'QA_BYPASS_demo', criadoEm: admin.firestore.FieldValue.serverTimestamp() });
+  await db.doc('fretes/frete-demo-real-nao-pago').set({ clienteId: 'empresa-demo', categoria: 'toco', status: 'aguardando_pagamento', pagamentoStatus: 'pendente', criadoEm: admin.firestore.FieldValue.serverTimestamp() });
+
   passo('Pedido de exclusão de conta (LGPD) do transportador, para a fila da Torre');
   await fns.solicitarExclusaoConta.run({ confirmacao: 'EXCLUIR', motivo: 'Pedido de demonstração.' }, ctx('transportador-demo'));
 

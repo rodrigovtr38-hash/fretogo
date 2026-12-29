@@ -137,7 +137,9 @@ service cloud.firestore {
          // O BLOCO DE "Auto-Bid" QUE PERMITIA GRAVAÇÃO DIRETA PELO CLIENTE FOI DELETADO NESTA AUDITORIA.
          // Clientes não podem mais atualizar 'status' ou 'valorTotal' por conta própria pelo Frontend.
 
-      allow delete: if isAdmin() || isQATester();
+      // ADMIN-1: o app não apaga frete. A limpeza dos fretes de teste é só pela
+      // função limparFretesQA (Torre), que nunca apaga frete real ou pago.
+      allow delete: if false;
       
       // 🔥 CTO FIX (F01): Blindagem Zero-Trust. PINs migrados para subcoleção isolada. Motorista NUNCA pode ler esta coleção.
       match /secrets/{secretId} {
