@@ -369,6 +369,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // ADMIN-2: cache do painel da Torre. Só o servidor grava e lê (painelTorre).
+    match /painel_torre_cache/{periodo} {
+      allow read, write: if false;
+    }
+
     // E5-2: livro financeiro de Serviços. Só o servidor grava (por acréscimo)
     // e só sai por lerFinanceiro/listarFinanceiro, que separam o que o
     // profissional e a empresa podem ver. Fechado ao app, inclusive à Torre.

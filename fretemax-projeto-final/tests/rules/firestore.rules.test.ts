@@ -205,6 +205,16 @@ describe('E5-2: livro financeiro de Serviços fechado ao app', () => {
   });
 });
 
+describe('ADMIN-2: cache do painel da Torre fechado ao app', () => {
+  it('ninguém lê nem grava painel_torre_cache pelo app, nem a Torre', async () => {
+    const comoClaims = (uid: string, claims: Record<string, unknown>) => env.authenticatedContext(uid, claims).firestore();
+    for (const banco of [db(CLIENTE), comoClaims('torre_nova', { admin: true })]) {
+      await assertFails(getDoc(doc(banco, 'painel_torre_cache/mes_atual')));
+      await assertFails(setDoc(doc(banco, 'painel_torre_cache/mes_atual'), { indicadores: [] }));
+    }
+  });
+});
+
 describe('fretes/secrets: PINs', () => {
   it('motorista não lê os PINs', async () => {
     await assertFails(getDoc(doc(db(MOTORISTA), 'fretes/frete_ativo/secrets/pins')));
