@@ -5,7 +5,7 @@
 // Adicionado: Isolamento Financeiro de Fretes QA (Sandbox) e Cofre Zero Trust (PINs).
 // =========================================================
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { db, auth } from '../firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, onSnapshot, doc, query, orderBy, runTransaction, where, serverTimestamp, limit, getDoc } from 'firebase/firestore';
@@ -29,6 +29,11 @@ import { servicosPrivacidadeFirebase } from '../services/privacidadeService';
 import { TorreContexto } from '../context/torreContexto';
 import { PALAVRA_CONFIRMACAO, textoDaSimulacao, textoDoResultado, type ResultadoLimpeza } from '../lib/limpezaTeste';
 import { servicosTorreFirebase } from '../services/torreService';
+// ADMIN-2: painel e financeiro calculados pelo servidor, carregados sob demanda.
+import { PainelTorreContexto } from '../context/painelTorreContexto';
+import { servicosPainelTorreFirebase } from '../services/painelTorreService';
+const PainelTorre = lazy(() => import('./torre/PainelTorre'));
+const FinanceiroTorre = lazy(() => import('./torre/FinanceiroTorre'));
 
 const CATEGORIAS_FROTA = [
   { id: 'moto', label: 'Moto', icon: '🏍️' },
@@ -191,28 +196,6 @@ export default function Admin() {
     });
   }, [fretes, archivedAlerts]);
 
-  const stats = useMemo(() => {
-    const period = fretes.filter(f => filterByTime(f, timeFilter));
-    const valid = [AppTripState.ACEITO, AppTripState.INDO_COLETA, AppTripState.COLETANDO, AppTripState.EM_TRANSPORTE, AppTripState.ENTREGUE, 'finalizado'];
-    
-    // CTO FIX: Filtragem Absoluta de Fretes de Teste (QA Sandbox)
-    const filterQA = (f: any) => !f.isQA && !String(f.transactionId || '').startsWith('QA_BYPASS_');
-    const fretesReais = fretes.filter(filterQA);
-    const periodReal = period.filter(filterQA);
-
-    return {
-      faturado: periodReal.filter(f => valid.includes(f.status)).reduce((a, f) => a + (Number(f.valorBruto) || Number(f.valorTotal) || 0), 0),
-      lucro: periodReal.filter(f => valid.includes(f.status)).reduce((a, f) => a + (Number(f.valorComissao) || Number(f.lucroPlataforma) || 0), 0),
-      entregues: periodReal.filter(f => [AppTripState.ENTREGUE, 'finalizado'].includes(f.status)).length,
-      escrowRetido: fretesReais.filter(f => [...valid, AppTripState.AGUARDANDO_PAGAMENTO, AppTripState.DISPONIVEL, AppTripState.CHEGOU_COLETA].includes(f.status)).reduce((a, f) => a + (Number(f.valorFreteBruto) || Number(f.valorTotal) || 0), 0),
-      aPagarMotoristas: fretesReais.filter(f => f.status === AppTripState.ENTREGUE && !f.repasseEfetuado).reduce((a, f) => a + (Number(f.valorLiquidoMotorista) || Number(f.valorMotorista) || 0), 0),
-      repasses: fretesReais.filter(f => f.status === AppTripState.ENTREGUE).length,
-      fretesParados: fretesReais.filter(f => f.status === AppTripState.DISPONIVEL && (Date.now() - (f.createdAt?.toMillis ? f.createdAt.toMillis() : Date.now())) > 1800000).length,
-      alertas24h: fretesReais.filter(f => f.status === AppTripState.ENTREGUE && !f.repasseEfetuado && (Date.now() - (f.updatedAt?.toDate ? f.updatedAt.toDate().getTime() : Date.now())) / 3600000 >= 20).length,
-      taxaConversao: periodReal.length > 0 ? ((periodReal.filter(f => [AppTripState.ENTREGUE, 'finalizado'].includes(f.status)).length / periodReal.length) * 100).toFixed(1) : 0,
-      ticketMedio: periodReal.filter(f => [AppTripState.ENTREGUE, 'finalizado'].includes(f.status)).length > 0 ? (periodReal.filter(f => valid.includes(f.status)).reduce((a, f) => a + (Number(f.valorBruto) || 0), 0) / periodReal.filter(f => [AppTripState.ENTREGUE, 'finalizado'].includes(f.status)).length) : 0
-    };
-  }, [fretes, timeFilter]);
 
   const contagemFrota = useMemo(() => {
     const c: Record<string, number> = { moto: 0, carro: 0, utilitarios: 0, toco: 0, truck: 0, carreta: 0, bitrem: 0 };
@@ -473,6 +456,11 @@ export default function Admin() {
                   <option value="finalizado">Repasse Concluído</option>
                   <option value={AppTripState.CANCELADO}>Cancelados</option>
                 </select>
+                <div className="bg-slate-900/50 border border-white/5 rounded-xl p-1 flex gap-1 self-center">
+                   {[{ id:'hoje', label:'Hoje' }, { id:'todos', label:'Histórico Completo' }].map(f => (
+                     <button key={f.id} onClick={() => setTimeFilter(f.id)} className={`px-4 py-2 text-[10px] font-black uppercase rounded-lg ${timeFilter === f.id ? 'bg-cyan-600 text-white' : 'text-slate-500 hover:bg-white/5'}`}>{f.label}</button>
+                   ))}
+                </div>
              </div>
 
              {fretesFiltrados.length === 0 ? (
@@ -689,22 +677,16 @@ export default function Admin() {
         {/* === OUTRAS ABAS MANTIDAS (Dashboard e Motoristas) === */}
         {tab === 'dashboard' && (
            <div className="animate-in fade-in duration-500">
-             <div className="flex justify-between items-center mb-6">
+             <div className="flex justify-end mb-6">
                 <button onClick={handleNuclearReset} disabled={isCleaning} className="bg-red-500/10 text-red-500 border border-red-500/30 px-4 py-2 rounded-xl text-[10px] font-black uppercase flex gap-2"><Trash2 size={14}/> Limpar fretes de teste</button>
-                <div className="bg-slate-900/50 border border-white/5 rounded-xl p-1 flex gap-1">
-                   {[{ id:'hoje', label:'Hoje' }, { id:'todos', label:'Histórico Completo' }].map(f => (
-                     <button key={f.id} onClick={() => setTimeFilter(f.id)} className={`px-4 py-2 text-[10px] font-black uppercase rounded-lg ${timeFilter === f.id ? 'bg-cyan-600 text-white' : 'text-slate-500 hover:bg-white/5'}`}>{f.label}</button>
-                   ))}
-                </div>
              </div>
-             
-             {/* Resumo Rápido */}
-             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-               <div className="bg-slate-900/60 p-5 rounded-2xl border border-white/5"><p className="text-[10px] text-slate-400 uppercase mb-2">Volume Bruto</p><h3 className="text-2xl font-black">R$ {stats.faturado.toFixed(2)}</h3></div>
-               <div className="bg-slate-900/60 p-5 rounded-2xl border border-white/5"><p className="text-[10px] text-slate-400 uppercase mb-2">Escrow Retido</p><h3 className="text-2xl font-black text-emerald-400">R$ {stats.escrowRetido.toFixed(2)}</h3></div>
-               <div className="bg-slate-900/60 p-5 rounded-2xl border border-white/5"><p className="text-[10px] text-slate-400 uppercase mb-2">Pendente Motoristas</p><h3 className="text-2xl font-black text-amber-400">R$ {stats.aPagarMotoristas.toFixed(2)}</h3></div>
-               <div className="bg-slate-900/60 p-5 rounded-2xl border border-white/5"><p className="text-[10px] text-slate-400 uppercase mb-2">Entregues</p><h3 className="text-2xl font-black text-white">{stats.entregues}</h3></div>
-             </div>
+             {/* ADMIN-2: os números vêm do servidor (todas as coleções), não dos últimos 500 fretes. */}
+             <PainelTorreContexto.Provider value={servicosPainelTorreFirebase}>
+               <Suspense fallback={<p className="text-sm text-slate-400">Carregando o painel…</p>}>
+                 <PainelTorre />
+                 <div className="mt-10"><FinanceiroTorre /></div>
+               </Suspense>
+             </PainelTorreContexto.Provider>
            </div>
         )}
       </main>

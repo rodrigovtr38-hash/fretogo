@@ -563,6 +563,35 @@ await etapa('torre', 'Limpa os fretes de teste: simula, confirma com ZERAR e os 
   return '2 de teste apagados; 2 reais preservados, inclusive o não pago';
 });
 
+await etapa('torre', 'Painel calculado pelo servidor: Serviços e Fretes separados, fretes de teste fora das contas (ADMIN-2)', async (p) => {
+  await ir(p, '/admin');
+  const painel = p.getByRole('region', { name: 'Visão geral da Torre' });
+  await painel.waitFor({ timeout: 20000 });
+  // Depois da limpeza: recalcula em vez de usar o guardado.
+  await p.getByRole('button', { name: 'Este mês' }).click();
+  await p.getByRole('button', { name: 'Atualizar números' }).click();
+  await p.getByText('Recalculando…').waitFor({ state: 'detached', timeout: 30000 });
+  const fretes = p.getByRole('region', { name: 'Fretes (transportadores e frotas)' });
+  const numero = async (bloco, rotulo) => (await bloco.locator('div', { has: p.getByText(rotulo, { exact: true }) }).last().locator('dd').first().textContent()).replace(/\s/g, ' ');
+  for (let i = 0; i < 30 && (await numero(fretes, 'Recebido (Mercado Pago)')) !== 'R$ 5.300,00'; i += 1) await p.waitForTimeout(500);
+  // Semente: frete pago de R$ 3.800 e frete da empresa entregue de R$ 1.500 (comissão R$ 216, motorista R$ 1.284).
+  const esperado = { 'Recebido (Mercado Pago)': 'R$ 5.300,00', 'Comissão FRETOGO dos fretes pagos': 'R$ 216,00', 'A repassar aos motoristas': 'R$ 1.284,00', 'Fretes de teste (fora das contas)': '0' };
+  for (const [rotulo, valor] of Object.entries(esperado)) {
+    const atual = await numero(fretes, rotulo);
+    if (atual !== valor) throw new Error(`${rotulo}: esperado ${valor}, veio ${atual}`);
+  }
+  const servicos = p.getByRole('region', { name: 'Serviços (ajudante e motorista sem veículo)' });
+  await servicos.getByText('Taxa FRETOGO (proposta, não cobrada)').waitFor();
+  if (/Indisponível/.test(await painel.textContent())) throw new Error('algum número ficou indisponível');
+  if (/R\$ 0,00/.test(await numero(servicos, 'Volume contratado'))) throw new Error('volume de Serviços zerado');
+  // Financeiro por mercado: a Torre vê a comissão de Fretes.
+  const fin = p.getByRole('region', { name: 'Financeiro da Torre' });
+  await fin.getByRole('tab', { name: 'Fretes' }).click();
+  await fin.getByRole('listitem', { name: /^Frete Campinas/ }).getByText(/Comissão FRETOGO/).waitFor({ timeout: 20000 });
+  await painel.scrollIntoViewIfNeeded();
+  return 'Recebido R$ 5.300,00; comissão R$ 216,00; a repassar R$ 1.284,00; testes fora';
+});
+
 await etapa('transportador', 'Vê a recusa e o motivo em Minha conta', async (p) => {
   await ir(p, '/conta');
   await esperarTexto(p, 'Recusado pela Torre');

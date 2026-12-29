@@ -2,7 +2,16 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 29/12/2026, E5-2
+## Última atualização: 29/12/2026, ADMIN-2
+
+**ADMIN-2, painel da Torre calculado pelo servidor + plano de conclusão (29/12/2026)**: branch `claude/admin-2-torre` (base: E5-2, #55). Desenho: `docs/torre-admin.md`. Plano e matriz única: `docs/FRETOGO_PLANO_CONCLUSAO.md`.
+- `painelTorre` (só Torre): números por agregação do Firestore sobre as coleções inteiras (fim do `limit(500)` no navegador). Blocos separados: Serviços (volume contratado, valor dos profissionais, taxa proposta não cobrada, situações, pendências), Fretes (publicados, pagos, recebido, comissão, entregues, a repassar, repassado, reembolsado, revisão, cancelados, testes fora das contas) e cadastros/filas. Períodos no fuso de São Paulo, cache de 5 minutos, indicador que falha não derruba os outros. Exports 91 → 92.
+- Financeiro por mercado na Torre (`listarFinanceiro` sem empresa, paginado). `Admin.tsx` ficou menor: o cálculo antigo saiu e o filtro "Hoje/Histórico" foi para a aba Operação.
+- Regra nova `painel_torre_cache` fechada ao app: **não publicada** (entra com P1). Índices compostos para os períodos em produção: criar junto com a P1 (ver `torre-admin.md`).
+- Testes: type-check ok (3 antigos), build ok, unitários 574, regras 85, funções 59, integração 178 (5 novos, com 525 fretes), PWA 11, homologação pelas telas 40/40. Evidência em `docs/evidencias/admin-2/`.
+- **Próximo passo exato:** integrar a cadeia na `main` pelos grupos do plano (G2 = #8 a #11 primeiro), com autorização a cada merge; em paralelo, UX-4 (páginas no padrão PX e entrada automática por atividade).
+
+## 29/12/2026, E5-2
 
 **E5-2, livro financeiro dos dois mercados (29/12/2026)**: branch `claude/e5-2-lancamentos` (base: ADMIN-1, #54). Desenho: `docs/livro-financeiro.md`.
 - Serviços: registro gravado pelo servidor a partir do contrato assinado pelas duas partes (`financeiro_servicos` + lançamentos só por acréscimo: contratado, aditivo como diferença, cancelamento e conclusão com valor sugerido). Cobrança, repasse e fiscal em campos separados. Hoje `sem_cobranca` e `fora_da_plataforma`.
