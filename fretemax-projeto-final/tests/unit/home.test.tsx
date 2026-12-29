@@ -17,7 +17,7 @@ import { criarConsentimento, gravarConsentimento } from '../../src/lib/consentim
 const LEGADOS = ['/contratar', '/simular', '/frete', '/cargas', '/parceiros', '/motoristas', '/radar'];
 
 /** Rotas que existem no app (AppRoutes.tsx). */
-const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/empresas', '/ajuda', '/cliente', '/motorista', '/admin', '/entrar', '/inicio', '/empresa', '/empresa/nova', '/perfil/prestador'];
+const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/servicos/ajudantes', '/servicos/motoristas', '/empresas', '/ajuda', '/sobre', '/cliente', '/motorista', '/admin', '/entrar', '/inicio', '/empresa', '/empresa/nova', '/perfil/prestador'];
 
 function rotaExiste(href: string): boolean {
   const url = new URL(href, 'http://local');
@@ -89,7 +89,7 @@ describe('Home pública', () => {
 
   it('o que ainda não existe aparece como "Em breve", sem link', () => {
     montar();
-    for (const texto of ['Solicitar ajudantes', 'Encontrar serviços', 'Aviso de privacidade', 'Termos de uso']) {
+    for (const texto of ['Solicitar ajudantes', 'Aviso de privacidade', 'Termos de uso']) {
       const el = screen.getByText(texto, { selector: 'span' });
       expect(el.closest('a')).toBeNull();
       expect(el.textContent).toContain('Em breve');

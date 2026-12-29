@@ -18,7 +18,7 @@ const AMARELO = '#fece02';
 const AMARELO_CLARO = '#fff3b8';
 const NEVOA = '#e3eaf3';
 
-export type CenaId = 'plataforma' | 'fretes' | 'motoristas' | 'servicos' | 'prestadores' | 'empresas';
+export type CenaId = 'plataforma' | 'fretes' | 'motoristas' | 'servicos' | 'prestadores' | 'empresas' | 'ajudantes' | 'motoristaSemVeiculo' | 'sobre';
 
 export const TEXTO_ALTERNATIVO: Record<CenaId, string> = {
   plataforma: 'Ilustração: um caminhão na estrada e uma equipe de ajudantes no armazém, os dois mercados do FRETOGO.',
@@ -27,6 +27,9 @@ export const TEXTO_ALTERNATIVO: Record<CenaId, string> = {
   servicos: 'Ilustração: dois ajudantes com capacete e colete no armazém, um carregando caixa e outro conferindo a carga.',
   prestadores: 'Ilustração: ajudante com capacete e colete carregando uma caixa, com a região de atendimento marcada no mapa.',
   empresas: 'Ilustração: prédio da empresa ligado a um caminhão e a uma equipe de ajudantes.',
+  ajudantes: 'Ilustração: ajudante com capacete e colete carregando uma caixa no armazém, ao lado de um calendário com os dias de trabalho marcados.',
+  motoristaSemVeiculo: 'Ilustração: motorista com o cartão da habilitação ao lado do caminhão da empresa, estacionado na frente do prédio da empresa.',
+  sobre: 'Ilustração: a empresa no centro, ligada a um caminhão na estrada e a uma equipe de ajudantes no armazém.',
 };
 
 // ---------- peças ----------
@@ -158,6 +161,38 @@ function Rota() {
   );
 }
 
+function Calendario({ x, y }: { x: number; y: number }) {
+  // UX-4a: dias de trabalho marcados (contratação por período).
+  const marcados = new Set([1, 2, 3, 8, 9]);
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="0" y="0" width="120" height="104" rx="10" fill="#ffffff" />
+      <rect x="0" y="0" width="120" height="24" rx="10" fill={AMARELO} />
+      <rect x="0" y="14" width="120" height="10" fill={AMARELO} />
+      {Array.from({ length: 12 }, (_, i) => (
+        <rect key={i} x={12 + (i % 4) * 26} y={34 + Math.floor(i / 4) * 22} width="18" height="14" rx="3"
+          fill={marcados.has(i) ? MARINHO : NEVOA} />
+      ))}
+    </g>
+  );
+}
+
+function Cnh({ x, y }: { x: number; y: number }) {
+  // UX-4a: cartão da habilitação (motorista sem veículo).
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="0" y="0" width="92" height="58" rx="8" fill="#ffffff" />
+      <rect x="0" y="0" width="92" height="14" rx="8" fill={AMARELO} />
+      <rect x="0" y="8" width="92" height="6" fill={AMARELO} />
+      <rect x="10" y="22" width="24" height="28" rx="4" fill={NEVOA} />
+      <circle cx="22" cy="32" r="6" fill="#c98d5a" />
+      <rect x="42" y="24" width="40" height="5" rx="2" fill={MARINHO} />
+      <rect x="42" y="34" width="30" height="5" rx="2" fill={MARINHO} />
+      <rect x="42" y="44" width="36" height="5" rx="2" fill={NEVOA} />
+    </g>
+  );
+}
+
 // ---------- cenas ----------
 
 const CENAS: Record<CenaId, () => JSX.Element> = {
@@ -190,6 +225,35 @@ const CENAS: Record<CenaId, () => JSX.Element> = {
       <Caminhao x={236} y={40} escala={0.6} />
       <Pessoa x={286} y={236} prancheta />
       <Pessoa x={352} y={236} carregando />
+    </>
+  ),
+  ajudantes: () => (
+    <>
+      <Estante x={14} y={60} />
+      <Calendario x={262} y={40} />
+      <rect x="0" y="236" width="400" height="44" fill={MARINHO_ESCURO} />
+      <Caixas x={150} y={236} />
+      <Pessoa x={110} y={236} carregando />
+    </>
+  ),
+  motoristaSemVeiculo: () => (
+    <>
+      <Predio x={290} y={116} />
+      <Cnh x={30} y={40} />
+      <Estrada />
+      <Caminhao x={36} y={150} escala={0.85} />
+      <Pessoa x={252} y={252} prancheta />
+    </>
+  ),
+  sobre: () => (
+    <>
+      <path d="M200 120 C 150 120, 120 150, 90 170" fill="none" stroke={AMARELO} strokeWidth="3" strokeDasharray="2 10" strokeLinecap="round" />
+      <path d="M245 140 C 280 160, 300 190, 318 205" fill="none" stroke={AMARELO} strokeWidth="3" strokeDasharray="2 10" strokeLinecap="round" />
+      <rect x="0" y="236" width="400" height="44" fill={MARINHO_ESCURO} />
+      <Predio x={160} y={30} />
+      <Caminhao x={8} y={166} escala={0.55} />
+      <Pessoa x={300} y={236} carregando />
+      <Pessoa x={350} y={236} prancheta />
     </>
   ),
   plataforma: () => (

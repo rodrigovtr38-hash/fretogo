@@ -10,7 +10,7 @@ import { useEffect } from 'react';
 export const DOMINIO_OFICIAL = 'https://www.fretogo.com.br';
 
 /** Páginas públicas indexáveis. Devem estar no public/sitemap.xml (tests/unit/seo.test.ts). */
-export const PAGINAS_PUBLICAS: ReadonlyArray<string> = Object.freeze(['/', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/empresas', '/ajuda', '/cookies']);
+export const PAGINAS_PUBLICAS: ReadonlyArray<string> = Object.freeze(['/', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/servicos/ajudantes', '/servicos/motoristas', '/empresas', '/ajuda', '/sobre', '/cookies']);
 
 function garantirMeta(seletor: string, criar: () => HTMLElement): HTMLElement {
   return document.head.querySelector<HTMLElement>(seletor) ?? document.head.appendChild(criar());
@@ -19,8 +19,14 @@ function garantirMeta(seletor: string, criar: () => HTMLElement): HTMLElement {
 /** Imagem de compartilhamento própria (public/og-fretogo.png, 1200x630). */
 export const IMAGEM_COMPARTILHAMENTO = `${DOMINIO_OFICIAL}/og-fretogo.png`;
 
-/** Áreas logadas que os buscadores não devem indexar (public/robots.txt). */
-export const AREAS_LOGADAS: ReadonlyArray<string> = Object.freeze(['/cliente', '/motorista', '/admin', '/inicio', '/entrar', '/empresa', '/perfil', '/vagas', '/conta', '/api/']);
+/**
+ * Áreas logadas que os buscadores não devem indexar (public/robots.txt).
+ * O robots.txt compara pelo começo do endereço: "/empresa" bloqueava também a
+ * página pública /empresas (corrigido na UX-4a com "/empresa$" e "/empresa/";
+ * o "$" marca o fim do endereço). tests/unit/ux-4a.test.tsx confere que
+ * nenhuma página pública cai num destes prefixos.
+ */
+export const AREAS_LOGADAS: ReadonlyArray<string> = Object.freeze(['/cliente', '/motorista', '/admin', '/inicio', '/entrar', '/empresa$', '/empresa/', '/perfil', '/vagas', '/conta', '/api/']);
 
 function meta(atributo: 'name' | 'property', chave: string, valor: string) {
   garantirMeta(`meta[${atributo}="${chave}"]`, () => {

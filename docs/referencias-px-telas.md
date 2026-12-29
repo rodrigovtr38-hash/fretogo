@@ -64,7 +64,7 @@ Legenda: **Tem** = já funciona na FRETOGO (em branch ou main). **Melhorar** = e
 | Loja | — | Fora do escopo (decisão do responsável) |
 
 ## 4. O que entra no plano a partir daqui
-1. **UX-4**: padronizar as páginas dos três profissionais no mesmo formato (hero, vantagens, 3 passos, FAQ), com a oferta própria do motorista com veículo, e criar a página "Sobre". Também: locomoção com várias opções, foto de perfil e contato de emergência em `/conta`.
+1. **UX-4**: ~~padronizar as páginas dos três profissionais no mesmo formato (hero, vantagens, 3 passos, FAQ), com a oferta própria do motorista com veículo, e criar a página "Sobre"~~ (feito na UX-4a: `/servicos/ajudantes`, `/servicos/motoristas`, `/fretes/motoristas` e `/sobre`). Falta: entrada automática depois do login (UX-4b); locomoção com várias opções, foto de perfil e contato de emergência em `/conta` (UX-4c).
 2. **E6**: suporte com atendimento humano (o botão flutuante).
 3. **E5-4**: chave PIX do profissional, junto com o repasse autorizado pela Torre.
 4. Fora do lançamento: blog, gamificação, cursos e loja.

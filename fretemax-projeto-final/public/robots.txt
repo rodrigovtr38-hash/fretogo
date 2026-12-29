@@ -6,7 +6,8 @@ Disallow: /motorista
 Disallow: /admin
 Disallow: /inicio
 Disallow: /entrar
-Disallow: /empresa
+Disallow: /empresa$
+Disallow: /empresa/
 Disallow: /perfil
 Disallow: /vagas
 Disallow: /conta

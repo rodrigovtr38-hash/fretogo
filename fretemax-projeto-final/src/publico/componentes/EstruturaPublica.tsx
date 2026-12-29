@@ -15,14 +15,19 @@ import { BotaoLink, Cabecalho, Logo } from '../../ui';
 
 const DRIVER_GROUP_URL = 'https://chat.whatsapp.com/IGylgsZPYhsDfMZDKzVjHT';
 
-/** Menu das páginas públicas (todas existem). */
+/**
+ * Menu das páginas públicas (todas existem). UX-4a: organizado por público,
+ * como nas páginas da PX: empresas e cada um dos três profissionais. As
+ * páginas de Fretes e de Serviços para empresas seguem pela página Empresas
+ * e pelo rodapé.
+ */
 export const MENU_PUBLICO = [
-  { rotulo: 'Fretes', para: '/fretes' },
-  { rotulo: 'Motoristas', para: '/fretes/motoristas' },
-  { rotulo: 'Serviços', para: '/servicos' },
-  { rotulo: 'Prestadores', para: '/servicos/prestadores' },
   { rotulo: 'Empresas', para: '/empresas' },
+  { rotulo: 'Ajudantes', para: '/servicos/ajudantes' },
+  { rotulo: 'Motorista sem veículo', para: '/servicos/motoristas' },
+  { rotulo: 'Transportadores', para: '/fretes/motoristas' },
   { rotulo: 'Ajuda', para: '/ajuda' },
+  { rotulo: 'Sobre', para: '/sobre' },
 ] as const;
 
 /** Leva à seção pedida no endereço (/#fretes...), também ao navegar pelo menu. */
@@ -105,7 +110,7 @@ function Rodape({ aoAbrirCookies }: { aoAbrirCookies: () => void }) {
   return (
     <footer className="bg-marinho-950 pb-24 pt-14 text-white">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-1">
             <Logo tom="escuro" />
             <p className="mt-4 max-w-xs text-sm text-marinho-100">Fretes e serviços operacionais em uma só plataforma.</p>
@@ -121,10 +126,13 @@ function Rodape({ aoAbrirCookies }: { aoAbrirCookies: () => void }) {
               <li><EmBreveRodape>Solicitar ajudantes</EmBreveRodape></li>
             </ul>
           </nav>
-          <nav aria-label="Motoristas">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Motoristas</h2>
+          <nav aria-label="Profissionais">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Profissionais</h2>
             <ul className="mt-4 flex flex-col gap-3">
-              <li><LinkRodape para={DESTINOS.paginaMotoristas}>Como funciona para motoristas</LinkRodape></li>
+              <li><LinkRodape para={DESTINOS.paginaAjudantes}>Ajudantes</LinkRodape></li>
+              <li><LinkRodape para={DESTINOS.paginaMotoristasSemVeiculo}>Motorista sem veículo</LinkRodape></li>
+              <li><LinkRodape para={DESTINOS.paginaMotoristas}>Transportadores</LinkRodape></li>
+              <li><LinkRodape para={DESTINOS.paginaPrestadores}>Prestadores e equipes</LinkRodape></li>
               <li><LinkRodape para={DESTINOS.areaMotorista}>Encontrar fretes</LinkRodape></li>
               <li>
                 <a href={DRIVER_GROUP_URL} target="_blank" rel="noopener noreferrer" className="text-sm text-marinho-100 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amarelo">
@@ -133,18 +141,11 @@ function Rodape({ aoAbrirCookies }: { aoAbrirCookies: () => void }) {
               </li>
             </ul>
           </nav>
-          <nav aria-label="Prestadores">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Prestadores</h2>
-            <ul className="mt-4 flex flex-col gap-3">
-              <li><LinkRodape para={DESTINOS.paginaPrestadores}>Como funciona para prestadores</LinkRodape></li>
-              <li><LinkRodape para={DESTINOS.perfilPrestador}>Criar meu perfil</LinkRodape></li>
-              <li><EmBreveRodape>Encontrar serviços</EmBreveRodape></li>
-            </ul>
-          </nav>
           <nav aria-label="Ajuda e privacidade">
             <h2 className="text-sm font-bold uppercase tracking-wider text-amarelo">Ajuda</h2>
             <ul className="mt-4 flex flex-col gap-3">
               <li><LinkRodape para={DESTINOS.paginaAjuda}>Central de ajuda</LinkRodape></li>
+              <li><LinkRodape para={DESTINOS.paginaSobre}>Sobre a FRETOGO</LinkRodape></li>
               <li>
                 <a href={PLATFORM_LINKS.SUPPORT_WHATSAPP} target="_blank" rel="noopener noreferrer" className="text-sm text-marinho-100 hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amarelo">
                   Suporte pelo WhatsApp

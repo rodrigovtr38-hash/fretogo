@@ -82,7 +82,7 @@ Legenda das colunas: **Telas/rotas**; **Servidor** (Cloud Functions e módulo); 
 | Acesso só por claim `admin` | `/admin` | `autorizacao.js` | claims | u, r, i, d | 1 (código); **nenhuma conta tem o claim em produção** | autorização do responsável |
 | Fila de cadastros e documentos | aba Frota | cadastro.js | `verificacoes` | u, i, d | 2, 3 | G2 |
 | Limpeza segura dos fretes de teste | aba Dashboard | `limparFretesQA` | `auditoria_torre` | u, r, i, d | 2, 3 | P1 (regra sem `delete`) |
-| **Painel calculado no servidor (ADMIN-2)** | aba Dashboard | `painelTorre` | agregações + `painel_torre_cache` | u, r, i, d | 2, 3; índices compostos de produção a conferir | P1 + índices |
+| **Painel calculado no servidor (ADMIN-2)** | aba Dashboard | `painelTorre` | agregações + `painel_torre_cache` | u, r, i, d | 2, 3; índices compostos de produção a conferir; **escala para milhões não declarada** (seção 4C) | P1 + índices; ADMIN-2b |
 | **Financeiro por mercado na Torre (ADMIN-2)** | aba Dashboard | `listarFinanceiro` | livro | u, i, d | 2, 3 | — |
 | Operação ao vivo (mapa) | aba Operação | originais | `fretes`, `motoristas_online` | d | 1 (código); ainda lê com `onSnapshot` em coleções inteiras | ADMIN-3 |
 | Papéis internos e auditoria visível | — | — | — | — | **5** | ADMIN-3 a ADMIN-6 |
@@ -94,7 +94,9 @@ Legenda das colunas: **Telas/rotas**; **Servidor** (Cloud Functions e módulo); 
 | Home, `/fretes`, `/fretes/motoristas`, `/servicos`, `/servicos/prestadores`, `/empresas`, `/ajuda` | `src/publico/*` | 2 (#17 a #23, #50) | G1-público |
 | Cookies com consentimento | `LayoutPublico` | 2 | G1-público |
 | SEO, Open Graph, `robots.txt`, `sitemap.xml` | `seo.ts`, `index.html` | 2 (#50) | G1-público |
-| Páginas no padrão PX (três profissionais + Sobre, cartões por atividade, imagens próprias) | — | **5** | UX-4 |
+| Páginas no padrão PX: `/servicos/ajudantes`, `/servicos/motoristas`, `/fretes/motoristas` no mesmo formato, `/sobre`, menu por público, cartões de entrada com ilustração própria (UX-4a) | `conteudoProfissionais.ts`, `PaginaProfissional.tsx`, `CartaoPerfil.tsx` | 2 (UX-4a) | G1-público depois de G5 |
+| `robots.txt` deixava de fora a página pública `/empresas` (bloqueio `/empresa` pegava as duas); corrigido com `/empresa$` e `/empresa/` (UX-4a) | `public/robots.txt`, `seo.ts` | 2 (UX-4a) | — |
+| Entrada automática depois do login (uma atividade vai direto; várias escolhem) | `/inicio` | **5** | UX-4b |
 | PWA única (manifesto `fretogo-app-v2`, `sw.js`) | `src/pwa` | 1 (#7 na main) | aparelho real |
 | Domínio único com rotas por público | — | decidido: **sem subdomínios** (um login, um PWA, um endereço no Google) | — |
 
@@ -118,6 +120,29 @@ Grupos propostos (cada um termina com o roteiro de testes da seção 6 do `integ
 
 Antes de cada grupo: atualizar a branch com a `main`, conferir o diff e o CI. Depois de cada merge: CI, Vercel e deploy das Functions sem exclusão.
 
+### 4A. Divergência entre a cadeia e a `main` (conferida em 29/12/2026, sem alterar nada)
+- A `main` (`8e691db`) tem 11 commits que a cadeia não tem, e **todos são commits de merge** (os merges dos PRs #2 a #7 e as atualizações das branches com a `main`).
+- O **conteúdo** da base do PR #8 (`claude/pwa-1-instalacao-notificacoes`) é **idêntico** ao da `main` (`git diff` vazio).
+- Teste de merge sem gravar (`git merge-tree`): juntar a `main` ao #8 e à ponta da cadeia (#56) **não dá conflito**.
+- Procedimento para o #8, quando autorizado: trocar a base para `main`, juntar a `main` à branch (sem conflito), esperar o CI e o preview, conferir o diff contra a `main` e só então fazer o merge. Repetir PR a PR.
+- Deploy automático: o merge publica as Functions com `--force`. Como a lista de exports só cresce na cadeia (40 → 92, `functions-exports.test.ts`), nenhuma função existente é apagada. Cada merge publica as funções novas daquele PR, que ficam sem uso enquanto as regras P1 não forem publicadas e as telas não estiverem na `main`.
+
+### 4B. Homologação real: o que o código já permite e o que depende de painel
+| Item | Situação no código | Depende do responsável |
+|---|---|---|
+| App apontar para outro projeto Firebase | **pronto**: `src/firebase.ts` lê `VITE_FB_*`; basta trocar as variáveis no ambiente **Preview** da Vercel | criar o projeto e cadastrar as variáveis do Preview na Vercel |
+| Regras e índices na homologação | prontos no repositório (`firestore.rules`, `firestore.indexes.json`) | autorizar a publicação no projeto de homologação |
+| Functions na homologação | o `deploy.yml` publica só em produção (`--project fretemax-4b257`); falta um fluxo manual para a homologação (proposta: `deploy-homologacao.yml`, só por botão, com segredo próprio) | criar a conta de serviço da homologação e o segredo no GitHub |
+| Login Google no preview | depende dos domínios autorizados do Firebase Authentication do projeto de homologação | incluir o domínio dos previews |
+| Mercado Pago de teste | `api/` lê as credenciais do ambiente | credencial **de teste** no Preview da Vercel |
+| Dados | só contas de teste, nunca cópia de produção | — |
+
+### 4C. Escala da Torre: o que a ADMIN-2 resolve e o que falta medir
+- **Resolvido:** o painel não soma mais 500 fretes no navegador; cada número é uma agregação do Firestore (`count`/`sum`) sobre a coleção inteira, com cache de 5 minutos.
+- **Custo (regra do Firestore):** cada agregação é cobrada como 1 leitura a cada 1.000 entradas de índice lidas. O painel faz cerca de 40 agregações (Fretes em dobro, para descontar os de teste). Com 1 milhão de fretes, uma atualização completa custa da ordem de **dezenas de milhares de leituras**. O cache limita isso a, no máximo, uma atualização a cada 5 minutos por período.
+- **Tempo:** a agregação fica mais lenta quanto mais registros conta, e o Firestore encerra a consulta que passa de 60 segundos. Isso **não foi medido** com volume real.
+- **Conclusão:** não declaramos escala para milhões. A solução adequada é a **ADMIN-2b**: um resumo por dia (`torre_resumos/{dia}`, gravado por função agendada logo depois da meia-noite, no fuso de São Paulo), em que os dias fechados vêm do resumo e só o dia de hoje é contado ao vivo. Os números continuam iguais aos de hoje, conferidos por teste que compara o resumo com a agregação. A medição de tempo e custo é feita no projeto de homologação, com volume gerado.
+
 ## 5. Fases: começo, meio e fim
 
 | Fase | Etapas | Critério objetivo para declarar concluída |
@@ -135,7 +160,16 @@ Cadastro e aprovação dos profissionais; cadastro e publicação da empresa; fe
 
 No demo local (40 etapas automáticas pelas telas) já passam: cadastro e aprovação, publicação da empresa, feeds separados, candidatura e seleção, contrato e assinatura, agenda, presença com GPS simulado, foto e PIN, conclusão e avaliação, documento fiscal, Torre (filas, exclusão, limpeza, painel) e rotas antigas. Faltam: pagamento e repasse de teste (E5-3, E5-4), notificações e GPS/câmera em aparelho real, e repetir tudo no ambiente de homologação.
 
-## 7. O que depende do responsável
+## 7. Quando é a hora da infraestrutura real
+
+A infraestrutura real (Firebase de homologação, regras publicadas, domínio oficial com a versão nova) entra **antes do primeiro cliente**, nesta ordem, e o aviso é dado em cada entrega:
+1. Projeto Firebase de homologação e variáveis do Preview (seção 4B). **Este é o próximo passo que depende do responsável.**
+2. Integração G2 a G5 na `main`, um PR por vez.
+3. Regras P1 publicadas primeiro na homologação, depois em produção, e a conta da Torre com o claim `admin`.
+4. Ciclos da seção 6 repetidos na homologação e em aparelho real.
+5. Só então a versão nova responde pelo domínio oficial para clientes.
+
+## 8. O que depende do responsável
 
 | Decisão ou acesso | Para quê |
 |---|---|

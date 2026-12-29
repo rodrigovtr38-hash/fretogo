@@ -125,7 +125,7 @@ describe('rotas antigas preservadas', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /Envie a sua carga/ })).toBeTruthy();
     cleanup();
     abrir('/fretes/motoristas');
-    expect(await screen.findByRole('heading', { level: 1, name: /Fretes da sua categoria/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: /Fretes do tamanho do seu veículo/ })).toBeTruthy();
     cleanup();
     abrir('/motoristas');
     expect((await screen.findByTestId('pagina')).textContent).toBe('motorista');

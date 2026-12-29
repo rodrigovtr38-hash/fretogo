@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { useScriptOpcional } from '../publico/consentimento/useScriptOpcional';
 import BannerRotativo from '../publico/componentes/BannerRotativo';
+import CartaoPerfil from '../publico/componentes/CartaoPerfil';
+import { ORDEM_PROFISSIONAIS } from '../publico/conteudoProfissionais';
 import { DemoPerfilPrestador, DemoViagem } from '../publico/componentes/Demonstracoes';
 import { IconeVeiculo } from '../publico/componentes/Ilustracoes';
 import { SeloDisponibilidade } from '../publico/componentes/Disponibilidade';
@@ -52,12 +54,17 @@ export default function HomePage() {
         <section aria-labelledby="titulo-caminhos" className="bg-nevoa py-16 sm:py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <TituloSecao id="titulo-caminhos" sobretitulo="Comece por aqui" titulo="O que você precisa hoje?" />
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* UX-4a: entrada separada para a empresa e para cada profissional, com ilustração própria. */}
+            <h3 className="mt-10 text-sm font-bold uppercase tracking-wider text-slate-500">Para empresas</h3>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <CartaoLink destaque para={DESTINOS.publicarFrete} icone={<Truck size={24} />} titulo="Enviar uma carga" descricao="Publique o frete, veja o preço na hora e acompanhe a entrega." rotuloAcao="Publicar frete" />
-              <CartaoLink para={DESTINOS.cadastrarEmpresa} icone={<Building2 size={24} />} titulo="Cadastrar minha empresa" descricao="Uma conta para a empresa, com a equipe e o papel de cada pessoa." rotuloAcao="Cadastrar empresa" />
-              <CartaoLink para={DESTINOS.areaMotorista} icone={<UserRound size={24} />} titulo="Sou motorista" descricao="Receba fretes compatíveis com a categoria do seu veículo." rotuloAcao="Encontrar fretes" />
-              <CartaoLink para={DESTINOS.perfilPrestador} icone={<HardHat size={24} />} titulo="Sou prestador" descricao="Crie o perfil com funções, região e dias disponíveis." rotuloAcao="Criar meu perfil" />
+              <CartaoLink para={DESTINOS.cadastrarEmpresa} icone={<Building2 size={24} />} titulo="Cadastrar minha empresa" descricao="Uma conta para publicar fretes e contratar motoristas e ajudantes, com a equipe." rotuloAcao="Cadastrar empresa" />
+              <CartaoLink para={DESTINOS.paginaEmpresas} icone={<HardHat size={24} />} titulo="Contratar por diária" descricao="Motoristas sem veículo e ajudantes, com contrato digital e presença registrada." rotuloAcao="Ver para empresas" />
             </div>
+            <h3 className="mt-10 text-sm font-bold uppercase tracking-wider text-slate-500">Para profissionais</h3>
+            <ul className="mt-4 grid gap-4 md:grid-cols-3">
+              {ORDEM_PROFISSIONAIS.map(o => <li key={o}><CartaoPerfil perfil={o} /></li>)}
+            </ul>
           </div>
         </section>
 
@@ -214,7 +221,7 @@ export default function HomePage() {
             </div>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <BotaoLink to={DESTINOS.publicarFrete} variante="principal" tamanho="grande">Publicar frete</BotaoLink>
-              <BotaoLink to={DESTINOS.areaMotorista} variante="contorno" tom="escuro" tamanho="grande">Sou motorista</BotaoLink>
+              <BotaoLink to={DESTINOS.areaMotorista} variante="contorno" tom="escuro" tamanho="grande">Sou transportador</BotaoLink>
             </div>
           </div>
         </section>

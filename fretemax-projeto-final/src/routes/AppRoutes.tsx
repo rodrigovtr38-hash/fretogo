@@ -68,6 +68,10 @@ const ServicosEmpresas = lazy(() => import('../publico/paginas/ServicosEmpresas'
 const ServicosPrestadores = lazy(() => import('../publico/paginas/ServicosPrestadores'));
 const Empresas = lazy(() => import('../publico/paginas/Empresas'));
 const Ajuda = lazy(() => import('../publico/paginas/Ajuda'));
+// Etapa UX-4a: páginas dos profissionais de Serviços e página Sobre.
+const ServicosAjudantes = lazy(() => import('../publico/paginas/ServicosAjudantes'));
+const ServicosMotoristas = lazy(() => import('../publico/paginas/ServicosMotoristas'));
+const Sobre = lazy(() => import('../publico/paginas/Sobre'));
 
 /** Área da empresa: exige conta registrada (usuarios/{uid}). */
 const comRegistro = (pagina: JSX.Element) => <RotaProtegida requisito="registro">{pagina}</RotaProtegida>;
@@ -97,9 +101,12 @@ export default function AppRoutes() {
           {/* Páginas comerciais de Serviços (etapa COM-4) */}
           <Route path="/servicos" element={<ServicosEmpresas />} />
           <Route path="/servicos/prestadores" element={<ServicosPrestadores />} />
+          <Route path="/servicos/ajudantes" element={<ServicosAjudantes />} />
+          <Route path="/servicos/motoristas" element={<ServicosMotoristas />} />
           {/* Conta da empresa e central de ajuda (etapa COM-5) */}
           <Route path="/empresas" element={<Empresas />} />
           <Route path="/ajuda" element={<Ajuda />} />
+          <Route path="/sobre" element={<Sobre />} />
         </Route>
 
         {/* Empresa publica e paga o frete (fluxo atual, retorno do Mercado Pago) */}
