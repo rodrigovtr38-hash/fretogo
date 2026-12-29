@@ -49,4 +49,6 @@ export const PARES_DE_TEXTO: ReadonlyArray<readonly [string, string, string]> = 
   ['texto secundário sobre a névoa', CORES.cinzaTexto, CORES.nevoa],
   ['título marinho sobre a névoa', CORES.marinho, CORES.nevoa],
   ['selo amarelo-claro', CORES.marinho, CORES.amareloClaro],
+  // COM-7: selo "Em homologação" (Tailwind sky-900 sobre sky-100).
+  ['selo em homologação', '#0c4a6e', '#e0f2fe'],
 ] as const);

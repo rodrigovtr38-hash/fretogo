@@ -8,6 +8,8 @@ Disallow: /inicio
 Disallow: /entrar
 Disallow: /empresa
 Disallow: /perfil
+Disallow: /vagas
+Disallow: /conta
 Disallow: /api/
 
 Sitemap: https://www.fretogo.com.br/sitemap.xml

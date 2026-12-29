@@ -9,6 +9,7 @@
 import { Building2, HardHat, ShieldCheck, Truck, Users } from 'lucide-react';
 import EstruturaPublica, { Passo, TituloSecao } from '../componentes/EstruturaPublica';
 import { IlustracaoHero } from '../componentes/Ilustracoes';
+import { SeloDisponibilidade } from '../componentes/Disponibilidade';
 import { DESTINOS } from '../conteudoHome';
 import { usePaginaPublica } from '../seo';
 import { oQuePodeFazer } from '../../lib/empresa';
@@ -32,7 +33,7 @@ const PASSOS = [
 export default function Empresas() {
   usePaginaPublica({
     titulo: 'Conta da empresa | FRETOGO',
-    descricao: 'Uma conta da empresa para publicar fretes e, em breve, contratar ajudantes e equipes. Equipe com papéis, dados oficiais em cada publicação e análise da Torre de Controle.',
+    descricao: 'Uma conta da empresa para publicar fretes e contratar ajudantes e motoristas sem veículo. Equipe com papéis, dados oficiais em cada publicação e análise da Torre de Controle.',
     caminho: '/empresas',
   });
 
@@ -65,7 +66,7 @@ export default function Empresas() {
               <Cartao como="article" className="flex h-full flex-col">
                 <div className="flex items-start justify-between gap-3">
                   <span aria-hidden="true" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-marinho-100 text-marinho"><Truck size={22} /></span>
-                  <Selo tom="ok">Disponível</Selo>
+                  <SeloDisponibilidade funcionalidade="frete-publicar" />
                 </div>
                 <h3 className="mt-4 text-xl font-bold text-marinho">FRETOGO Fretes</h3>
                 <p className="mt-1 flex-1 text-sm text-slate-600">Publique cargas com preço calculado na hora, pague pelo Mercado Pago e acompanhe a viagem até a entrega, com PIN e foto do comprovante.</p>
@@ -77,10 +78,10 @@ export default function Empresas() {
               <Cartao como="article" className="flex h-full flex-col">
                 <div className="flex items-start justify-between gap-3">
                   <span aria-hidden="true" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-marinho-100 text-marinho"><HardHat size={22} /></span>
-                  <Selo tom="embreve">Em breve</Selo>
+                  <SeloDisponibilidade funcionalidade="servico-publicar" />
                 </div>
                 <h3 className="mt-4 text-xl font-bold text-marinho">FRETOGO Serviços</h3>
-                <p className="mt-1 flex-1 text-sm text-slate-600">Ajudantes e equipes para carga, descarga, conferência e separação. A solicitação está em construção; o cadastro da empresa já serve para os dois mercados.</p>
+                <p className="mt-1 flex-1 text-sm text-slate-600">Ajudantes operacionais e motoristas sem veículo, por diária. Vagas, candidatos, contrato e presença estão em homologação; o cadastro da empresa serve para os dois mercados.</p>
                 <div className="mt-5"><BotaoLink to={DESTINOS.paginaServicos} variante="fantasma">Como vai funcionar</BotaoLink></div>
               </Cartao>
             </div>

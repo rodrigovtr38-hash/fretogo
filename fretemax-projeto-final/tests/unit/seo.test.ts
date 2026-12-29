@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DOMINIO_OFICIAL, PAGINAS_PUBLICAS } from '../../src/publico/seo';
+import { AREAS_LOGADAS, DOMINIO_OFICIAL, PAGINAS_PUBLICAS } from '../../src/publico/seo';
 
 const publico = (arq: string) => readFileSync(resolve(__dirname, '../../public', arq), 'utf8');
 
@@ -15,7 +15,7 @@ describe('robots.txt e sitemap.xml', () => {
   it('robots.txt aponta o sitemap e bloqueia as áreas logadas', () => {
     const robots = publico('robots.txt');
     expect(robots).toContain(`Sitemap: ${DOMINIO_OFICIAL}/sitemap.xml`);
-    for (const area of ['/cliente', '/motorista', '/admin', '/inicio', '/entrar', '/empresa', '/perfil', '/api/']) {
+    for (const area of AREAS_LOGADAS) {
       expect(robots).toContain(`Disallow: ${area}`);
     }
     for (const pagina of PAGINAS_PUBLICAS.filter(p => p !== '/')) {

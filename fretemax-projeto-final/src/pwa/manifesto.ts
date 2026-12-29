@@ -12,19 +12,21 @@
 
 export const ID_INSTALACAO = 'fretogo-app-v2';
 export const COR_FUNDO = '#0f172a';
+/** COM-7: cor da barra do app instalado = azul-marinho da marca (o fundo das telas antigas continua escuro). */
+export const COR_MARCA = '#08294F';
 
 export const MANIFESTO = {
   id: ID_INSTALACAO,
   name: 'FRETOGO',
   short_name: 'FRETOGO',
-  description: 'Fretes e serviços operacionais em um só app: publique, encontre e acompanhe.',
+  description: 'Fretes, motoristas sem veículo e ajudantes operacionais em um só app.',
   lang: 'pt-BR',
   dir: 'ltr',
   start_url: '/inicio',
   scope: '/',
   display: 'standalone',
   orientation: 'portrait',
-  theme_color: COR_FUNDO,
+  theme_color: COR_MARCA,
   background_color: COR_FUNDO,
   categories: ['business', 'productivity', 'navigation'],
   prefer_related_applications: false,

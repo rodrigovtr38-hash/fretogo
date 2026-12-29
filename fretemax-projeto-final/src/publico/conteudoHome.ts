@@ -19,6 +19,7 @@ export const DESTINOS = Object.freeze({
   // CAD-1: a opção "Minha equipe presta serviços" já vem marcada.
   cadastrarEmpresaPrestadora: linkCadastroEmpresa('prestaServico'),
   perfilPrestador: '/entrar?voltar=/perfil/prestador',
+  perfilMotoristaSemVeiculo: '/entrar?voltar=/perfil/motorista-sem-veiculo',
   cookies: '/cookies',
   paginaFretes: '/fretes',
   paginaMotoristas: '/fretes/motoristas',
@@ -64,7 +65,7 @@ export const DESTAQUES: ReadonlyArray<Destaque> = Object.freeze([
     id: 'plataforma',
     selo: 'Fretes e serviços operacionais',
     titulo: 'Fretes e equipes para a sua operação, em um só lugar.',
-    texto: 'Uma conta para publicar cargas, encontrar fretes e, em breve, contratar ajudantes e equipes.',
+    texto: 'A FRETOGO conecta empresas a transportadores, motoristas sem veículo e ajudantes operacionais, com uma conta só.',
     principal: { rotulo: 'Publicar frete', para: DESTINOS.publicarFrete },
     secundario: { rotulo: 'Sou motorista', para: DESTINOS.areaMotorista },
   },
@@ -104,8 +105,8 @@ export const PERGUNTAS: ReadonlyArray<{ pergunta: string; resposta: string }> = 
     resposta: 'Entre com a sua conta Google, envie o cadastro com os dados do veículo e os documentos. A Torre de Controle analisa e, depois da aprovação, você passa a ver os fretes da sua categoria.',
   },
   {
-    pergunta: 'E os serviços operacionais (ajudantes e equipes)?',
-    resposta: 'Estão em construção. Prestadores já podem criar o perfil com funções, região e dias disponíveis. A publicação de vagas pelas empresas chega nas próximas etapas.',
+    pergunta: 'E a contratação de ajudantes e motoristas sem veículo?',
+    resposta: 'É a contratação por período, por diária. O perfil dos profissionais, as vagas, a candidatura, o contrato digital e a presença já foram desenvolvidos e estão em homologação. Documento fiscal e pagamento ainda estão em desenvolvimento.',
   },
   {
     pergunta: 'Minha empresa pode usar fretes e serviços com a mesma conta?',

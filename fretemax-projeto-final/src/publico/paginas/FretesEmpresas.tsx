@@ -8,6 +8,7 @@ import { Building2, CheckCircle2, Clock3, Truck } from 'lucide-react';
 import EstruturaPublica, { Passo, TituloSecao } from '../componentes/EstruturaPublica';
 import { DemoViagem } from '../componentes/Demonstracoes';
 import { IconeVeiculo, IlustracaoHero } from '../componentes/Ilustracoes';
+import { SeloDisponibilidade } from '../componentes/Disponibilidade';
 import { CATEGORIAS_VEICULO, DESTINOS, formatarPeso } from '../conteudoHome';
 import { ACOMPANHAMENTO, PASSOS_EMPRESA, PERGUNTAS_EMPRESA } from '../conteudoFretes';
 import { usePaginaPublica } from '../seo';
@@ -61,7 +62,7 @@ export default function FretesEmpresas() {
               <Cartao como="article" className="border-marinho">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="flex items-center gap-2 text-xl font-bold text-marinho"><Truck size={22} aria-hidden="true" /> Frete rápido</h3>
-                  <Selo tom="ok">Disponível</Selo>
+                  <SeloDisponibilidade funcionalidade="frete-publicar" />
                 </div>
                 <ul className="mt-5 flex flex-col gap-3 text-sm text-slate-700">
                   {['Preço calculado pela plataforma, sem negociação.', 'Pagamento antes de o frete ir para os motoristas.', 'Oferecido aos motoristas aprovados da categoria certa.', 'O primeiro motorista compatível que aceitar leva o frete.'].map(t => (
@@ -73,10 +74,10 @@ export default function FretesEmpresas() {
               <Cartao como="article">
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="flex items-center gap-2 text-xl font-bold text-marinho"><Clock3 size={22} aria-hidden="true" /> Mural de cargas</h3>
-                  <Selo tom="embreve">Em breve</Selo>
+                  <SeloDisponibilidade funcionalidade="frete-mural" />
                 </div>
                 <p className="mt-5 text-sm text-slate-700">
-                  Para cargas que pedem negociação: a empresa publica, os motoristas compatíveis mostram interesse ou enviam proposta, e a empresa escolhe com quem fechar. Está em construção e ainda não aceita publicações.
+                  Para cargas que pedem negociação: a empresa publica, os motoristas compatíveis mostram interesse ou enviam proposta, e a empresa escolhe com quem fechar. Ainda em desenvolvimento e não aceita publicações.
                 </p>
               </Cartao>
             </div>

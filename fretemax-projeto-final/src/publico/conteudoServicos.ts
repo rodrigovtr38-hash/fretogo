@@ -2,34 +2,65 @@
 // NOME DO ARQUIVO: src/publico/conteudoServicos.ts
 // Etapa COM-4: textos das páginas /servicos (empresas) e /servicos/prestadores.
 //
-// Regra: o mercado de Serviços ainda não existe (Fase 3). Hoje existem só:
-// cadastro da empresa (contratante e/ou prestadora, módulo Serviços),
-// perfil do prestador (funções, região, distância, dias, transporte,
-// alimentação, autônomo ou por empresa) e envio de documentos para a Torre.
-// Publicação de vagas, candidatura, seleção, contrato, check-in, nota fiscal
-// e pagamento aparecem como "como vai funcionar", nunca como disponíveis.
-// Nada sobre taxas, valores ou prazos de pagamento (decisões pendentes).
+// COM-7: a situação de cada etapa vem de src/publico/disponibilidade.ts
+// (Disponível só o que está homologado em produção; Em homologação o que já
+// foi desenvolvido; Em breve o que não existe). Os textos não afirmam que um
+// recurso já está aberto. Nada sobre taxas, valores ou prazos de pagamento.
 // =========================================================
 
 import type { PassoTexto, PerguntaTexto } from './conteudoFretes';
 
-export interface EtapaPrevista extends PassoTexto { disponivel: boolean }
+export interface EtapaPrevista extends PassoTexto { funcionalidade: string }
 
-/** O que a empresa já pode fazer hoje. */
+/** O que a empresa prepara primeiro, assim que a nova plataforma abrir. */
 export const HOJE_EMPRESA: ReadonlyArray<PassoTexto> = Object.freeze([
-  { titulo: 'Cadastrar a empresa', texto: 'Uma conta para Fretes e Serviços. Marque o módulo Serviços e se a empresa contrata, presta serviço ou as duas coisas.' },
-  { titulo: 'Montar a equipe', texto: 'Convide quem já tem conta e defina o papel de cada pessoa: dono, gestor, operador ou financeiro.' },
+  { titulo: 'Cadastrar a empresa', texto: 'Uma conta para Fretes e Serviços. Marque o que a empresa contrata: frete, motorista sem veículo, ajudantes, ou tudo.' },
+  { titulo: 'Montar a equipe', texto: 'Inclua quem já tem conta e defina o papel de cada pessoa: dono, gestor, operador ou financeiro.' },
   { titulo: 'Enviar os documentos', texto: 'A Torre de Controle analisa o cadastro. Os documentos ficam em área privada.' },
 ]);
 
-/** Ciclo previsto do mercado de Serviços. Só o cadastro está disponível hoje. */
+/** Ciclo da contratação por período. A situação de cada etapa vem da matriz de disponibilidade. */
 export const CICLO_SERVICOS: ReadonlyArray<EtapaPrevista> = Object.freeze([
-  { titulo: 'Cadastro da empresa e dos prestadores', texto: 'Empresa, prestador autônomo ou empresa prestadora, com análise da Torre de Controle.', disponivel: true },
-  { titulo: 'Publicar a necessidade', texto: 'Função, quantidade de pessoas, endereço, data, horário, duração e requisitos.', disponivel: false },
-  { titulo: 'Receber candidatos', texto: 'Prestadores compatíveis com a região, a distância, a função e os dias mostram interesse.', disponivel: false },
-  { titulo: 'Escolher e confirmar', texto: 'A empresa escolhe quem vai trabalhar e confirma a contratação.', disponivel: false },
-  { titulo: 'Acompanhar o dia de trabalho', texto: 'Registro de chegada e de saída no local do serviço.', disponivel: false },
-  { titulo: 'Validar e pagar', texto: 'A empresa confirma o serviço feito. Nota fiscal e pagamento seguem regras próprias de Serviços, separadas das de Fretes.', disponivel: false },
+  { titulo: 'Cadastro da empresa e dos profissionais', texto: 'Empresa, ajudante, motorista sem veículo ou empresa prestadora, com análise da Torre de Controle.', funcionalidade: 'servico-cadastro-empresa' },
+  { titulo: 'Publicar a vaga', texto: 'Função ou veículo, quantidade de pessoas, endereço, datas, turno, diária e requisitos.', funcionalidade: 'servico-publicar' },
+  { titulo: 'Receber candidatos', texto: 'Só quem é compatível com a região, a distância, a função, a CNH e os dias vê a vaga e mostra interesse.', funcionalidade: 'servico-candidatura' },
+  { titulo: 'Escolher e assinar', texto: 'A empresa escolhe quem vai trabalhar. O contrato é gerado e assinado pelas duas partes.', funcionalidade: 'servico-contrato' },
+  { titulo: 'Acompanhar o dia de trabalho', texto: 'Chegada com foto, localização e PIN do dia, e saída registrada no local.', funcionalidade: 'servico-presenca' },
+  { titulo: 'Concluir e avaliar', texto: 'A empresa conclui o contrato e as duas partes se avaliam.', funcionalidade: 'servico-avaliacao' },
+  { titulo: 'Documento fiscal', texto: 'O profissional envia o documento fiscal aplicável para conferência.', funcionalidade: 'servico-fiscal' },
+  { titulo: 'Pagamento', texto: 'Pagamento e repasse com regras próprias de Serviços, separadas das de Fretes.', funcionalidade: 'servico-pagamento' },
+]);
+
+/** Os três mercados que a FRETOGO conecta às empresas. */
+export interface Mercado { id: string; titulo: string; modelo: string; texto: string; empresa: { rotulo: string; para: string }; profissional: { rotulo: string; para: string }; funcionalidade: string }
+export const TRES_MERCADOS: ReadonlyArray<Mercado> = Object.freeze([
+  {
+    id: 'ajudantes',
+    titulo: 'Ajudantes operacionais',
+    modelo: 'Contratação por período',
+    texto: 'Carga e descarga, conferência, separação de pedidos e outras funções, por diária, com datas e turnos definidos pela empresa.',
+    empresa: { rotulo: 'Ver para empresas', para: '/servicos' },
+    profissional: { rotulo: 'Sou ajudante', para: '/servicos/prestadores' },
+    funcionalidade: 'servico-publicar',
+  },
+  {
+    id: 'motoristas-sem-veiculo',
+    titulo: 'Motoristas sem veículo',
+    modelo: 'Contratação por período',
+    texto: 'Motorista com CNH analisada para dirigir o veículo da empresa, por diária, com a categoria exigida calculada a partir do veículo.',
+    empresa: { rotulo: 'Ver para empresas', para: '/servicos#motoristas-sem-veiculo' },
+    profissional: { rotulo: 'Sou motorista sem veículo', para: '/servicos/prestadores#motorista-sem-veiculo' },
+    funcionalidade: 'servico-publicar',
+  },
+  {
+    id: 'transportadores',
+    titulo: 'Transportadores com veículo próprio',
+    modelo: 'Frete por viagem',
+    texto: 'Autônomos, agregados e transportadoras com frota recebem fretes compatíveis com o veículo, com coleta e entrega acompanhadas.',
+    empresa: { rotulo: 'Ver para empresas', para: '/fretes' },
+    profissional: { rotulo: 'Sou transportador', para: '/fretes/motoristas' },
+    funcionalidade: 'frete-motorista',
+  },
 ]);
 
 /** O que o prestador define no perfil (campos que já existem em /perfil/prestador). */
@@ -50,8 +81,8 @@ export const PASSOS_PRESTADOR: ReadonlyArray<PassoTexto> = Object.freeze([
 
 export const PERGUNTAS_EMPRESA_SERVICOS: ReadonlyArray<PerguntaTexto> = Object.freeze([
   {
-    pergunta: 'Já posso solicitar ajudantes?',
-    resposta: 'Ainda não. A publicação de vagas, a escolha dos candidatos e o acompanhamento do serviço estão em construção. Hoje a sua empresa já pode criar o cadastro, marcar o módulo Serviços e organizar a equipe.',
+    pergunta: 'Já posso contratar ajudantes ou motoristas sem veículo?',
+    resposta: 'Ainda não. A publicação de vagas, a escolha dos candidatos, o contrato e o acompanhamento do dia já foram desenvolvidos e estão em homologação. Eles abrem ao público quando os testes terminarem. O documento fiscal e o pagamento ainda estão em desenvolvimento.',
   },
   {
     pergunta: 'Preciso de outra conta para usar Fretes e Serviços?',
@@ -73,8 +104,8 @@ export const PERGUNTAS_EMPRESA_SERVICOS: ReadonlyArray<PerguntaTexto> = Object.f
 
 export const PERGUNTAS_PRESTADOR: ReadonlyArray<PerguntaTexto> = Object.freeze([
   {
-    pergunta: 'Já existem serviços para eu me candidatar?',
-    resposta: 'Ainda não. O mercado de Serviços está em construção. Criando o perfil agora, você já fica com o cadastro analisado quando as oportunidades começarem.',
+    pergunta: 'Já existem vagas para eu me candidatar?',
+    resposta: 'Ainda não. O feed de vagas, a candidatura, o contrato e o registro de presença já foram desenvolvidos e estão em homologação. Eles abrem ao público quando os testes terminarem.',
   },
   {
     pergunta: 'Preciso ter CNPJ?',
@@ -89,7 +120,11 @@ export const PERGUNTAS_PRESTADOR: ReadonlyArray<PerguntaTexto> = Object.freeze([
     resposta: 'A tela sugere documento com foto, comprovante de endereço e certificados. A lista ainda pode mudar depois da validação jurídica.',
   },
   {
-    pergunta: 'Posso ser motorista e prestador ao mesmo tempo?',
-    resposta: 'Sim. A mesma conta pode ter as duas atividades, cada uma com o seu cadastro e a sua análise.',
+    pergunta: 'Sou motorista, mas não tenho veículo. Posso trabalhar?',
+    resposta: 'Sim, como motorista sem veículo: você dirige o veículo da empresa, por diária. O perfil tem a sua CNH, que a Torre de Controle analisa pela foto. É um cadastro diferente do transportador, que trabalha com o próprio veículo.',
+  },
+  {
+    pergunta: 'Posso ter mais de uma atividade?',
+    resposta: 'Sim. A mesma conta pode ser ajudante, motorista sem veículo e transportador, cada atividade com o seu cadastro, a sua análise e as suas vagas.',
   },
 ]);

@@ -1,0 +1,18 @@
+title: Ajudantes e motoristas sem veículo para empresas | FRETOGO Serviços
+theme-color: #08294F
+description: Contrate ajudantes operacionais e motoristas sem veículo por diária, com a mesma conta dos fretes. Vagas, candidatos, contrato digital e presença com foto e PIN, em homologação.
+canonical: https://www.fretogo.com.br/servicos
+og:type: website
+og:site_name: FRETOGO
+og:locale: pt_BR
+og:title: Ajudantes e motoristas sem veículo para empresas | FRETOGO Serviços
+og:description: Contrate ajudantes operacionais e motoristas sem veículo por diária, com a mesma conta dos fretes. Vagas, candidatos, contrato digital e presença com foto e PIN, em homologação.
+og:url: https://www.fretogo.com.br/servicos
+og:image: https://www.fretogo.com.br/og-fretogo.png
+og:image:width: 1200
+og:image:height: 630
+og:image:alt: Logo da FRETOGO e a frase: fretes, motoristas e ajudantes para a sua operação.
+twitter:card: summary_large_image
+twitter:title: Ajudantes e motoristas sem veículo para empresas | FRETOGO Serviços
+twitter:description: Contrate ajudantes operacionais e motoristas sem veículo por diária, com a mesma conta dos fretes. Vagas, candidatos, contrato digital e presença com foto e PIN, em homologação.
+twitter:image: https://www.fretogo.com.br/og-fretogo.png

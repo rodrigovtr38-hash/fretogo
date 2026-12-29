@@ -53,6 +53,6 @@ export const ASSUNTOS_AJUDA: ReadonlyArray<AssuntoAjuda> = Object.freeze([
   { id: 'conta', titulo: 'Conta e acesso', resumo: 'Entrar, atividades da conta, documentos e privacidade.', pagina: null, perguntas: PERGUNTAS_CONTA },
   { id: 'fretes-empresas', titulo: 'Fretes para empresas', resumo: 'Publicar, pagar e acompanhar um frete.', pagina: { rotulo: 'Ver a página de Fretes', para: DESTINOS.paginaFretes }, perguntas: PERGUNTAS_EMPRESA },
   { id: 'motoristas', titulo: 'Motoristas', resumo: 'Cadastro, análise, categorias e viagem.', pagina: { rotulo: 'Ver a página de motoristas', para: DESTINOS.paginaMotoristas }, perguntas: PERGUNTAS_MOTORISTA },
-  { id: 'servicos-empresas', titulo: 'Serviços para empresas', resumo: 'Ajudantes e equipes (em construção).', pagina: { rotulo: 'Ver a página de Serviços', para: DESTINOS.paginaServicos }, perguntas: PERGUNTAS_EMPRESA_SERVICOS },
+  { id: 'servicos-empresas', titulo: 'Serviços para empresas', resumo: 'Ajudantes e motoristas sem veículo, por diária (em homologação).', pagina: { rotulo: 'Ver a página de Serviços', para: DESTINOS.paginaServicos }, perguntas: PERGUNTAS_EMPRESA_SERVICOS },
   { id: 'prestadores', titulo: 'Prestadores', resumo: 'Perfil, documentos e empresa prestadora.', pagina: { rotulo: 'Ver a página de prestadores', para: DESTINOS.paginaPrestadores }, perguntas: PERGUNTAS_PRESTADOR },
 ]);

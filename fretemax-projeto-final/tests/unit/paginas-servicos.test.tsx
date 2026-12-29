@@ -1,21 +1,23 @@
 // @vitest-environment jsdom
-// Etapa COM-4: páginas comerciais /servicos e /servicos/prestadores.
-// O mercado de Serviços ainda não existe: só o cadastro aparece "Disponível";
-// o resto é "Em breve" e sem link. Todo link leva a rota existente; as
-// funções batem com as do perfil do prestador; nada de valores inventados.
+// Etapas COM-4 e COM-7: páginas comerciais /servicos e /servicos/prestadores.
+// Os selos vêm da matriz de disponibilidade (src/publico/disponibilidade.ts):
+// nada aparece "Disponível" sem estar homologado em produção. Todo link leva a
+// rota existente; as funções batem com as do perfil do prestador; nada de
+// valores inventados; os três mercados aparecem nas duas páginas.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ConsentimentoProvider from '../../src/publico/consentimento/ConsentimentoProvider';
 import ServicosEmpresas from '../../src/publico/paginas/ServicosEmpresas';
 import ServicosPrestadores from '../../src/publico/paginas/ServicosPrestadores';
-import { CICLO_SERVICOS } from '../../src/publico/conteudoServicos';
+import { CICLO_SERVICOS, TRES_MERCADOS } from '../../src/publico/conteudoServicos';
+import { seloDe } from '../../src/publico/disponibilidade';
 import { DESTINOS } from '../../src/publico/conteudoHome';
 import { FUNCOES_PRESTADOR, NOME_FUNCAO } from '../../src/lib/prestador';
 import { criarConsentimento, gravarConsentimento } from '../../src/lib/consentimento';
 import { PAGINAS_PUBLICAS } from '../../src/publico/seo';
 
-const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/empresas', '/ajuda', '/cliente', '/motorista', '/entrar', '/inicio', '/empresa/nova', '/perfil/prestador'];
+const ROTAS = ['/', '/cookies', '/fretes', '/fretes/motoristas', '/servicos', '/servicos/prestadores', '/empresas', '/ajuda', '/cliente', '/motorista', '/entrar', '/inicio', '/empresa/nova', '/perfil/prestador', '/perfil/motorista-sem-veiculo'];
 const LEGADOS = ['/contratar', '/simular', '/frete', '/cargas', '/parceiros', '/motoristas', '/radar'];
 // Valores, quantidades ou notas que não podem aparecer enquanto não houver dado real.
 const INVENTADO = /R\$\s*\d|\d+\s*%|\d[\d.]*\s*(mil\s+)?(prestadores|ajudantes|empresas|avaliações|serviços realizados)|★/i;
@@ -61,7 +63,7 @@ describe('/servicos (empresas)', () => {
   it('título, h1 único e canônico no domínio oficial', () => {
     montar('/servicos');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(document.title).toBe('Ajudantes e equipes para empresas | FRETOGO Serviços');
+    expect(document.title).toBe('Ajudantes e motoristas sem veículo para empresas | FRETOGO Serviços');
     expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://www.fretogo.com.br/servicos');
   });
 
@@ -78,14 +80,34 @@ describe('/servicos (empresas)', () => {
     expect(screen.queryAllByRole('link', { name: /solicitar|candidat|contratar|pagar|check-in/i })).toHaveLength(0);
   });
 
-  it('do ciclo, só o cadastro está disponível; as outras etapas são "Em breve" e sem link', () => {
-    expect(CICLO_SERVICOS.filter(e => e.disponivel).map(e => e.titulo)).toEqual(['Cadastro da empresa e dos prestadores']);
+  it('cada etapa do ciclo mostra o selo da matriz, sem link; hoje nenhuma está "Disponível"', () => {
     montar('/servicos');
     for (const etapa of CICLO_SERVICOS) {
       const cartao = screen.getByRole('heading', { name: etapa.titulo }).closest('article')!;
-      expect(within(cartao).getByText(etapa.disponivel ? 'Disponível' : 'Em breve')).toBeTruthy();
+      expect(within(cartao).getByText(seloDe(etapa.funcionalidade))).toBeTruthy();
       expect(within(cartao).queryByRole('link')).toBeNull();
     }
+    expect(CICLO_SERVICOS.map(e => seloDe(e.funcionalidade))).not.toContain('Disponível');
+    // Documento fiscal e pagamento ainda não existem.
+    expect(seloDe('servico-fiscal')).toBe('Em breve');
+    expect(seloDe('servico-pagamento')).toBe('Em breve');
+  });
+
+  it('apresenta os três mercados, cada um com caminho para a empresa e para o profissional', () => {
+    montar('/servicos');
+    const secao = screen.getByRole('heading', { name: /Empresas, profissionais e transportadores/ }).closest('section')!;
+    for (const m of TRES_MERCADOS) {
+      const cartao = within(secao).getByRole('heading', { name: m.titulo }).closest('article')!;
+      expect(within(cartao).getByText(m.modelo)).toBeTruthy();
+      expect(within(cartao).getByRole('link', { name: m.empresa.rotulo }).getAttribute('href')).toBe(m.empresa.para);
+      expect(within(cartao).getByRole('link', { name: m.profissional.rotulo }).getAttribute('href')).toBe(m.profissional.para);
+    }
+    expect(TRES_MERCADOS.map(m => m.titulo)).toEqual(['Ajudantes operacionais', 'Motoristas sem veículo', 'Transportadores com veículo próprio']);
+  });
+
+  it('tem a seção do motorista sem veículo, âncora dos links dos três mercados', () => {
+    const { container } = montar('/servicos');
+    expect(container.querySelector('#motoristas-sem-veiculo')).not.toBeNull();
   });
 
   it('as funções são as do perfil do prestador (servidor)', () => {
@@ -122,12 +144,20 @@ describe('/servicos/prestadores', () => {
     expect(DESTINOS.cadastrarEmpresaPrestadora).toBe('/entrar?voltar=%2Fempresa%2Fnova%3Fatividade%3DprestaServico');
   });
 
-  it('as oportunidades de serviço aparecem "Em breve" e sem link', () => {
+  it('vagas, contrato e presença mostram o selo da matriz e não têm link', () => {
     montar('/servicos/prestadores');
-    const cartao = screen.getByRole('heading', { name: 'Oportunidades de serviço' }).closest('article')!;
-    expect(within(cartao).getByText('Em breve')).toBeTruthy();
+    const cartao = screen.getByRole('heading', { name: 'Vagas, contrato e presença' }).closest('article')!;
+    expect(within(cartao).getByText(seloDe('servico-candidatura'))).toBeTruthy();
     expect(within(cartao).queryByRole('link')).toBeNull();
-    expect(screen.queryAllByRole('link', { name: /encontrar serviços|candidat/i })).toHaveLength(0);
+    expect(screen.queryAllByRole('link', { name: /encontrar serviços|encontrar vagas|candidat/i })).toHaveLength(0);
+  });
+
+  it('motorista sem veículo tem seção própria, com o perfil certo e a saída para transportador', () => {
+    const { container } = montar('/servicos/prestadores');
+    const secao = container.querySelector('#motorista-sem-veiculo')!.closest('section')!;
+    expect(within(secao).getByRole('link', { name: 'Criar perfil de motorista' }).getAttribute('href')).toBe(DESTINOS.perfilMotoristaSemVeiculo);
+    expect(within(secao).getByRole('link', { name: 'Sou transportador' }).getAttribute('href')).toBe(DESTINOS.paginaMotoristas);
+    expect(DESTINOS.perfilMotoristaSemVeiculo).toBe('/entrar?voltar=/perfil/motorista-sem-veiculo');
   });
 
   it('sem valores, taxas ou números inventados', () => {

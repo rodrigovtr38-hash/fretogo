@@ -141,10 +141,10 @@ describe('rotas antigas preservadas', () => {
 
   it('páginas comerciais de Serviços (COM-4) abrem', async () => {
     abrir('/servicos');
-    expect(await screen.findByRole('heading', { level: 1, name: /Ajudantes e equipes/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: /Ajudantes e motoristas/ })).toBeTruthy();
     cleanup();
     abrir('/servicos/prestadores');
-    expect(await screen.findByRole('heading', { level: 1, name: /Serviços perto de você/ })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: /Trabalho por diária/ })).toBeTruthy();
   });
 
   it('endereço desconhecido volta para a Home', async () => {

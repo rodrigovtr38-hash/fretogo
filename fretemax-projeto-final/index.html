@@ -4,7 +4,8 @@
     <meta charset="UTF-8" />
     <!-- PWA-1: zoom liberado (acessibilidade). -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0f172a" />
+    <!-- COM-7: azul-marinho da marca. -->
+    <meta name="theme-color" content="#08294F" />
     <meta name="mobile-web-app-capable" content="yes">
 
     <!-- Google AdSense: identificação da conta (sem script). Etapa 1.2 (D6):
@@ -12,11 +13,30 @@
          nunca nas áreas logadas. -->
     <meta name="google-adsense-account" content="ca-pub-9546009402252095" />
 
-    <title>FRETOGO | Fretes e serviços operacionais</title>
-    <meta name="description" content="Publique fretes, encontre cargas compatíveis com o seu veículo e, em breve, contrate ajudantes e equipes. Uma conta para empresas, motoristas e prestadores." />
+    <title>FRETOGO | Fretes, motoristas e ajudantes para a sua operação</title>
+    <meta name="description" content="A FRETOGO conecta empresas a transportadores com veículo próprio, motoristas sem veículo e ajudantes operacionais. Uma conta para publicar fretes e contratar por diária." />
     <!-- Canônico do domínio oficial; as páginas públicas trocam o caminho
          (src/publico/seo.ts). -->
     <link rel="canonical" href="https://www.fretogo.com.br/" />
+
+    <!-- COM-7: compartilhamento (Open Graph e Twitter). As páginas públicas
+         trocam título, descrição e endereço (src/publico/seo.ts); a imagem é
+         própria (public/og-fretogo.png, 1200x630). Robôs de redes sociais em
+         geral não executam JavaScript: eles leem estes valores padrão. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FRETOGO" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:title" content="FRETOGO | Fretes, motoristas e ajudantes para a sua operação" />
+    <meta property="og:description" content="A FRETOGO conecta empresas a transportadores com veículo próprio, motoristas sem veículo e ajudantes operacionais. Uma conta para publicar fretes e contratar por diária." />
+    <meta property="og:url" content="https://www.fretogo.com.br/" />
+    <meta property="og:image" content="https://www.fretogo.com.br/og-fretogo.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Logo da FRETOGO e a frase: fretes, motoristas e ajudantes para a sua operação." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FRETOGO | Fretes, motoristas e ajudantes para a sua operação" />
+    <meta name="twitter:description" content="A FRETOGO conecta empresas a transportadores com veículo próprio, motoristas sem veículo e ajudantes operacionais. Uma conta para publicar fretes e contratar por diária." />
+    <meta name="twitter:image" content="https://www.fretogo.com.br/og-fretogo.png" />
 
     <!-- PWA-1: o manifesto único (src/pwa/manifesto.ts) é ligado aqui pelo vite-plugin-pwa no build. -->
 
