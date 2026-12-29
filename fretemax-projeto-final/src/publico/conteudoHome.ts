@@ -27,6 +27,10 @@ export const DESTINOS = Object.freeze({
   paginaPrestadores: '/servicos/prestadores',
   paginaEmpresas: '/empresas',
   paginaAjuda: '/ajuda',
+  // UX-4a
+  paginaAjudantes: '/servicos/ajudantes',
+  paginaMotoristasSemVeiculo: '/servicos/motoristas',
+  paginaSobre: '/sobre',
 });
 
 /**
@@ -67,7 +71,8 @@ export const DESTAQUES: ReadonlyArray<Destaque> = Object.freeze([
     titulo: 'Fretes e equipes para a sua operação, em um só lugar.',
     texto: 'A FRETOGO conecta empresas a transportadores, motoristas sem veículo e ajudantes operacionais, com uma conta só.',
     principal: { rotulo: 'Publicar frete', para: DESTINOS.publicarFrete },
-    secundario: { rotulo: 'Sou motorista', para: DESTINOS.areaMotorista },
+    // UX-4a: três perfis de profissional; o botão leva à escolha do perfil.
+    secundario: { rotulo: 'Quero trabalhar', para: '/#titulo-caminhos' },
   },
   {
     id: 'empresas',

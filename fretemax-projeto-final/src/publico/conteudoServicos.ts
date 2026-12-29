@@ -40,7 +40,7 @@ export const TRES_MERCADOS: ReadonlyArray<Mercado> = Object.freeze([
     modelo: 'Contratação por período',
     texto: 'Carga e descarga, conferência, separação de pedidos e outras funções, por diária, com datas e turnos definidos pela empresa.',
     empresa: { rotulo: 'Ver para empresas', para: '/servicos' },
-    profissional: { rotulo: 'Sou ajudante', para: '/servicos/prestadores' },
+    profissional: { rotulo: 'Sou ajudante', para: '/servicos/ajudantes' },
     funcionalidade: 'servico-publicar',
   },
   {
@@ -49,7 +49,7 @@ export const TRES_MERCADOS: ReadonlyArray<Mercado> = Object.freeze([
     modelo: 'Contratação por período',
     texto: 'Motorista com CNH analisada para dirigir o veículo da empresa, por diária, com a categoria exigida calculada a partir do veículo.',
     empresa: { rotulo: 'Ver para empresas', para: '/servicos#motoristas-sem-veiculo' },
-    profissional: { rotulo: 'Sou motorista sem veículo', para: '/servicos/prestadores#motorista-sem-veiculo' },
+    profissional: { rotulo: 'Sou motorista sem veículo', para: '/servicos/motoristas' },
     funcionalidade: 'servico-publicar',
   },
   {

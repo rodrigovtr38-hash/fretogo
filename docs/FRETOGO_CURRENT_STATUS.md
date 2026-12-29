@@ -2,7 +2,16 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 29/12/2026, ADMIN-2
+## Última atualização: 29/12/2026, UX-4a
+
+**UX-4a, páginas públicas no formato da PX (29/12/2026)**: branch `claude/ux-4a-paginas-publicas` (base: ADMIN-2, #56).
+- Três páginas de profissional no mesmo formato e com oferta própria: `/servicos/ajudantes` (nova), `/servicos/motoristas` (nova, motorista sem veículo) e `/fretes/motoristas` (transportador, refeita no modelo e com as 7 categorias). Página `/sobre` (nova). Menu por público: Empresas, Ajudantes, Motorista sem veículo, Transportadores, Ajuda e Sobre. Home com entrada da empresa e cartões com ilustração própria para cada profissional. Três ilustrações novas em SVG, próprias.
+- Corrigido: o `robots.txt` escondia dos buscadores a página pública `/empresas` (bloqueio `/empresa` por prefixo).
+- Plano de conclusão: divergência da cadeia com a `main` conferida (só commits de merge, conteúdo idêntico, sem conflito), homologação (o que o código já permite e o que depende de painel) e escala da Torre (sem declarar milhões; ADMIN-2b com resumos diários).
+- Testes: type-check ok, build ok, unitários 590 (16 novos em `ux-4a.test.tsx`). Capturas de celular e computador em `docs/evidencias/ux-4a/`.
+- **Próximo passo exato:** UX-4b (entrada automática depois do login) e ADMIN-2b (resumos diários da Torre). Depende do responsável: criar o Firebase de homologação (plano, seção 4B).
+
+## 29/12/2026, ADMIN-2
 
 **ADMIN-2, painel da Torre calculado pelo servidor + plano de conclusão (29/12/2026)**: branch `claude/admin-2-torre` (base: E5-2, #55). Desenho: `docs/torre-admin.md`. Plano e matriz única: `docs/FRETOGO_PLANO_CONCLUSAO.md`.
 - `painelTorre` (só Torre): números por agregação do Firestore sobre as coleções inteiras (fim do `limit(500)` no navegador). Blocos separados: Serviços (volume contratado, valor dos profissionais, taxa proposta não cobrada, situações, pendências), Fretes (publicados, pagos, recebido, comissão, entregues, a repassar, repassado, reembolsado, revisão, cancelados, testes fora das contas) e cadastros/filas. Períodos no fuso de São Paulo, cache de 5 minutos, indicador que falha não derruba os outros. Exports 91 → 92.
