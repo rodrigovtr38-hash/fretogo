@@ -48,6 +48,7 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | #4 | Torre e QA centralizados, auditoria financeira, código antigo (mesclado em 27/12; Grupo 1 concluído) | mesclado |
 | #34 (docs) | Auditoria das regras pós-Grupo 1, telas da PX × FRETOGO e sequência R0 → G2 → G3 → G4 → E4 a E7 | aberto |
 | #5 | Cadastro único: dados, autorização, regras e 8 funções (mesclado em 27/12) | mesclado |
+| (novo) | E5-0: especificação comercial, feeds, Torre, escala e PWA (só documentação) | aberto |
 | E4-0 | Ambiente de demonstração local (emuladores + dados fictícios + tour visual) e correção da tela de carregamento infinita do `/motorista` | aberto |
 | UX-3 | Áreas logadas no novo padrão: casca com menu inferior por atividade, tema claro da marca nas telas novas, FTI só nas rotas antigas, `/inicio` com prioridade e feeds do ajudante e do motorista sem veículo com abas, filtros e detalhe (X1 a X4) | aberto |
 | E4-1 | "Meu contrato" (ajudante e motorista sem veículo): entrada e saída com hora do servidor, foto e localização opcionais e privadas, distância do local, desistência bloqueada depois de começar, conclusão pela empresa com confirmação, avaliação dos dois lados e reputação fechada; 4 funções novas (68 no total) | aberto |
