@@ -100,7 +100,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 86). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 91). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
@@ -210,7 +210,7 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Exclusão de conta (LGPD): a pessoa pede em `/conta` (`src/pages/MinhaConta.tsx`, link no `/inicio`) escrevendo `EXCLUIR`; a Torre decide na aba Frota (`src/pages/torre/FilaExclusoes.tsx`). Functions em `functions/modulos/conta.js` (`solicitarExclusaoConta`, `cancelarExclusaoConta`, `listarSolicitacoesExclusao`, `decidirExclusaoConta`); regras puras em `functions/lib/exclusao-conta.js`. Contexto `src/context/privacidadeContexto.ts` (real: `src/services/privacidadeService.ts`).
 - Impedimentos (conferidos de novo na execução): frete em andamento (cliente ou motorista), contrato `confirmada`, única pessoa dona de empresa.
 - Executar apaga: `prestadores/{uid}`, `motoristas_sem_veiculo/{uid}`, arquivos pessoais em `verificacoes/{uid}/` (os de verificação de organização e veículo ficam), fotos em `contratos/*/{uid}/`, `dispositivos`, login. Anonimiza: `usuarios/{uid}` (nome "Conta excluída", sem e-mail e telefone), `perfil` das candidaturas, foto e posição da presença, vínculos de equipe e frota (`removido`). Guarda: fretes, pagamentos, auditoria e `motoristas_cadastros` (retido até validação jurídica; a Torre vê o aviso).
-- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1, 80 desde a CONT-2, 81 desde a CONT-2b, 83 desde a CONT-3, 86 desde a CONT-4, 87 desde a E5-1, 88 desde a ADMIN-1).
+- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1, 80 desde a CONT-2, 81 desde a CONT-2b, 83 desde a CONT-3, 86 desde a CONT-4, 87 desde a E5-1, 88 desde a ADMIN-1, 91 desde a E5-2).
 - Homologação pelas telas: `node scripts/demo-homologacao.mjs <pasta>` com o demo rodando (18 etapas dos cinco perfis, incluindo bloqueios e rotas antigas; altera os dados, então reinicie o demo antes de rodar de novo). Resultado e limites em `docs/homologacao-automatizada.md`. `DEMO_COMPUTADOR=1` captura em 1366×900. No demo, a localização da cidade usa a tabela `cidadeDemo` (`src/lib/ambienteDemo.ts`), porque não há chave do Maps.
 
 
@@ -257,6 +257,14 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 ## Torre: limpeza dos fretes de teste (ADMIN-1)
 - Desenho: `docs/torre-admin.md`. "Limpar fretes de teste" no `Admin.tsx` chama `limparFretesQA` (só Torre; simula sem `confirmar`, apaga com `confirmar: 'ZERAR'`). Regra em `functions/lib/limpeza-qa.js`: só sai frete com `isQA`/`isQAFreight === true` e sem pagamento real. Auditoria em `auditoria_torre` (fechada ao app).
 - `firestore.rules`: `fretes` com `allow delete: if false`. Nunca voltar a apagar frete pelo navegador.
+
+## Livro financeiro (E5-2)
+- Desenho: `docs/livro-financeiro.md`. Dois livros que nunca se somam: Serviços (`functions/lib/livro-servicos.js`) e Fretes (`functions/lib/livro-fretes.js`). Nada cobra nem paga.
+- Serviços: gatilho `espelharFinanceiroServicos` (`onWrite` em `candidaturas`) grava `financeiro_servicos/{candidaturaId}` e `lancamentos/{id}` só por `create()` (ids fixos: `contratado_v1`, `aditivo_v{n}`, `cancelamento`, `conclusao`), a partir do contrato assinado pelas duas partes. Aditivo = só a diferença. Cancelamento e conclusão registram valor zero e o sugerido; o devido só muda por decisão da Torre (E5-4). Cobrança, repasse e fiscal são campos separados; hoje `sem_cobranca` e `fora_da_plataforma`.
+- Fretes: só leitura dos campos atuais do frete (`projecaoFrete`); não grava nada nem cria gatilho em `fretes` (a coleção já tem 4 e recebe a posição do motorista). `financeiro_fretes` gravado só na E5-3, por quem recebe o evento do pagamento.
+- `lerFinanceiro` e `listarFinanceiro` (paginada por id, até 50): profissional vê só o valor dele; empresa de Fretes não vê comissão nem valor do motorista; Torre vê tudo. `financeiro_servicos` fechado ao app nas regras. Tela `/empresa/:orgId/financeiro` (abas por mercado); textos em `src/lib/livroFinanceiro.ts` (cópia comparada em `tests/unit/livro-financeiro-app.test.tsx`).
+- No módulo, usar `require('firebase-admin/firestore').FieldPath`: no emulador o `admin.firestore.FieldPath` vem vazio e derruba o carregamento de todas as funções.
+- Telas da PX × FRETOGO (o que temos, melhorar e falta): `docs/referencias-px-telas.md`. As capturas não entram no repositório (dados pessoais).
 
 ## Código antigo (LEGACY-1)
 - Inventário dos 130 arquivos originais: `docs/legado-inventario.md` (classificação, uso real, testes, recomendação). A LEGACY-2 removeu os 40 sem uso (seção 8 do inventário); a linha de base do TypeScript caiu de 16 para 3 erros.

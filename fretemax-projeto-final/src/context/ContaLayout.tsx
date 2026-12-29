@@ -27,6 +27,8 @@ import { AjudantesContexto } from './ajudantesContexto';
 import { servicosAjudantesFirebase } from '../services/ajudantesService';
 import { ContratosContexto } from './contratosContexto';
 import { servicosContratosFirebase } from '../services/contratosService';
+import { FinanceiroContexto } from './financeiroContexto';
+import { servicosFinanceiroFirebase } from '../services/financeiroService';
 
 export default function ContaLayout() {
   return (
@@ -38,9 +40,11 @@ export default function ContaLayout() {
               <AjudantesContexto.Provider value={servicosAjudantesFirebase}>
                 <ContratosContexto.Provider value={servicosContratosFirebase}>
                   <PrivacidadeContexto.Provider value={servicosPrivacidadeFirebase}>
-                    <AreaLogada>
-                      <Outlet />
-                    </AreaLogada>
+                    <FinanceiroContexto.Provider value={servicosFinanceiroFirebase}>
+                      <AreaLogada>
+                        <Outlet />
+                      </AreaLogada>
+                    </FinanceiroContexto.Provider>
                   </PrivacidadeContexto.Provider>
                 </ContratosContexto.Provider>
               </AjudantesContexto.Provider>

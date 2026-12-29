@@ -128,7 +128,7 @@ describe('o que a empresa vê', () => {
       // Fase E3 (T6): fretes para a frota já funcionam.
       ['fretes_frota', '/empresa/org_a/fretes-frota'],
       ['equipe', '/empresa/org_a/equipe'],
-      ['financeiro', null],
+      ['financeiro', '/empresa/org_a/financeiro'],
       ['minha_empresa', '/empresa/org_a/dados'],
       ['configuracoes', '/empresa/org_a/configuracoes'],
     ]);
