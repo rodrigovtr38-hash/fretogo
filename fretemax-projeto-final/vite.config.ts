@@ -30,6 +30,8 @@ export default defineConfig({
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'sons/*.wav'],
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,wav}'],
+        // COM-7: a imagem de compartilhamento é só para redes sociais; não vai para o app instalado.
+        globIgnores: ['og-fretogo.png'],
         maximumFileSizeToCacheInBytes: 4000000,
       },
       devOptions: { enabled: false },

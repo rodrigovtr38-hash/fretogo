@@ -1,15 +1,16 @@
 // =========================================================
 // NOME DO ARQUIVO: src/publico/paginas/ServicosPrestadores.tsx
-// Etapa COM-4: página comercial /servicos/prestadores, para quem presta serviço.
-// O perfil do prestador e o envio de documentos existem (etapa 1.4); o feed de
-// serviços e a candidatura são da Fase 3 e aparecem "Em breve", sem link.
-// A empresa prestadora usa o cadastro da empresa ("Presta serviços").
+// Etapa COM-4: página comercial /servicos/prestadores, para ajudantes,
+// motoristas sem veículo e empresas prestadoras. COM-7: a situação de cada
+// recurso vem de src/publico/disponibilidade.ts. A empresa prestadora usa o
+// cadastro da empresa ("Presta serviços").
 // =========================================================
 
-import { Building2, HardHat, ShieldCheck } from 'lucide-react';
+import { Building2, HardHat, IdCard, ShieldCheck } from 'lucide-react';
 import EstruturaPublica, { Passo, TituloSecao } from '../componentes/EstruturaPublica';
 import { DemoPerfilPrestador } from '../componentes/Demonstracoes';
 import { IlustracaoHero } from '../componentes/Ilustracoes';
+import { LegendaDisponibilidade, SeloDisponibilidade, TresMercados } from '../componentes/Disponibilidade';
 import { DESTINOS, FUNCOES_SERVICOS } from '../conteudoHome';
 import { PASSOS_PRESTADOR, PERFIL_PRESTADOR, PERGUNTAS_PRESTADOR } from '../conteudoServicos';
 import { usePaginaPublica } from '../seo';
@@ -17,8 +18,8 @@ import { BotaoLink, Cartao, Perguntas, Selo } from '../../ui';
 
 export default function ServicosPrestadores() {
   usePaginaPublica({
-    titulo: 'Trabalhe como ajudante ou com a sua equipe | FRETOGO Serviços',
-    descricao: 'Crie o seu perfil com funções, região, distância e dias disponíveis. Autônomo ou por empresa prestadora. As oportunidades de serviço estão em construção.',
+    titulo: 'Trabalhe como ajudante ou motorista sem veículo | FRETOGO Serviços',
+    descricao: 'Perfil de ajudante ou de motorista sem veículo, analisado pela Torre de Controle. Vagas compatíveis, contrato digital e presença com foto e PIN, em homologação.',
     caminho: '/servicos/prestadores',
   });
 
@@ -30,14 +31,14 @@ export default function ServicosPrestadores() {
             <div className="fg-surgir max-w-3xl">
               <Selo tom="destaque">FRETOGO Serviços · para prestadores</Selo>
               <h1 id="titulo-prestadores" className="mt-5 font-titulo text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-                Serviços perto de você, do jeito que você trabalha.
+                Trabalho por diária perto de você, do jeito que você trabalha.
               </h1>
               <p className="mt-5 max-w-2xl text-lg text-marinho-100">
-                Crie o seu perfil com as funções, a região, a distância e os dias em que pode trabalhar. As oportunidades de serviço estão em construção; com o perfil analisado, você já estará pronto.
+                Como ajudante ou como motorista sem veículo, você monta o perfil com a região, a distância e os dias em que pode trabalhar. O feed de vagas, a candidatura, o contrato e a presença já foram desenvolvidos e estão em homologação.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <BotaoLink to={DESTINOS.perfilPrestador} variante="principal" tamanho="grande">Criar meu perfil</BotaoLink>
-                <BotaoLink to={DESTINOS.cadastrarEmpresaPrestadora} variante="contorno" tom="escuro" tamanho="grande">Sou empresa prestadora</BotaoLink>
+                <BotaoLink to={DESTINOS.perfilMotoristaSemVeiculo} variante="contorno" tom="escuro" tamanho="grande">Sou motorista sem veículo</BotaoLink>
               </div>
             </div>
             <IlustracaoHero cena="prestadores" />
@@ -46,7 +47,7 @@ export default function ServicosPrestadores() {
 
         <section aria-labelledby="perfil-prestador" className="bg-nevoa py-16 sm:py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <TituloSecao id="perfil-prestador" sobretitulo="Seu perfil" titulo="Você define onde e quando trabalha" texto="Esses dados vão servir para mostrar só os serviços que combinam com você." />
+            <TituloSecao id="perfil-prestador" sobretitulo="Perfil do ajudante" titulo="Você define onde e quando trabalha" texto="Esses dados servem para mostrar só as vagas que combinam com você." />
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {PERFIL_PRESTADOR.map(p => (
                 <li key={p.titulo}>
@@ -62,6 +63,24 @@ export default function ServicosPrestadores() {
                 <li key={f} className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm font-semibold text-marinho">{f}</li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        <section aria-labelledby="motorista-sem-veiculo" className="scroll-mt-20 bg-white py-16 sm:py-20">
+          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+            <div>
+              <TituloSecao id="motorista-sem-veiculo" sobretitulo="Motorista sem veículo" titulo="Dirija o veículo da empresa, por diária" texto="Informe a categoria, a validade da CNH e se tem EAR, e envie a foto da CNH. Depois da análise da Torre, você vê só as vagas da sua categoria." />
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <SeloDisponibilidade funcionalidade="servico-perfil-motorista" />
+                <BotaoLink to={DESTINOS.perfilMotoristaSemVeiculo} variante="secundario">Criar perfil de motorista</BotaoLink>
+              </div>
+            </div>
+            <Cartao como="article">
+              <span aria-hidden="true" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-marinho-100 text-marinho"><IdCard size={22} /></span>
+              <h3 className="mt-4 font-bold text-marinho">Tem veículo próprio?</h3>
+              <p className="mt-1 text-sm text-slate-600">Então o seu caminho é o mercado de Fretes, como transportador: você recebe fretes compatíveis com o seu veículo e é pago por viagem.</p>
+              <div className="mt-4"><BotaoLink to={DESTINOS.paginaMotoristas} variante="fantasma">Sou transportador</BotaoLink></div>
+            </Cartao>
           </div>
         </section>
 
@@ -103,11 +122,12 @@ export default function ServicosPrestadores() {
         <section aria-labelledby="analise-prestador" className="py-16 sm:py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <TituloSecao id="analise-prestador" sobretitulo="Segurança" titulo="O que acontece depois do cadastro" />
+            <LegendaDisponibilidade />
             <div className="mt-10 grid gap-4 md:grid-cols-2">
               <Cartao como="article" className="h-full">
                 <div className="flex items-start justify-between gap-3">
                   <span aria-hidden="true" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-marinho-100 text-marinho"><ShieldCheck size={22} /></span>
-                  <Selo tom="ok">Disponível</Selo>
+                  <SeloDisponibilidade funcionalidade="servico-perfil-ajudante" />
                 </div>
                 <h3 className="mt-4 font-bold text-marinho">Análise da Torre de Controle</h3>
                 <p className="mt-1 text-sm text-slate-600">
@@ -117,16 +137,18 @@ export default function ServicosPrestadores() {
               <Cartao como="article" className="h-full">
                 <div className="flex items-start justify-between gap-3">
                   <span aria-hidden="true" className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-marinho-100 text-marinho"><HardHat size={22} /></span>
-                  <Selo tom="embreve">Em breve</Selo>
+                  <SeloDisponibilidade funcionalidade="servico-candidatura" />
                 </div>
-                <h3 className="mt-4 font-bold text-marinho">Oportunidades de serviço</h3>
+                <h3 className="mt-4 font-bold text-marinho">Vagas, contrato e presença</h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Serviços compatíveis com a sua região, distância, funções e dias, candidatura, confirmação, registro de chegada e saída e pagamento. Tudo isso está em construção.
+                  Vagas compatíveis com a sua região, distância, funções e dias, candidatura, contrato digital e registro de chegada e saída. Já desenvolvidos e em homologação. Documento fiscal e pagamento ainda estão em desenvolvimento.
                 </p>
               </Cartao>
             </div>
           </div>
         </section>
+
+        <TresMercados id="tres-mercados-prestador" />
 
         <section aria-labelledby="perguntas-prestador" className="bg-nevoa py-16 sm:py-20">
           <div className="mx-auto max-w-3xl px-4 sm:px-6">

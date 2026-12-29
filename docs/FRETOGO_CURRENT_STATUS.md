@@ -2,14 +2,47 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 28/12/2026, LEGACY-2
+## Última atualização: 29/12/2026, COM-7
+
+**COM-7, apresentação pública coerente com o que existe (29/12/2026)**: branch `claude/com-7-apresentacao` (base: plano de lançamento, #49). Só frontend e documentação; nenhuma função, regra ou pagamento muda.
+- Matriz única de disponibilidade em `src/publico/disponibilidade.ts`. Níveis: planejado, em branch, na `main`, em produção. Selos públicos:
+  - "Disponível": só o que está homologado em produção;
+  - "Em homologação": já desenvolvido, ainda não em produção;
+  - "Em breve": ainda não desenvolvido.
+- Nenhuma página escreve o selo à mão (`tests/unit/com7.test.tsx`).
+- `/servicos` e `/servicos/prestadores` apresentam os três mercados:
+  - ajudantes operacionais;
+  - motoristas sem veículo, com seção própria e link para `/perfil/motorista-sem-veiculo`;
+  - transportadores, apontando para Fretes.
+- Textos de Home, Empresas, Ajuda e Fretes: sem "em construção" nem "em breve, contrate".
+- Endereço, compartilhamento e busca:
+  - `index.html` com título, descrição, `theme-color` #08294F, Open Graph e Twitter;
+  - imagem própria `public/og-fretogo.png` (1200×630, fora do cache do app);
+  - cada página pública troca título, descrição, canônico e as tags de compartilhamento;
+  - barra do app instalado no marinho (o `id` do manifesto não muda);
+  - `robots.txt` bloqueia também `/vagas` e `/conta`.
+- O plano de lançamento ganhou:
+  - seção 3A: matriz por funcionalidade, conferida por teste;
+  - seção 3B: CONT-4, E5, UX-4, FTI, E6 e E7;
+  - seção 3C: ações de painel do responsável, com o caminho de cada menu;
+  - seção 3D: proposta do `deploy.yml`, não aplicada.
+- Revisão final (pedida pelo responsável): o fluxo original de Fretes (`frete-publicar`, `frete-motorista`, `frete-acompanhar`) estava em `producao`, mas as regras oficiais estão em bloqueio total. A correção:
+  - essas três entradas foram para `main`, e as 20 entradas da matriz foram revistas;
+  - `REGRAS_OFICIAIS = 'bloqueio_total'` foi incluído, igual à seção 1 do plano;
+  - entrada em `producao` passa a exigir o campo `homologacao`;
+  - com bloqueio total, nenhum selo "Disponível", nem na legenda.
+  O controle negativo confirma: com `producao` de volta, 4 testes falham. Hoje nenhum recurso aparece "Disponível".
+- Testes: type-check ok (3 erros antigos), build ok, unitários 504, regras 82, funções 59, integração 142, PWA 11. Capturas de celular e computador em `docs/evidencias/com-7/`.
+- **Próximo passo exato:** CONT-4 (documento fiscal: envio, guarda privada e conferência manual, sem emissão nem pagamento), em branch própria a partir da COM-7.
+
+## Atualização anterior: 28/12/2026, LEGACY-2
 
 **LEGACY-2, limpeza do código sem uso (28/12/2026)**: branch `claude/legacy-2-limpeza` (base: LEGACY-1). Evidências: seção 8 de `docs/legado-inventario.md`.
 - 40 arquivos removidos (33 candidatos, 2 duplicatas, 5 substituídos), cada um conferido na `main` e na ponta dos 39 PRs abertos.
 - Regressão antes e depois: TypeScript de 16 para 3 erros antigos (nenhum novo); mesmas 581 fontes no pacote, mesmos 83 exports, mesmas 47 rotas; unitários 482, regras 82, funções 59, integração 142, PWA 11 e telas 31/31 iguais nos dois lados.
 - Fora da limpeza: FTI antiga, `ClientContext`/`DriverContext`, rotas antigas, Mercado Pago, Firebase, Functions, fretes, despacho, PIN, rastreamento e configuração da Vercel.
 - Plano de lançamento em `docs/plano-lancamento-producao.md` (PR próprio, só documentação): ordem dos PRs, regras P1 a P4, Firebase de homologação, SEO (COM-7), testes dos cinco perfis e retorno.
-- **Próximo passo exato:** CONT-4 (fluxo fiscal sem emissão), depois E5. Pendentes do responsável: seção 8 do plano de lançamento.
+- Próximo passo (na época): COM-7 (pedida antes da CONT-4), depois CONT-4 e E5.
 
 ## Atualização anterior: 28/12/2026, LEGACY-1
 

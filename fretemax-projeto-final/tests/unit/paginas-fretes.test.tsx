@@ -3,6 +3,7 @@
 // Todo link leva a rota existente; o mural aparece "Em breve" sem link;
 // as categorias batem com a tabela do servidor; nada inventado.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { seloDe } from '../../src/publico/disponibilidade';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ConsentimentoProvider from '../../src/publico/consentimento/ConsentimentoProvider';
@@ -65,13 +66,14 @@ describe('/fretes (empresas)', () => {
     expect(screen.getAllByRole('link', { name: /^Publicar frete/ }).every(l => l.getAttribute('href') === '/cliente')).toBe(true);
   });
 
-  it('o frete rápido está disponível; o mural aparece "Em breve" e sem botão', () => {
+  it('o frete rápido mostra o selo da matriz (hoje "Em homologação", nunca "Disponível" antes de P1); o mural aparece "Em breve" e sem botão', () => {
     montar('/fretes');
     const mural = screen.getByRole('heading', { name: /Mural de cargas/ }).closest('article')!;
     expect(within(mural).getByText('Em breve')).toBeTruthy();
     expect(within(mural).queryByRole('link')).toBeNull();
     const rapido = screen.getByRole('heading', { name: /Frete rápido/ }).closest('article')!;
-    expect(within(rapido).getByText('Disponível')).toBeTruthy();
+    expect(within(rapido).getByText(seloDe('frete-publicar'))).toBeTruthy();
+    expect(within(rapido).queryByText('Disponível')).toBeNull();
   });
 
   it('as sete categorias com o peso do servidor', () => {

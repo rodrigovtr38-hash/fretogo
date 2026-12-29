@@ -62,6 +62,7 @@ const TONS_SELO = {
   destaque: 'bg-amarelo-claro text-marinho',
   ok: 'bg-emerald-100 text-emerald-900',
   embreve: 'border border-dashed border-slate-400 bg-white text-slate-700',
+  homologacao: 'bg-sky-100 text-sky-900',
 } as const;
 
 export function Selo({ tom = 'neutro', children }: { tom?: keyof typeof TONS_SELO; children: ReactNode }) {

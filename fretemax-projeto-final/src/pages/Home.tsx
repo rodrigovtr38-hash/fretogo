@@ -24,21 +24,22 @@ import { useScriptOpcional } from '../publico/consentimento/useScriptOpcional';
 import BannerRotativo from '../publico/componentes/BannerRotativo';
 import { DemoPerfilPrestador, DemoViagem } from '../publico/componentes/Demonstracoes';
 import { IconeVeiculo } from '../publico/componentes/Ilustracoes';
+import { SeloDisponibilidade } from '../publico/componentes/Disponibilidade';
 import EstruturaPublica, { Passo, TituloSecao } from '../publico/componentes/EstruturaPublica';
 import { usePaginaPublica } from '../publico/seo';
 import {
   CATEGORIAS_VEICULO, DESTAQUES, DESTINOS, FUNCOES_SERVICOS, PERGUNTAS, formatarPeso,
 } from '../publico/conteudoHome';
 import {
-  BotaoLink, Cartao, CartaoLink, Perguntas, Selo,
+  BotaoLink, Cartao, CartaoLink, Perguntas,
 } from '../ui';
 
 export default function HomePage() {
   useScriptOpcional('adsense');
 
   usePaginaPublica({
-    titulo: 'FRETOGO | Fretes e serviços operacionais',
-    descricao: 'Publique fretes, encontre cargas compatíveis com o seu veículo e, em breve, contrate ajudantes e equipes. Uma conta para empresas, motoristas e prestadores.',
+    titulo: 'FRETOGO | Fretes, motoristas e ajudantes para a sua operação',
+    descricao: 'A FRETOGO conecta empresas a transportadores com veículo próprio, motoristas sem veículo e ajudantes operacionais. Uma conta para publicar fretes e contratar por diária.',
     caminho: '/',
   });
 
@@ -112,12 +113,13 @@ export default function HomePage() {
         <section aria-labelledby="servicos" className="scroll-mt-20 bg-marinho py-16 text-white sm:py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <TituloSecao claro id="servicos" sobretitulo="FRETOGO Serviços" titulo="Ajudantes e equipes para a sua operação." texto="Carga e descarga, conferência, separação de pedidos e mais, com profissionais da sua região." />
+              <TituloSecao claro id="servicos" sobretitulo="FRETOGO Serviços" titulo="Ajudantes e motoristas sem veículo para a sua operação." texto="Carga e descarga, conferência, separação de pedidos e motoristas para dirigir o veículo da empresa, por diária, com profissionais da sua região." />
             </div>
             <div className="mt-10 grid gap-6 lg:grid-cols-2">
               <div className="rounded-2xl border border-white/15 bg-white/5 p-6">
-                <h3 className="flex items-center gap-2 text-xl font-bold"><HardHat size={22} aria-hidden="true" /> Prestadores: já dá para começar</h3>
-                <p className="mt-3 text-marinho-100">Crie o seu perfil com as funções, a região, a distância e os dias em que pode trabalhar. Você pode atuar sozinho ou por uma empresa prestadora.</p>
+                <h3 className="flex items-center gap-2 text-xl font-bold"><HardHat size={22} aria-hidden="true" /> Profissionais: ajudante ou motorista sem veículo</h3>
+                <p className="mt-3 text-marinho-100">O perfil tem as funções ou a CNH, a região, a distância e os dias em que você pode trabalhar. Você pode atuar sozinho ou por uma empresa prestadora.</p>
+                <p className="mt-4"><SeloDisponibilidade funcionalidade="servico-perfil-ajudante" /></p>
                 <ul className="mt-5 flex flex-wrap gap-2" aria-label="Funções disponíveis no perfil">
                   {FUNCOES_SERVICOS.map(f => (
                     <li key={f} className="rounded-full border border-white/25 px-3 py-1 text-sm">{f}</li>
@@ -129,9 +131,9 @@ export default function HomePage() {
                 </div>
               </div>
               <div className="rounded-2xl border border-white/15 bg-white/5 p-6">
-                <h3 className="flex items-center gap-2 text-xl font-bold"><Building2 size={22} aria-hidden="true" /> Empresas: solicitar ajudantes</h3>
-                <p className="mt-3 text-marinho-100">A publicação de vagas, a escolha dos candidatos e o acompanhamento do serviço estão em construção. A sua empresa já pode criar o cadastro e organizar a equipe.</p>
-                <p className="mt-5"><Selo tom="embreve">Em breve: solicitar ajudantes</Selo></p>
+                <h3 className="flex items-center gap-2 text-xl font-bold"><Building2 size={22} aria-hidden="true" /> Empresas: contratar por diária</h3>
+                <p className="mt-3 text-marinho-100">Vaga, candidatos compatíveis, contrato digital e presença com foto e PIN já foram desenvolvidos e estão em homologação. Documento fiscal e pagamento ainda estão em desenvolvimento.</p>
+                <p className="mt-5"><SeloDisponibilidade funcionalidade="servico-publicar" /></p>
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                   <BotaoLink to={DESTINOS.cadastrarEmpresa} variante="contorno" tom="escuro">Cadastrar minha empresa</BotaoLink>
                   <BotaoLink to={DESTINOS.paginaServicos} variante="contorno" tom="escuro">Como vai funcionar</BotaoLink>
@@ -144,7 +146,7 @@ export default function HomePage() {
         {/* Por dentro do app: demonstrações das telas que já existem */}
         <section aria-labelledby="por-dentro" className="scroll-mt-20 bg-nevoa py-16 sm:py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <TituloSecao id="por-dentro" sobretitulo="Por dentro do app" titulo="Veja como fica no celular." texto="Duas telas que já funcionam hoje: o acompanhamento do frete e o perfil do prestador." />
+            <TituloSecao id="por-dentro" sobretitulo="Por dentro do app" titulo="Veja como fica no celular." texto="Ilustração de duas telas do app: o acompanhamento do frete e o perfil do prestador." />
             <div className="mt-12 grid gap-12 md:grid-cols-2">
               <div className="flex flex-col items-center gap-6">
                 <DemoViagem />
