@@ -23,6 +23,7 @@ import { Aviso, Pagina, Selo, estiloBotao } from '../empresa/ui';
 import { Carregando } from '../../ui';
 import { Info } from '../../components/oportunidades/Feed';
 import FormularioAvaliacao, { AvaliacaoFeita } from '../../components/contratos/FormularioAvaliacao';
+import DocumentoFiscal from '../../components/contratos/DocumentoFiscal';
 import ContratoDigital from '../../components/contratos/ContratoDigital';
 import { useServicosContratos, type DetalheContrato } from '../../context/contratosContexto';
 import {
@@ -335,6 +336,7 @@ export default function MeuContrato() {
           : <FormularioAvaliacao titulo="Como foi trabalhar com esta empresa?" ajuda="Sua nota ajuda outros profissionais. A empresa vê a nota e o comentário." ocupado={ocupado} aoEnviar={a => void avaliar(a)} />
       )}
       {c.status === 'concluida' && c.contrato.avaliacaoDaEmpresa && <AvaliacaoFeita rotulo="A empresa avaliou você" avaliacao={c.contrato.avaliacaoDaEmpresa} />}
+      {c.status === 'concluida' && <DocumentoFiscal vagaId={vagaId} papel="profissional" tipoVaga={c.tipo} />}
 
       <ContratoDigital vagaId={vagaId} papel="profissional" aoMudar={evento => {
         const texto = mensagemDoEvento(evento);

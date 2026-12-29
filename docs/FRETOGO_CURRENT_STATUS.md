@@ -2,7 +2,18 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 29/12/2026, COM-7
+## Última atualização: 29/12/2026, CONT-4
+
+**CONT-4, documento fiscal da contratação por período (29/12/2026)**: branch `claude/cont-4-fiscal` (base: COM-7, #50). Desenho, limites e o que depende do contador: `docs/fiscal.md`.
+- Depois da conclusão, o profissional (ajudante ou motorista sem veículo) envia o PDF do documento que ele emitiu (NFS-e, RPA ou outro), com número opcional. A empresa (dono, gestor, operador ou financeiro) ou a Torre abre o PDF e marca "conferido" ou "recusado" com motivo; depois da recusa, o profissional envia a versão seguinte.
+- Não emite nota, não calcula tributo, não exige MEI e não mexe em pagamento. "Conferido" só registra que a empresa viu o documento.
+- Servidor: `functions/lib/fiscal.js` e `functions/modulos/fiscal.js` (3 funções; exports 83 → 86). Arquivo privado em `contratos/{vagaId}/{uid}/fiscal-v{n}-{hash12}.pdf`, com hash; caminho nunca vai ao app; leitura de terceiros auditada; arquivo guardado na exclusão de conta. Regras do Firestore sem mudança.
+- Telas: seção "Documento fiscal" em "Meu contrato" e no contrato da empresa; pendência no histórico ("Documento fiscal pendente", "Documento recusado", "Documento em conferência"). Matriz pública: `servico-fiscal` em `branch`.
+- Transportador (Fretes) fora desta etapa: documentos de transporte próprios.
+- Testes: type-check ok (3 antigos), build ok, unitários 518, regras 82, funções 59, integração 152, PWA 11, homologação pelas telas 35/35 (4 etapas novas). Capturas em `docs/evidencias/cont-4/`.
+- **Próximo passo exato:** E5, arquitetura financeira (valor bruto, remuneração, taxa, tributos, líquido, situação, conciliação), só com Mercado Pago de teste e sem mudar tarifas; decisões CM1 a CM7 continuam pendentes.
+
+## Atualização anterior: 29/12/2026, COM-7
 
 **COM-7, apresentação pública coerente com o que existe (29/12/2026)**: branch `claude/com-7-apresentacao` (base: plano de lançamento, #49). Só frontend e documentação; nenhuma função, regra ou pagamento muda.
 - Matriz única de disponibilidade em `src/publico/disponibilidade.ts`. Níveis: planejado, em branch, na `main`, em produção. Selos públicos:

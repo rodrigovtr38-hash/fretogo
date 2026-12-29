@@ -83,11 +83,12 @@ describe('matriz de disponibilidade', () => {
     for (const id of [...CICLO_SERVICOS.map(e => e.funcionalidade), ...TRES_MERCADOS.map(m => m.funcionalidade)]) expect(ids).toContain(id);
   });
 
-  it('hoje, nada novo de Serviços nem a frota aparece como "Disponível"; fiscal, pagamento, mural e suporte são "Em breve"', () => {
+  it('hoje, nada novo de Serviços nem a frota aparece como "Disponível"; pagamento, mural e suporte são "Em breve"; o documento fiscal (CONT-4, em branch) é "Em homologação"', () => {
     for (const f of FUNCIONALIDADES.filter(x => x.mercado === 'servicos' || x.id === 'frete-frota' || x.id === 'frete-empresa')) {
       expect(seloDe(f.id), f.id).not.toBe('Disponível');
     }
-    for (const id of ['servico-fiscal', 'servico-pagamento', 'frete-mural', 'comum-suporte']) expect(seloDe(id)).toBe('Em breve');
+    for (const id of ['servico-pagamento', 'frete-mural', 'comum-suporte']) expect(seloDe(id)).toBe('Em breve');
+    expect(seloDe('servico-fiscal')).toBe('Em homologação');
   });
 
   it('nenhuma página pública mostra o texto "Disponível" enquanto nada estiver em produção (nem na legenda)', () => {

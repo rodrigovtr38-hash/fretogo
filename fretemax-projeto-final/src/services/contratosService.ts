@@ -130,6 +130,18 @@ export const servicosContratosFirebase: ServicosContratos = {
   async proporAditivo(vagaId, uid, proposta) {
     return (await chamar('proporAditivoContrato', { vagaId, uid, ...proposta })).diferencas || [];
   },
+  // CONT-4: documento fiscal. O arquivo vai em base64; o servidor confere tipo e tamanho.
+  async enviarDocumentoFiscal({ vagaId, tipo, numero, arquivo }) {
+    const conteudo = new Uint8Array(await arquivo.arrayBuffer());
+    let binario = '';
+    for (let i = 0; i < conteudo.length; i += 0x8000) binario += String.fromCharCode(...conteudo.subarray(i, i + 0x8000));
+    await chamar('enviarDocumentoFiscal', { vagaId, tipo, ...(numero ? { numero } : {}), arquivo: btoa(binario) });
+  },
+  async lerDocumentoFiscal(vagaId, uid, conteudo = false) {
+    const r = await chamar('lerDocumentoFiscal', { vagaId, ...(uid ? { uid } : {}), conteudo });
+    return { situacao: r.situacao, versoes: r.versoes || [], pdf: r.pdf || null };
+  },
+  conferirDocumentoFiscal: async p => { await chamar('conferirDocumentoFiscal', { ...p }); },
   avaliar: async (vagaId, avaliacao, uid) => { await chamar('avaliarContratacao', { vagaId, ...avaliacao, ...(uid ? { uid } : {}) }); },
 
   // Sem filtro de status na consulta (evita índice composto); o filtro é feito aqui.

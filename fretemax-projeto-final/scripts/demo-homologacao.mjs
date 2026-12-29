@@ -274,6 +274,67 @@ await etapa('ajudante', 'Vê o contrato concluído no histórico e avalia a empr
 });
 
 // ---------------------------------------------------------
+// CONT-4: documento fiscal do contrato concluído (envio, recusa, reenvio, conferência)
+// ---------------------------------------------------------
+// PDF fictício gerado na hora (nunca um documento real).
+const pdfDemo = (texto) => ({ name: 'documento-demo.pdf', mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4\n% ${texto}\n%%EOF\n`) });
+const secaoFiscal = (p) => p.getByRole('region', { name: 'Documento fiscal' });
+
+await etapa('ajudante', 'Vê a pendência fiscal; arquivo que não é PDF é recusado; envia o PDF (CONT-4)', async (p) => {
+  const fiscal = secaoFiscal(p);
+  await fiscal.getByText('Envie o documento fiscal deste contrato.').waitFor({ timeout: 15000 });
+  await fiscal.getByLabel('Recibo de pagamento a autônomo (RPA)').check();
+  await fiscal.getByLabel(/Arquivo PDF/).setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]) });
+  await fiscal.getByRole('button', { name: /Enviar documento fiscal/ }).click();
+  await fiscal.getByText('O arquivo precisa ser um PDF.').waitFor();
+  await fiscal.getByLabel(/Arquivo PDF/).setInputFiles(pdfDemo('RPA de demonstração'));
+  await fiscal.getByLabel(/Número do documento/).fill('DEMO-001');
+  await fiscal.getByRole('button', { name: /Enviar documento fiscal/ }).click();
+  await fiscal.getByText('Documento enviado. A empresa vai conferir.').waitFor({ timeout: 15000 });
+});
+
+const linhaFiscalDiego = async (p) => {
+  await ir(p, 'ORG/contratos');
+  const linha = p.getByRole('region', { name: /Concluídos/ }).getByRole('listitem', { name: /Contrato Diego/ });
+  await linha.getByText(/Documento em conferência/).first().waitFor({ timeout: 15000 });
+  await linha.getByRole('button', { name: 'Ver presença e avaliação' }).click();
+  return linha;
+};
+
+await etapa('empresa', 'Abre o PDF enviado e recusa com motivo', async (p) => {
+  const linha = await linhaFiscalDiego(p);
+  const fiscal = secaoFiscal(linha);
+  await fiscal.getByText(/nº DEMO-001 · versão 1/).waitFor({ timeout: 15000 });
+  await fiscal.getByRole('button', { name: /Ver documento enviado/ }).click();
+  await fiscal.getByRole('link', { name: /Abrir PDF em outra aba/ }).waitFor({ timeout: 15000 });
+  await fiscal.getByRole('button', { name: 'Recusar' }).click();
+  await fiscal.getByLabel(/Motivo da recusa/).fill('Falta o CNPJ da empresa como tomadora (demonstração).');
+  await fiscal.getByRole('button', { name: 'Confirmar recusa' }).click();
+  await fiscal.getByText('Documento recusado. Aguardando um novo envio.').waitFor({ timeout: 15000 });
+});
+
+await etapa('ajudante', 'Vê o motivo da recusa e envia o documento corrigido', async (p) => {
+  await ir(p, '/vagas/ajudante/contratos');
+  await p.getByText(/Documento recusado/).first().waitFor({ timeout: 15000 });
+  await p.getByRole('link', { name: /Descarga de caminhão no CD/ }).first().click();
+  const fiscal = secaoFiscal(p);
+  await fiscal.getByText(/Falta o CNPJ da empresa como tomadora/).waitFor({ timeout: 15000 });
+  await fiscal.getByLabel('Recibo de pagamento a autônomo (RPA)').check();
+  await fiscal.getByLabel(/Arquivo PDF/).setInputFiles(pdfDemo('RPA corrigido de demonstração'));
+  await fiscal.getByRole('button', { name: /Enviar documento fiscal/ }).click();
+  await fiscal.getByText('Documento enviado. A empresa vai conferir.').waitFor({ timeout: 15000 });
+});
+
+await etapa('empresa', 'Confere a versão 2; a tela avisa que isso não libera pagamento', async (p) => {
+  const linha = await linhaFiscalDiego(p);
+  const fiscal = secaoFiscal(linha);
+  await fiscal.getByText(/versão 2/).waitFor({ timeout: 15000 });
+  await fiscal.getByText(/não libera pagamento/).waitFor();
+  await fiscal.getByRole('button', { name: 'Marcar como conferido' }).click();
+  await fiscal.getByText('Documento fiscal conferido pela empresa.').waitFor({ timeout: 15000 });
+});
+
+// ---------------------------------------------------------
 // Motorista sem veículo
 // ---------------------------------------------------------
 await etapa('empresa', 'Assina o contrato da motorista escolhida na vaga de carreta', async (p) => {

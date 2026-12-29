@@ -7,6 +7,8 @@
 // Sem Firebase.
 // =========================================================
 
+import { SELO_FISCAL, situacaoFiscal, type SituacaoFiscal } from './fiscal';
+
 export type TipoPresenca = 'entrada' | 'saida';
 
 export interface ResumoPresenca {
@@ -319,6 +321,8 @@ export interface ItemContrato {
   contrato: ResumoContrato;
   /** CONT-3: termos em vigor (do contrato assinado ou, em contrato antigo, da vaga gravada). */
   termos: TermosContrato | null;
+  /** CONT-4: situação do documento fiscal (só em contrato concluído). */
+  fiscal: SituacaoFiscal;
 }
 
 /**
@@ -347,6 +351,7 @@ export function lerItemContrato(d: Record<string, any>): ItemContrato | null {
     canceladoPor: cancelado ? (d.status === 'desistiu' ? 'profissional' : 'empresa') : null,
     contrato: lerResumoContrato(d),
     termos: termosDaCandidatura(d),
+    fiscal: situacaoFiscal(d),
   };
 }
 
@@ -389,7 +394,10 @@ export function situacaoDoContrato(i: ItemContrato, eu: 'empresa' | 'profissiona
     return `${presenca.completos} dia(s) completo(s)${sem > 0 ? `, ${sem} sem saída` : ''}.`;
   }
   const minha = eu === 'empresa' ? avaliacaoDaEmpresa : avaliacaoDoProfissional;
-  return minha ? `Concluído com ${presenca.completos} dia(s). Avaliação enviada.` : `Concluído com ${presenca.completos} dia(s). Falta a sua avaliação.`;
+  const base = minha ? `Concluído com ${presenca.completos} dia(s). Avaliação enviada.` : `Concluído com ${presenca.completos} dia(s). Falta a sua avaliação.`;
+  // CONT-4: pendência do documento fiscal, quando houver.
+  const fiscal = i.fiscal && i.fiscal !== 'nao_se_aplica' && i.fiscal !== 'conferido' ? ` ${SELO_FISCAL[i.fiscal].texto}.` : '';
+  return base + fiscal;
 }
 
 /** Rótulo e tom do selo de cada contrato (mesma regra nas telas da empresa e do profissional). */
