@@ -26,6 +26,7 @@ Mapa completo: `FRETOGO_PRODUCT_MAP.md` · telas: `FRETOGO_SCREEN_MAP.md` · dad
 |  | Andamento E3 (23/12/2026): **concluída**. T3 (PR #30), T4 frota (PR #31), T5 vagas de motorista sem veículo (PR #32), T6 fretes para a frota (PR #33) e T9 vagas de ajudante com "Publicar oportunidade" nas três modalidades (PR #34). Segue a E4. Conferência da visão completa e incompatibilidades I1 a I7: `arquitetura-mercados.md`, seção 5 |  |  |
 | **E4** Ambiente profissional | `/profissional`, CNH, veículos, preferências em passos, feeds separados, candidaturas, contratos, check-in, avaliações; motorista da frota executa o frete com a CNH conferida (I1) | T4, T5, T6b, CAD-3, F2.1, F2.2 | Cada atividade vê só o seu feed; endereço só após seleção |
 | **E5** Pagamentos ⚠ | Oferta única, taxas por modalidade (A: Fretes; B: contratos por período com taxa por fora), piso ANTT (I4, CM9), repasse do frete da frota (I2, CM8), liberação, cancelamento, estorno, extrato separado | T7, T8 | Testado com Mercado Pago de teste; fretes antigos intactos |
+| **E5-0** Especificação (só documento) | Modelos comerciais, feeds, Torre (ADMIN-1 a 6), escala, PWA/Play Store: `E5-0-especificacao.md` | CONT-4 | Aprovação do responsável antes da E5-1 |
 | **E6** Experiência | Telas antigas no tema novo (UX-3 a UX-7), notificações, suporte, desempenho | UX-3..UX-7 | Lighthouse e acessibilidade; nenhuma tela no tema escuro antigo |
 | **E7** Homologação e lançamento | Contas simuladas, 23 cenários, aparelhos reais, merges e publicação | T10, `integracao.md` | Critério final abaixo |
 

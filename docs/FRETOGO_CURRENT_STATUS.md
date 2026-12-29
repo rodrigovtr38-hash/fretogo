@@ -2,7 +2,17 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 29/12/2026, CONT-4
+## Última atualização: 29/12/2026, E5-0
+
+**E5-0, especificação comercial, feeds, Torre, escala e PWA (29/12/2026)**: branch `claude/e5-0-especificacao` (base: CONT-4, #51). Só documentação: `docs/E5-0-especificacao.md`.
+- Dois modelos comerciais: Serviços (ajudante e motorista sem veículo; taxa por fora 15%/10% como proposta, simulações R$ 130 a R$ 250) e Fretes (Conecta novo + Gestão atual; regressiva por faixas como proposta). Taxas atuais de Fretes sem mudança.
+- Inteligência de preço: V1 só recomenda; V2 (aumento só para cima, com teto da empresa) depois de dados. Nunca reduzir o valor do profissional.
+- Achado bloqueante antes da P1: botão "Zerar QA" do `Admin.tsx` apaga do navegador fretes sem `transactionId` (inclui fretes reais ainda não pagos). Correção planejada na ADMIN-1.
+- Torre: auditoria (cálculo no navegador com `limit(500)`, `onSnapshot` em coleções inteiras) e plano ADMIN-1 a ADMIN-6. App: entrada direta quando há uma só atividade; PWA agora, Play Store (TWA) depois.
+- Mercado Pago: split 1:1 não é custódia; E5 começa com recebimento na conta FRETOGO e repasse pela Torre.
+- **Próximo passo exato:** aprovação do responsável (CM1–CM4, CM10, CM11, CD4); depois E5-1 (cálculo puro e política versionada de Serviços, sem cobrança) e ADMIN-1 (casca modular + correção do "Zerar QA").
+
+## 29/12/2026, CONT-4
 
 **CONT-4, documento fiscal da contratação por período (29/12/2026)**: branch `claude/cont-4-fiscal` (base: COM-7, #50). Desenho, limites e o que depende do contador: `docs/fiscal.md`.
 - Depois da conclusão, o profissional (ajudante ou motorista sem veículo) envia o PDF do documento que ele emitiu (NFS-e, RPA ou outro), com número opcional. A empresa (dono, gestor, operador ou financeiro) ou a Torre abre o PDF e marca "conferido" ou "recusado" com motivo; depois da recusa, o profissional envia a versão seguinte.
