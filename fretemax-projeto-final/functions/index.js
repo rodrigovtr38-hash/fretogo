@@ -3244,6 +3244,12 @@ Object.assign(exports, require('./modulos/fiscal')({
   enviarPush: sendPushInternal,
 }));
 
+// E5-1: extrato da contratação por período (valores previstos e taxa proposta).
+// Só leitura: não cobra nem paga.
+Object.assign(exports, require('./modulos/financeiro-servicos')({
+  functions, db, runtimeOpts, isAdminAuth,
+}));
+
 // Fase E4 (E4-2): exclusão de conta (LGPD), pedida pela pessoa e decidida pela
 // Torre. Apaga e anonimiza dados pessoais; fretes, pagamentos e auditoria ficam.
 Object.assign(exports, require('./modulos/conta')({

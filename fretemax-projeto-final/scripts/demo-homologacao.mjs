@@ -131,6 +131,10 @@ await etapa('empresa', 'Publica serviço para ajudantes (formulário completo, c
   await f.getByLabel('Esforço físico').selectOption('moderado');
   await f.getByText('Luva', { exact: true }).click();
   await f.getByLabel('Diária por ajudante (R$)').fill('140');
+  // E5-1: 2 ajudantes × 3 dias × R$ 140 = R$ 840; taxa proposta 15% = R$ 126; total R$ 966.
+  const sim = f.getByLabel('Simulação de valores');
+  await sim.getByText('Taxa FRETOGO (15%, proposta)').waitFor({ timeout: 10000 });
+  for (const v of [/^R\$\s840,00$/, /^R\$\s126,00$/, /^R\$\s966,00$/]) await sim.getByText(v).waitFor({ timeout: 5000 });
   await f.getByRole('button', { name: 'Publicar serviço', exact: true }).click();
   await esperarTexto(p, /Serviço publicado/);
 });
@@ -179,6 +183,27 @@ await etapa('ajudante', 'Abre "Meu contrato", lê o PDF e assina: a contrataçã
   await contrato.getByRole('button', { name: /Li, concordo e assino digitalmente/ }).click();
   await esperarTexto(p, /Contrato assinado pelas duas partes/);
   await contrato.getByText('Assinado pelas duas partes').waitFor({ timeout: 15000 });
+});
+
+await etapa('ajudante', 'Vê os valores do contrato: só o valor dele, sem taxa e sem cobrança (E5-1)', async (p) => {
+  const valores = p.getByRole('region', { name: 'Valores do contrato' });
+  await valores.getByText('Você recebe (previsto)').waitFor({ timeout: 15000 });
+  await valores.getByText(/^R\$\s420,00$/).waitFor();
+  await valores.getByText('Sem cobrança nesta fase').waitFor();
+  if (await valores.getByText(/Taxa FRETOGO/).count()) throw new Error('o profissional não deveria ver a taxa');
+  await valores.scrollIntoViewIfNeeded();
+});
+
+await etapa('empresa', 'Vê os valores do contrato com a taxa proposta e o total (E5-1)', async (p) => {
+  await ir(p, 'ORG/ajudantes');
+  const cartao = p.locator('li, article, section').filter({ hasText: TITULO_NOVA }).last();
+  if (await cartao.getByRole('button', { name: 'Ver candidatos' }).count()) await cartao.getByRole('button', { name: 'Ver candidatos' }).click();
+  const valores = cartao.getByRole('region', { name: 'Valores do contrato' }).first();
+  await valores.getByText('Taxa FRETOGO (15%, proposta)').waitFor({ timeout: 15000 });
+  await valores.getByText(/^R\$\s63,00$/).waitFor();
+  await valores.getByText(/^R\$\s483,00$/).waitFor();
+  await valores.getByText(/ainda não cobrada/).waitFor();
+  await valores.scrollIntoViewIfNeeded();
 });
 
 // ---------------------------------------------------------

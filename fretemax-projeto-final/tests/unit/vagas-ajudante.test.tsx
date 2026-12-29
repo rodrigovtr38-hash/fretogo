@@ -473,7 +473,7 @@ describe('feed de serviços para ajudante', () => {
 // Empresa
 // ---------------------------------------------------------
 describe('ajudantes da empresa', () => {
-  it('publica: valida, confirma a localização, mostra a remuneração sem taxa e envia só os campos do formulário', async () => {
+  it('publica: valida, confirma a localização, mostra a remuneração e a simulação da taxa proposta e envia só os campos do formulário', async () => {
     estado.ajudantes.publicarVaga.mockResolvedValue({ vagaId: 'v_n', dias: 7 });
     abrir('/empresa/org_a/ajudantes');
     fireEvent.click(await screen.findByRole('button', { name: 'Publicar serviço para ajudantes' }));
@@ -506,7 +506,11 @@ describe('ajudantes da empresa', () => {
     expect(within(resumo).getByText('7')).toBeTruthy();
     expect(within(resumo).getByText(/1\.050,00/)).toBeTruthy();
     expect(within(resumo).getByText(/3\.150,00/)).toBeTruthy();
-    expect(screen.getByText(/A taxa e a cobrança pelo FRETOGO entram em uma etapa futura/)).toBeTruthy();
+    expect(screen.getByText(/A cobrança pelo FRETOGO entra em uma etapa futura/)).toBeTruthy();
+    // E5-1: a empresa vê a simulação com a taxa proposta (não cobrada); o envio continua sem taxa.
+    const simulacao = screen.getByLabelText('Simulação de valores');
+    expect(within(simulacao).getByText('Taxa FRETOGO (15%, proposta)')).toBeTruthy();
+    expect(within(simulacao).getByText(/3\.622,50/)).toBeTruthy();
     fireEvent.click(within(form).getByRole('button', { name: 'Publicar serviço' }));
 
     await waitFor(() => expect(estado.ajudantes.publicarVaga).toHaveBeenCalledTimes(1));

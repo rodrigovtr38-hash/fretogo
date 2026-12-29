@@ -195,6 +195,16 @@ describe('vagas de motorista', () => {
     expect(await doc(`vagas/${r.vagaId}/privado/local`)).toMatchObject({ endereco: 'Rua do CD, 100, Guarulhos', contato: 'Portaria 11 3333-4444' });
   });
 
+  it('E5-1: diária opcional (sem ela, remuneração nula), política gravada e diária fora da faixa recusada', async () => {
+    const sem = await fns.publicarVagaMotorista.run({ organizacaoId: orgId, vaga: VAGA() }, ctx('dono'));
+    expect(await doc(`vagas/${sem.vagaId}`)).toMatchObject({ remuneracao: null, politicaServicos: 'servicos-v1' });
+    const com = await fns.publicarVagaMotorista.run({ organizacaoId: orgId, vaga: VAGA({ valorDiaria: 320.5 }) }, ctx('dono'));
+    expect((await doc(`vagas/${com.vagaId}`)).remuneracao).toEqual({ forma: 'diaria', valorDiaria: 320.5, cobranca: 'nenhuma' });
+    for (const valorDiaria of [0, -5, 20000, 'abc']) {
+      expect((await erroDe(fns.publicarVagaMotorista.run({ organizacaoId: orgId, vaga: VAGA({ valorDiaria }) }, ctx('dono')))).code).toBe('invalid-argument');
+    }
+  });
+
   it('o navegador não define CNH, status nem campos do servidor; datas e quantidade validadas', async () => {
     for (const vaga of [
       { ...VAGA(), cnhExigida: 'B' },

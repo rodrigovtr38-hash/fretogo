@@ -111,7 +111,9 @@ describe('contrato digital: aditivo e conclusão', () => {
     expect(() => cd.validarAditivo({ valorDiaria: 150, justificativa: 'Algum motivo aqui.' }, atual, ctx)).toThrow(/Nada mudou/);
     expect(() => cd.validarAditivo({ fim: '2027-01-03', justificativa: 'Algum motivo aqui.' }, atual, ctx)).toThrow();
     // Motorista não tem diária no contrato.
-    expect(() => cd.validarAditivo({ valorDiaria: 180, justificativa: 'Algum motivo aqui.' }, atual, { ...ctx, tipo: 'motorista' })).toThrow();
+    // E5-1: motorista só muda a diária se o contrato tiver diária registrada.
+    expect(() => cd.validarAditivo({ valorDiaria: 180, justificativa: 'Algum motivo aqui.' }, { ...atual, valorDiaria: null }, { ...ctx, tipo: 'motorista' })).toThrow(/não é registrado/);
+    expect(cd.validarAditivo({ valorDiaria: 180, justificativa: 'Algum motivo aqui.' }, atual, { ...ctx, tipo: 'motorista' }).valorDiaria).toBe(180);
     const m = cd.validarAditivo({ valorDiaria: 180, fim: '2027-01-11', justificativa: 'Mais um dia e reajuste.' }, atual, ctx);
     expect(m.diferencas.map((d: any) => d.campo)).toEqual(['valorDiaria', 'fim']);
     expect(m.termos.dias).toBe(6);

@@ -23,7 +23,9 @@ import {
 } from '../../lib/contrato';
 
 import { mensagemDeErro } from '../../lib/empresa';
-import { estiloBotao } from '../../pages/empresa/ui';import DocumentoFiscal from './DocumentoFiscal';
+import { estiloBotao } from '../../pages/empresa/ui';
+import DocumentoFiscal from './DocumentoFiscal';
+import ExtratoContrato from './ExtratoContrato';
 
 
 function Linha({ rotulo, r, aoVerFoto, entrada = false }: { rotulo: string; r: PresencaDoDia['entrada']; aoVerFoto: () => void; entrada?: boolean }) {
@@ -107,6 +109,8 @@ export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome
   aoMudar: () => void;
 }) {
   const servicos = useServicosContratos();
+  // Valores: mesmo critério do servidor (operacoes.publicar ou financeiro.ver).
+  const podeVerValores = podeConferirFiscal ?? podeGerir;
   const [dias, setDias] = useState<PresencaDoDia[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [foto, setFoto] = useState<{ rotulo: string; src: string | null } | null>(null);
@@ -281,6 +285,7 @@ export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome
           )
       )}
       {status === 'concluida' && contrato.avaliacaoDoProfissional && <AvaliacaoFeita rotulo={`${nome} avaliou a empresa`} avaliacao={contrato.avaliacaoDoProfissional} />}
+      {podeVerValores && ['confirmada', 'concluida'].includes(status) && <ExtratoContrato vagaId={vagaId} uid={uid} papel="empresa" />}
       {status === 'concluida' && <DocumentoFiscal vagaId={vagaId} uid={uid} papel="empresa" tipoVaga={tipo} podeConferir={podeConferirFiscal ?? podeGerir} aoMudar={aoMudar} />}
     </div>
   );

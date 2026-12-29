@@ -2,7 +2,17 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 29/12/2026, E5-0
+## Última atualização: 29/12/2026, E5-1
+
+**E5-1, valores da contratação por período (29/12/2026)**: branch `claude/e5-1-valores-servicos` (base: E5-0, #52). Desenho: `docs/financeiro-servicos.md`.
+- Política versionada `servicos-v1` (15%, promoção de 10% desligada, `status: proposta`, cobrança desligada), gravada em cada vaga nova (`politicaServicos`). Cálculo em centavos inteiros. A empresa vê na publicação uma simulação (valor dos profissionais, taxa proposta e total) e, no contrato, o extrato. O profissional vê só o valor dele.
+- `lerExtratoContrato` (só leitura; exports 86 → 87). A diária vem da versão assinada do contrato (o aditivo aceito muda o valor).
+- Vaga de motorista sem veículo aceita diária opcional (aparece no contrato e no extrato; o aditivo pode mudar).
+- Nada cobra nem paga. Fretes sem mudança. Regras do Firestore sem mudança.
+- Testes: type-check ok (3 antigos), build ok, unitários 533, regras 82, funções 59, integração 159, homologação pelas telas 37/37 (2 etapas novas). Capturas em `docs/evidencias/e5-1/`.
+- **Próximo passo exato:** ADMIN-1 (casca modular da Torre e correção do "Zerar QA"), em branch própria a partir da E5-1; depois E5-2 (lançamentos e estados de cobrança e repasse, sem dinheiro real).
+
+## 29/12/2026, E5-0
 
 **E5-0, especificação comercial, feeds, Torre, escala e PWA (29/12/2026)**: branch `claude/e5-0-especificacao` (base: CONT-4, #51). Só documentação: `docs/E5-0-especificacao.md`.
 - Dois modelos comerciais: Serviços (ajudante e motorista sem veículo; taxa por fora 15%/10% como proposta, simulações R$ 130 a R$ 250) e Fretes (Conecta novo + Gestão atual; regressiva por faixas como proposta). Taxas atuais de Fretes sem mudança.

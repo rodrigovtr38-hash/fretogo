@@ -142,6 +142,10 @@ export const servicosContratosFirebase: ServicosContratos = {
     return { situacao: r.situacao, versoes: r.versoes || [], pdf: r.pdf || null };
   },
   conferirDocumentoFiscal: async p => { await chamar('conferirDocumentoFiscal', { ...p }); },
+  async lerExtrato(vagaId, uid) {
+    const r = await chamar('lerExtratoContrato', { vagaId, ...(uid ? { uid } : {}) });
+    return { papel: r.papel, origemDiaria: r.origemDiaria, status: r.status, extrato: r.extrato };
+  },
   avaliar: async (vagaId, avaliacao, uid) => { await chamar('avaliarContratacao', { vagaId, ...avaliacao, ...(uid ? { uid } : {}) }); },
 
   // Sem filtro de status na consulta (evita índice composto); o filtro é feito aqui.

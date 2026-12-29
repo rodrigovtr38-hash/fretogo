@@ -30,6 +30,7 @@ import {
   NOME_STATUS_VAGA,
   VAGA_VAZIA,
   periodo,
+  duracaoEmDias,
   previaCnhDaVaga,
   problemasDaVaga,
   vagaDoFormulario,
@@ -41,6 +42,7 @@ import { EstadoDaLeitura, useOrganizacao } from './useOrganizacao';
 import ContratoNaEmpresa from '../../components/contratos/ContratoNaEmpresa';
 import PontoDeChegada from '../../components/contratos/PontoDeChegada';
 import { Aviso, Campo, Marcacao, Pagina, Secao, Selecao, Selo, estiloBotao } from './ui';
+import SimulacaoValores from '../../components/oportunidades/SimulacaoValores';
 
 const VAGA_ATIVA = ['aberta', 'preenchida'];
 
@@ -138,7 +140,16 @@ function FormularioPublicacao({ org, veiculos, aoPublicar, aoCancelar }: {
           <Marcacao nome="exigeEar" rotulo="Exigir EAR na CNH" descricao="Observação de quem exerce atividade remunerada como motorista." marcado={f.exigeEar} aoMudar={m => setF(a => ({ ...a, exigeEar: m }))} />
         </div>
       </Secao>
-      <p className="text-xs text-slate-600">O valor e a forma de pagamento ainda são combinados direto com o motorista; a cobrança pelo FRETOGO entra em uma etapa futura.</p>
+      <Secao titulo="Remuneração (opcional)">
+        <div className="flex flex-col gap-3">
+          <Campo rotulo="Diária por motorista (R$)" name="valorDiaria" inputMode="decimal" value={f.valorDiaria} onChange={e => mudar('valorDiaria')(e.target.value)}
+            ajuda={mostrar('valorDiaria') || 'Se informar, a diária aparece no contrato e no extrato. Sem ela, o valor fica combinado direto com o motorista.'} aria-invalid={Boolean(mostrar('valorDiaria'))} />
+          {f.valorDiaria.trim() && !problemas.valorDiaria && /^\d{4}-\d{2}-\d{2}$/.test(f.inicio) && /^\d{4}-\d{2}-\d{2}$/.test(f.fim) && f.fim >= f.inicio && (
+            <SimulacaoValores valorDiaria={Number(f.valorDiaria.replace(',', '.'))} dias={duracaoEmDias(f.inicio, f.fim)} pessoas={Number(f.quantidade)} rotuloPessoa="motorista" />
+          )}
+          <p className="text-xs text-slate-600">Por enquanto o pagamento é combinado direto com o motorista; a cobrança pelo FRETOGO entra em uma etapa futura.</p>
+        </div>
+      </Secao>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="submit" disabled={enviando} className={estiloBotao.principal}>{enviando ? 'Publicando…' : 'Publicar vaga'}</button>
