@@ -237,6 +237,14 @@ async function main() {
   await db.doc('fretes/frete-demo-qa-2').set({ clienteId: 'empresa-demo', categoria: 'moto', status: 'entregue', pagamentoStatus: 'aprovado', isQA: true, transactionId: 'QA_BYPASS_demo', pagamentoId: 'QA_BYPASS_demo', criadoEm: admin.firestore.FieldValue.serverTimestamp() });
   await db.doc('fretes/frete-demo-real-nao-pago').set({ clienteId: 'empresa-demo', categoria: 'toco', status: 'aguardando_pagamento', pagamentoStatus: 'pendente', criadoEm: admin.firestore.FieldValue.serverTimestamp() });
 
+  passo('E5-2: frete da empresa já entregue e pago, para a aba Fretes do Financeiro (fora dos feeds)');
+  await db.doc('fretes/frete-demo-empresa-entregue').set({
+    clienteId: 'empresa-demo', organizacaoId, categoria: 'toco', veiculo: 'toco', cidadeOrigem: 'Campinas - SP', cidadeDestinoFormatada: 'Santos - SP',
+    valorTotal: 1500, valorPedagio: 60, taxaFreto: 15, valorComissao: 216, valorMotorista: 1284, status: 'entregue',
+    pagamentoStatus: 'aprovado', pagamentoId: 'mp-demo-ficticio', pagoEm: admin.firestore.FieldValue.serverTimestamp(),
+    liquidadoEm: admin.firestore.FieldValue.serverTimestamp(), motoristaId: 'transportador-demo', criadoEm: admin.firestore.FieldValue.serverTimestamp(),
+  });
+
   passo('Pedido de exclusão de conta (LGPD) do transportador, para a fila da Torre');
   await fns.solicitarExclusaoConta.run({ confirmacao: 'EXCLUIR', motivo: 'Pedido de demonstração.' }, ctx('transportador-demo'));
 

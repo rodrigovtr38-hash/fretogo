@@ -193,6 +193,18 @@ describe('fretes: proteções atuais', () => {
   });
 });
 
+describe('E5-2: livro financeiro de Serviços fechado ao app', () => {
+  it('ninguém lê nem grava financeiro_servicos pelo app, nem a Torre', async () => {
+    const comoClaims = (uid: string, claims: Record<string, unknown>) => env.authenticatedContext(uid, claims).firestore();
+    for (const banco of [db(CLIENTE), db(MOTORISTA), comoClaims('torre_nova', { admin: true })]) {
+      await assertFails(getDoc(doc(banco, 'financeiro_servicos/vaga_uid')));
+      await assertFails(getDoc(doc(banco, 'financeiro_servicos/vaga_uid/lancamentos/contratado_v1')));
+      await assertFails(setDoc(doc(banco, 'financeiro_servicos/vaga_uid'), { devido: { totalCentavos: 1 } }));
+      await assertFails(setDoc(doc(banco, 'financeiro_servicos/vaga_uid/lancamentos/ajuste'), { totalCentavos: -1 }));
+    }
+  });
+});
+
 describe('fretes/secrets: PINs', () => {
   it('motorista não lê os PINs', async () => {
     await assertFails(getDoc(doc(db(MOTORISTA), 'fretes/frete_ativo/secrets/pins')));

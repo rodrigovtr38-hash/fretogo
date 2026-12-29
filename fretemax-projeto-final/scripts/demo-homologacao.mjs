@@ -271,6 +271,16 @@ await etapa('ajudante', 'Sem foto não confirma; entrada com foto, GPS e PIN; sa
   await esperarTexto(p, /PIN conferido/);
 });
 
+/** Marca uma nota (estrela) com o menu inferior fixo por cima: centraliza, clica e confere. */
+async function marcarNota(estrela) {
+  for (let tentativa = 0; tentativa < 3; tentativa += 1) {
+    await estrela.evaluate((el) => { el.scrollIntoView({ block: 'center' }); el.click(); });
+    if (await estrela.isChecked()) return;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error('a nota não ficou marcada');
+}
+
 await etapa('empresa', 'Conclui o serviço com confirmação e avalia o ajudante', async (p) => {
   await ir(p, 'ORG/contratos');
   const linha = p.getByRole('region', { name: /Em andamento/ }).getByRole('listitem', { name: /Contrato Diego/ }).filter({ hasText: 'Descarga de caminhão no CD' });
@@ -283,9 +293,10 @@ await etapa('empresa', 'Conclui o serviço com confirmação e avalia o ajudante
   const concluida = p.getByRole('region', { name: /Concluídos/ }).getByRole('listitem', { name: /Contrato Diego/ });
   if (!(await concluida.getByRole('button', { name: 'Fechar' }).count())) await concluida.getByRole('button', { name: 'Ver presença e avaliação' }).click();
   // O menu inferior fica fixo: centraliza a nota na tela antes de clicar (com force, o clique cairia no menu).
-  const estrela = concluida.getByLabel('5 – Excelente');
-  await estrela.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await estrela.check({ force: true });
+  // Espera o fim do carregamento do documento fiscal (o painel muda de altura) e
+  // marca a nota pelo próprio campo, conferindo que ficou marcada.
+  await concluida.getByText('Carregando documento fiscal…').waitFor({ state: 'detached', timeout: 20000 }).catch(() => undefined);
+  await marcarNota(concluida.getByLabel('5 – Excelente'));
   await concluida.getByRole('button', { name: 'Enviar avaliação' }).click();
   await concluida.getByText(/Sua avaliação/).first().waitFor({ timeout: 15000 });
 });
@@ -295,7 +306,7 @@ await etapa('ajudante', 'Vê o contrato concluído no histórico e avalia a empr
   await p.getByRole('region', { name: /Concluídos \(1\)/ }).waitFor();
   await p.getByRole('region', { name: /Cancelados \(1\)/ }).getByText('A empresa cancelou o serviço antes do início.').waitFor();
   await p.getByRole('link', { name: /Descarga de caminhão no CD/ }).first().click();
-  await p.getByLabel('4 – Muito bom').check({ force: true });
+  await marcarNota(p.getByLabel('4 – Muito bom'));
   await p.getByRole('button', { name: 'Enviar avaliação' }).click();
   await esperarTexto(p, 'Sua avaliação da empresa');
   await esperarTexto(p, 'A empresa avaliou você');
@@ -493,6 +504,31 @@ await etapa('empresa', 'Vê o dia comprovado (PIN, foto, distância) e conclui s
   // Contrato de 1 dia, 1 dia comprovado: sem justificativa.
   await cartao.getByRole('button', { name: 'Confirmar conclusão' }).click();
   await esperarTexto(p, /Serviço concluído/);
+});
+
+await etapa('empresa', 'Abre o Financeiro: Serviços e Fretes separados, valores registrados e nada cobrado (E5-2)', async (p) => {
+  await ir(p, 'ORG');
+  await p.getByRole('link', { name: /Financeiro/ }).first().click();
+  await p.getByRole('heading', { level: 1, name: 'Financeiro' }).waitFor({ timeout: 15000 });
+  await esperarTexto(p, /Nada é cobrado nem pago pelo FRETOGO nesta fase/);
+  const resumo = p.getByRole('region', { name: 'Resumo de Serviços' });
+  await resumo.waitFor({ timeout: 20000 });
+  // O contrato novo do ajudante (3 × R$ 140) foi registrado pelo gatilho quando ele assinou.
+  const novo = p.getByRole('listitem').filter({ hasText: TITULO_NOVA }).first();
+  await novo.getByText('Taxa FRETOGO (15%, proposta)').waitFor({ timeout: 20000 });
+  await novo.getByText(/^R\$\s483,00$/).waitFor();
+  // Contrato concluído sem documento fiscal conferido: aparece a pendência.
+  await p.getByRole('list', { name: 'Pendências' }).first().waitFor({ timeout: 20000 });
+  await p.getByRole('tab', { name: 'Fretes' }).click();
+  await p.locator('[role="tabpanel"]#painel-fretes').waitFor();
+  // Frete da semente: entregue e pago, em nome da empresa. A empresa vê o valor pago,
+  // nunca a comissão nem o valor do motorista.
+  const frete = p.getByRole('listitem', { name: /^Frete Campinas/ }).first();
+  await frete.getByText(/^R\$\s1\.500,00$/).waitFor({ timeout: 20000 });
+  await frete.getByText('Recebido pelo Mercado Pago').waitFor();
+  await frete.getByText(/A repassar ao motorista/).waitFor();
+  if (await frete.getByText(/Taxa|comissão|1\.284/i).count()) throw new Error('a empresa viu a comissão ou o valor do motorista em Fretes');
+  if (await p.getByText('Resumo de Serviços').count()) throw new Error('Serviços apareceu junto na aba Fretes');
 });
 
 // ---------------------------------------------------------

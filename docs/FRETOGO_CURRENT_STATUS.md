@@ -2,7 +2,18 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 29/12/2026, ADMIN-1
+## Última atualização: 29/12/2026, E5-2
+
+**E5-2, livro financeiro dos dois mercados (29/12/2026)**: branch `claude/e5-2-lancamentos` (base: ADMIN-1, #54). Desenho: `docs/livro-financeiro.md`.
+- Serviços: registro gravado pelo servidor a partir do contrato assinado pelas duas partes (`financeiro_servicos` + lançamentos só por acréscimo: contratado, aditivo como diferença, cancelamento e conclusão com valor sugerido). Cobrança, repasse e fiscal em campos separados. Hoje `sem_cobranca` e `fora_da_plataforma`.
+- Fretes: leitura dos campos atuais do frete, sem gravar nada e sem gatilho novo. A empresa não vê comissão nem valor do motorista. Taxas de Fretes sem mudança.
+- `lerFinanceiro` e `listarFinanceiro` (paginada). Gatilho `espelharFinanceiroServicos`. Exports 88 → 91. Tela `/empresa/:orgId/financeiro` (o cartão "Financeiro" saiu do "Em breve").
+- Regra nova `financeiro_servicos` fechada ao app: **não publicada** (entra com P1).
+- Referência das telas da PX: `docs/referencias-px-telas.md` (sem dados pessoais).
+- Testes: type-check ok (3 antigos), build ok, unitários 564, regras 84, funções 59, integração 173, PWA 11, homologação pelas telas 39/39 (etapa nova do Financeiro). Evidência em `docs/evidencias/e5-2/`.
+- **Próximo passo exato:** ADMIN-2 (Torre por áreas e números do painel calculados no servidor a partir do livro). Depois E5-3 (checkout de teste do Mercado Pago, exige a credencial de teste do responsável).
+
+## 29/12/2026, ADMIN-1
 
 **ADMIN-1, limpeza segura dos fretes de teste (29/12/2026)**: branch `claude/admin-1-torre` (base: E5-1, #53). Desenho: `docs/torre-admin.md`.
 - O "Zerar QA" apagava pelo navegador todo frete sem `transactionId`, inclusive fretes reais ainda não pagos. Agora ele é "Limpar fretes de teste" e chama `limparFretesQA` (só a Torre).

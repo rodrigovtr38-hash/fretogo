@@ -320,7 +320,7 @@ export function cartoesDoPainel(org: Pick<DadosOrganizacao, 'id' | 'capacidades'
     cartoes.push({ id: 'equipe', titulo: 'Minha equipe', descricao: 'Quem faz parte da empresa e o que cada um pode fazer.', destino: `/empresa/${org.id}/equipe` });
   }
   if (pode('financeiro.ver')) {
-    cartoes.push({ id: 'financeiro', titulo: 'Financeiro', descricao: 'Pagamentos e extratos da empresa, separados por módulo.', destino: null });
+    cartoes.push({ id: 'financeiro', titulo: 'Financeiro', descricao: 'Valores combinados de Serviços e de Fretes, cada mercado separado.', destino: `/empresa/${org.id}/financeiro` });
   }
   if (pode('org.ver')) {
     cartoes.push({ id: 'minha_empresa', titulo: 'Minha empresa', descricao: 'Dados de cadastro e situação da verificação.', destino: `/empresa/${org.id}/dados` });

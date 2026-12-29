@@ -174,7 +174,7 @@ describe('regras da área da empresa', () => {
       ['contratos', '/empresa/org_a/contratos'],
       ['prestar_servicos', null],
       ['equipe', '/empresa/org_a/equipe'],
-      ['financeiro', null],
+      ['financeiro', '/empresa/org_a/financeiro'],
       ['minha_empresa', '/empresa/org_a/dados'],
       ['configuracoes', '/empresa/org_a/configuracoes'],
     ]);
@@ -283,11 +283,15 @@ describe('painel', () => {
     abrir('/empresa/org_a');
     await screen.findByRole('heading', { level: 1, name: 'Transportes A' });
     expect(screen.getByText(/A publicação de fretes continua funcionando normalmente/)).toBeTruthy();
-    const breve = screen.getByRole('region', { name: 'Chegando em breve' });
-    expect(within(breve).getByText('Financeiro')).toBeTruthy();
-    expect(within(breve).queryAllByRole('link')).toHaveLength(0);
-    // Fase E3 (T9): ajudantes e a escolha das três modalidades já funcionam.
-    expect(within(breve).queryByText('Solicitar ajudantes')).toBeNull();
+    // E5-2: o Financeiro (último cartão "em breve" desta empresa) leva ao livro da
+    // empresa; a seção "Chegando em breve", se existir, nunca tem link.
+    expect(screen.getByRole('link', { name: /Financeiro/ }).getAttribute('href')).toBe('/empresa/org_a/financeiro');
+    const breve = screen.queryByRole('region', { name: 'Chegando em breve' });
+    if (breve) {
+      expect(within(breve).queryByText('Financeiro')).toBeNull();
+      expect(within(breve).queryAllByRole('link')).toHaveLength(0);
+      expect(within(breve).queryByText('Solicitar ajudantes')).toBeNull();
+    }
     expect(screen.getByRole('link', { name: /Solicitar ajudantes/ }).getAttribute('href')).toBe('/empresa/org_a/ajudantes');
     expect(screen.getByRole('link', { name: /Publicar oportunidade/ }).getAttribute('href')).toBe('/empresa/org_a/publicar');
     expect(screen.getByRole('link', { name: /Minha equipe/ }).getAttribute('href')).toBe('/empresa/org_a/equipe');

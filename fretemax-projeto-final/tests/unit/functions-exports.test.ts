@@ -136,6 +136,10 @@ const EXPORTS_CONTRATOS = [
   'lerExtratoContrato',
   // ADMIN-1: limpeza dos fretes de teste pela Torre (nunca apaga frete real)
   'limparFretesQA',
+  // E5-2: livro financeiro dos dois mercados (registro por acréscimo, leitura e lista)
+  'espelharFinanceiroServicos',
+  'lerFinanceiro',
+  'listarFinanceiro',
 ];
 
 const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA, ...EXPORTS_VAGAS, ...EXPORTS_FRETES_FROTA, ...EXPORTS_VAGAS_AJUDANTE, ...EXPORTS_CONTRATOS].sort();
@@ -154,7 +158,7 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 88 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota + 5 das vagas de ajudante + 4 dos contratos + 4 da exclusão de conta + 1 da reputação + 4 do contrato digital + 3 da presença comprovada + 1 da limpeza do trajeto + 2 dos lembretes + 3 do documento fiscal + 1 do extrato + 1 da limpeza de testes)', () => {
+  it('exporta exatamente as 91 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota + 5 das vagas de ajudante + 4 dos contratos + 4 da exclusão de conta + 1 da reputação + 4 do contrato digital + 3 da presença comprovada + 1 da limpeza do trajeto + 2 dos lembretes + 3 do documento fiscal + 1 do extrato + 1 da limpeza de testes + 3 do livro financeiro)', () => {
     expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
   });

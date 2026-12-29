@@ -57,6 +57,7 @@ const VagasAjudante = lazy(() => import('../pages/vagas/VagasAjudante'));
 const MeuContrato = lazy(() => import('../pages/contratos/MeuContrato'));
 const HistoricoContratos = lazy(() => import('../pages/contratos/HistoricoContratos'));
 const ContratosEmpresa = lazy(() => import('../pages/empresa/ContratosEmpresa'));
+const FinanceiroEmpresa = lazy(() => import('../pages/empresa/FinanceiroEmpresa'));
 const MinhaConta = lazy(() => import('../pages/MinhaConta'));
 const AjudantesEmpresa = lazy(() => import('../pages/empresa/AjudantesEmpresa'));
 const PublicarOportunidade = lazy(() => import('../pages/empresa/PublicarOportunidade'));
@@ -154,6 +155,7 @@ export default function AppRoutes() {
           <Route path="/empresa/:orgId/vagas" element={comRegistro(<VagasEmpresa />)} />
           <Route path="/empresa/:orgId/ajudantes" element={comRegistro(<AjudantesEmpresa />)} />
           <Route path="/empresa/:orgId/contratos" element={comRegistro(<ContratosEmpresa />)} />
+          <Route path="/empresa/:orgId/financeiro" element={comRegistro(<FinanceiroEmpresa />)} />
           <Route path="/empresa/:orgId/publicar" element={comRegistro(<PublicarOportunidade />)} />
           {/* Perfil do prestador de serviços operacionais (etapa 1.4) */}
           <Route path="/perfil/prestador" element={comRegistro(<PerfilPrestador />)} />

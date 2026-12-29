@@ -3260,3 +3260,10 @@ Object.assign(exports, require('./modulos/limpeza-qa')({
 Object.assign(exports, require('./modulos/conta')({
   functions, admin, db, FieldValue, runtimeOpts, isAdminAuth,
 }));
+
+// Fase E5 (E5-2): livro financeiro dos dois mercados, separados. Serviços grava
+// lançamentos só por acréscimo (gatilho em candidaturas); Fretes é leitura dos
+// campos atuais do frete. Nada cobra nem paga.
+Object.assign(exports, require('./modulos/livro-financeiro')({
+  functions, admin, db, FieldValue, runtimeOpts, isAdminAuth,
+}));
