@@ -23,7 +23,8 @@ import {
 } from '../../lib/contrato';
 
 import { mensagemDeErro } from '../../lib/empresa';
-import { estiloBotao } from '../../pages/empresa/ui';
+import { estiloBotao } from '../../pages/empresa/ui';import DocumentoFiscal from './DocumentoFiscal';
+
 
 function Linha({ rotulo, r, aoVerFoto, entrada = false }: { rotulo: string; r: PresencaDoDia['entrada']; aoVerFoto: () => void; entrada?: boolean }) {
   if (!r) return <span className="text-slate-500">{rotulo}: —</span>;
@@ -91,7 +92,7 @@ function FormularioAditivo({ tipo, ocupado, aoEnviar, aoCancelar }: {
   );
 }
 
-export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome, status, contrato, podeGerir, aoMudar }: {
+export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome, status, contrato, podeGerir, podeConferirFiscal, aoMudar }: {
   /** Modalidade: a diária só existe no contrato de ajudante. */
   tipo?: 'ajudante' | 'motorista';
   vagaId: string;
@@ -101,6 +102,8 @@ export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome
   contrato: ResumoContrato;
   /** Concluir e avaliar: quem publica vagas na empresa. */
   podeGerir: boolean;
+  /** CONT-4: conferir o documento fiscal (operacoes.publicar ou financeiro.ver). Sem a prop, vale `podeGerir`. */
+  podeConferirFiscal?: boolean;
   aoMudar: () => void;
 }) {
   const servicos = useServicosContratos();
@@ -278,6 +281,7 @@ export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome
           )
       )}
       {status === 'concluida' && contrato.avaliacaoDoProfissional && <AvaliacaoFeita rotulo={`${nome} avaliou a empresa`} avaliacao={contrato.avaliacaoDoProfissional} />}
+      {status === 'concluida' && <DocumentoFiscal vagaId={vagaId} uid={uid} papel="empresa" tipoVaga={tipo} podeConferir={podeConferirFiscal ?? podeGerir} aoMudar={aoMudar} />}
     </div>
   );
 }

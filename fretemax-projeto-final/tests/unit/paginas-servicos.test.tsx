@@ -89,7 +89,7 @@ describe('/servicos (empresas)', () => {
     }
     expect(CICLO_SERVICOS.map(e => seloDe(e.funcionalidade))).not.toContain('Disponível');
     // Documento fiscal e pagamento ainda não existem.
-    expect(seloDe('servico-fiscal')).toBe('Em breve');
+    expect(seloDe('servico-fiscal')).toBe('Em homologação');
     expect(seloDe('servico-pagamento')).toBe('Em breve');
   });
 

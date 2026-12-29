@@ -65,7 +65,7 @@ export const FUNCIONALIDADES: ReadonlyArray<Funcionalidade> = Object.freeze([
   { id: 'servico-presenca', mercado: 'servicos', titulo: 'Registro de chegada e saída com foto, GPS e PIN', nivel: 'branch', liberacao: 'Grupo 9 + regras P4' },
   { id: 'servico-agenda', mercado: 'servicos', titulo: 'Agenda sem choque de horário e lembretes', nivel: 'branch', liberacao: 'Grupo 9 + regras P4' },
   { id: 'servico-avaliacao', mercado: 'servicos', titulo: 'Conclusão e avaliação das duas partes', nivel: 'branch', liberacao: 'Grupo 8 + regras P3' },
-  { id: 'servico-fiscal', mercado: 'servicos', titulo: 'Envio e conferência do documento fiscal', nivel: 'planejado', liberacao: 'CONT-4' },
+  { id: 'servico-fiscal', mercado: 'servicos', titulo: 'Envio e conferência do documento fiscal', nivel: 'branch', liberacao: 'CONT-4 + homologação em produção' },
   { id: 'servico-pagamento', mercado: 'servicos', titulo: 'Pagamento da empresa e repasse ao profissional', nivel: 'planejado', liberacao: 'E5' },
   // Comum aos dois mercados
   { id: 'comum-conta', mercado: 'comum', titulo: 'Conta única com várias atividades', nivel: 'main', liberacao: 'Regras P1' },

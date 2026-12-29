@@ -147,7 +147,7 @@ Selo público:
 | `servico-presenca` | Serviços | Registro de chegada e saída com foto, GPS e PIN | Em branch (PR aberto) | Em homologação | Grupo 9 + regras P4 |
 | `servico-agenda` | Serviços | Agenda sem choque de horário e lembretes | Em branch (PR aberto) | Em homologação | Grupo 9 + regras P4 |
 | `servico-avaliacao` | Serviços | Conclusão e avaliação das duas partes | Em branch (PR aberto) | Em homologação | Grupo 8 + regras P3 |
-| `servico-fiscal` | Serviços | Envio e conferência do documento fiscal | Planejado | Em breve | CONT-4 |
+| `servico-fiscal` | Serviços | Envio e conferência do documento fiscal | Em branch (PR aberto) | Em homologação | CONT-4 + homologação em produção |
 | `servico-pagamento` | Serviços | Pagamento da empresa e repasse ao profissional | Planejado | Em breve | E5 |
 | `comum-conta` | Comum | Conta única com várias atividades | Na `main` | Em homologação | Regras P1 |
 | `comum-app` | Comum | App instalável no Android e no iPhone | Na `main` | Em homologação | Homologação em aparelho real |
@@ -166,7 +166,7 @@ O lançamento **completo** só acontece depois que as três modalidades passarem
 
 | Etapa | O que entrega | Depende de | Fica acessível quando |
 |---|---|---|---|
-| CONT-4 | Envio, guarda privada e conferência manual do documento fiscal por contrato, separado por modalidade; nada é emitido em nome do profissional | CONT-3; validação contábil das regras por tipo de prestador (CPF, MEI, CNPJ, RPA, NFS-e) | grupo próprio depois do Grupo 9, com regras P5 |
+| CONT-4 | Envio, guarda privada e conferência manual do documento fiscal por contrato, separado por modalidade; nada é emitido em nome do profissional | CONT-3; validação contábil das regras por tipo de prestador (CPF, MEI, CNPJ, RPA, NFS-e) | grupo próprio depois do Grupo 9; **sem mudança nas regras do Firestore** (desenvolvida em `claude/cont-4-fiscal`, desenho em `docs/fiscal.md`) |
 | E5 | Valor bruto, remuneração do profissional, taxa da FRETOGO, tributos e retenções, valor líquido, situação do pagamento, conciliação e auditoria; Mercado Pago só em teste | CONT-4; decisões CM1 a CM7 (`docs/modelo-comercial-fretogo.md`); credencial de teste | só com aprovação financeira específica; dinheiro real nunca na homologação |
 | UX-4 | Experiência do transportador: feed de cargas, filtros, detalhe, propostas e reputação (FRETOGO Conecta) separada da operação acompanhada atual (despacho, PIN, fotos, GPS) | decisão comercial do Conecta | só quando ciclo, responsabilidade e cobrança estiverem prontos; até lá "Em breve" |
 | FTI | Assistente pela função `askFTI` (segredo `GEMINI_API_KEY` no servidor), respostas pelas regras atuais e passagem para atendimento humano | segredo conferido no painel; revisão dos 22 arquivos antigos de `src/core/ai` | junto com a E6 |

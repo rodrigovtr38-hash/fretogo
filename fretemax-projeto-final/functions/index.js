@@ -3237,6 +3237,13 @@ Object.assign(exports, require('./modulos/lembretes')({
   enviarPush: sendPushInternal,
 }).funcoes);
 
+// CONT-4: documento fiscal da contratação por período (envio pelo profissional,
+// conferência manual pela empresa ou Torre). Não emite nota nem mexe em pagamento.
+Object.assign(exports, require('./modulos/fiscal')({
+  functions, admin, db, FieldValue, runtimeOpts, isAdminAuth,
+  enviarPush: sendPushInternal,
+}));
+
 // Fase E4 (E4-2): exclusão de conta (LGPD), pedida pela pessoa e decidida pela
 // Torre. Apaga e anonimiza dados pessoais; fretes, pagamentos e auditoria ficam.
 Object.assign(exports, require('./modulos/conta')({

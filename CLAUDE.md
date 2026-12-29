@@ -100,7 +100,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 83). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 86). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
@@ -210,7 +210,7 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Exclusão de conta (LGPD): a pessoa pede em `/conta` (`src/pages/MinhaConta.tsx`, link no `/inicio`) escrevendo `EXCLUIR`; a Torre decide na aba Frota (`src/pages/torre/FilaExclusoes.tsx`). Functions em `functions/modulos/conta.js` (`solicitarExclusaoConta`, `cancelarExclusaoConta`, `listarSolicitacoesExclusao`, `decidirExclusaoConta`); regras puras em `functions/lib/exclusao-conta.js`. Contexto `src/context/privacidadeContexto.ts` (real: `src/services/privacidadeService.ts`).
 - Impedimentos (conferidos de novo na execução): frete em andamento (cliente ou motorista), contrato `confirmada`, única pessoa dona de empresa.
 - Executar apaga: `prestadores/{uid}`, `motoristas_sem_veiculo/{uid}`, arquivos pessoais em `verificacoes/{uid}/` (os de verificação de organização e veículo ficam), fotos em `contratos/*/{uid}/`, `dispositivos`, login. Anonimiza: `usuarios/{uid}` (nome "Conta excluída", sem e-mail e telefone), `perfil` das candidaturas, foto e posição da presença, vínculos de equipe e frota (`removido`). Guarda: fretes, pagamentos, auditoria e `motoristas_cadastros` (retido até validação jurídica; a Torre vê o aviso).
-- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1, 80 desde a CONT-2, 81 desde a CONT-2b, 83 desde a CONT-3).
+- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1, 80 desde a CONT-2, 81 desde a CONT-2b, 83 desde a CONT-3, 86 desde a CONT-4).
 - Homologação pelas telas: `node scripts/demo-homologacao.mjs <pasta>` com o demo rodando (18 etapas dos cinco perfis, incluindo bloqueios e rotas antigas; altera os dados, então reinicie o demo antes de rodar de novo). Resultado e limites em `docs/homologacao-automatizada.md`. `DEMO_COMPUTADOR=1` captura em 1366×900. No demo, a localização da cidade usa a tabela `cidadeDemo` (`src/lib/ambienteDemo.ts`), porque não há chave do Maps.
 
 
@@ -239,6 +239,13 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Feeds: a vaga que choca **continua no feed** com "Choca com um contrato seu" e sem "Tenho interesse"; só o filtro "Só as que posso" a esconde. Cópia da regra em `src/lib/agenda.ts` (comparada em `tests/unit/agenda.test.ts`); agenda lida por `useAgendaConfirmada` (`src/hooks/useAgenda.ts`), cuja falha nunca quebra o feed. `ItemContrato.termos` vem do contrato assinado ou da vaga gravada.
 - Lembretes: agendada `lembretesContratos` (`functions/modulos/lembretes.js`, regras em `functions/lib/lembretes.js`). Sem repetição por `lembretes_enviados/{id}.create()` (fechado ao app, apagado na exclusão). Janelas provisórias.
 - Preferências: `salvarPreferenciasNotificacao` grava `usuarios/{uid}.preferenciasNotificacao` (categorias `lembretes`, `assinaturas`, `pendencias` e silêncio). Cópia em `src/lib/avisos.ts`; tela em `/conta`. Silêncio adia sem registrar. Não afetam avisos imediatos nem Fretes.
+
+## Documento fiscal (CONT-4)
+- Desenho e o que depende do contador: `docs/fiscal.md`. Só contratação por período (ajudante e motorista sem veículo); Fretes não usa.
+- Regras em `functions/lib/fiscal.js` (cópia em `src/lib/fiscal.ts`, comparada em `tests/unit/fiscal.test.tsx`). Functions em `functions/modulos/fiscal.js`: `enviarDocumentoFiscal` (profissional, só com a candidatura `concluida`), `lerDocumentoFiscal` (profissional, membro ativo, Torre; leitura de terceiros auditada), `conferirDocumentoFiscal` (`operacoes.publicar` ou `financeiro.ver`, ou Torre; recusa exige motivo; decide só a versão mostrada).
+- Resumo em `candidaturas/{id}.documentoFiscal` (sem caminho); versões em `candidaturas/{id}/documentos_fiscais/v{n}` (sem regra = fechado). PDF em `contratos/{vagaId}/{uid}/fiscal-v{n}-{hash12}.pdf`, sem link público, guardado na exclusão de conta.
+- Nunca emitir nota, calcular tributo, exigir MEI ou ligar "conferido" a pagamento sem decisão contábil e financeira.
+- Componente `src/components/contratos/DocumentoFiscal.tsx` (em "Meu contrato" e no `ContratoNaEmpresa`).
 
 ## Código antigo (LEGACY-1)
 - Inventário dos 130 arquivos originais: `docs/legado-inventario.md` (classificação, uso real, testes, recomendação). A LEGACY-2 removeu os 40 sem uso (seção 8 do inventário); a linha de base do TypeScript caiu de 16 para 3 erros.

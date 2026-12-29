@@ -234,6 +234,8 @@ describe('exclusão de conta (E4-2)', () => {
     // CONT-3: registro de lembrete já enviado.
     await db.doc('lembretes_enviados/aj1_turno_em_breve_x').set({ uid: 'aj1', tipo: 'turno_em_breve', enviadoEmMs: Date.now() });
     await db.doc(`deslocamentos_ativos/${vagaId}_aj1_${hoje}`).set({ candidaturaId: `${vagaId}_aj1`, dia: hoje, uid: 'aj1', vagaId, expiraEmMs: Date.now() + 60000 });
+    // CONT-4: documento fiscal enviado (registro fiscal, fica guardado).
+    await bucket.file(`contratos/${vagaId}/aj1/fiscal-v1-${'b'.repeat(12)}.pdf`).save(Buffer.from('%PDF-1.4\n'), { resumable: false, contentType: 'application/pdf' });
     await fns.solicitarExclusaoConta.run({ confirmacao: 'EXCLUIR' }, ctx('aj1'));
     expect((await fns.listarSolicitacoesExclusao.run({}, TORRE)).pedidos[0]).toMatchObject({ uid: 'aj1', motoristaLegado: true, impedimentos: [] });
     // A Torre não decide o próprio pedido.
@@ -241,10 +243,12 @@ describe('exclusão de conta (E4-2)', () => {
 
     const r = await fns.decidirExclusaoConta.run({ uid: 'aj1', decisao: 'executar' }, TORRE);
     expect(r).toMatchObject({ success: true, status: 'concluida' });
-    expect(r.resumo).toMatchObject({ candidaturas: 1, presencas: 1, aparelhos: 1, arquivosDaEmpresaMantidos: 1, contratosMantidos: 1, retido: ['motoristas_cadastros'] });
+    expect(r.resumo).toMatchObject({ candidaturas: 1, presencas: 1, aparelhos: 1, arquivosDaEmpresaMantidos: 1, contratosMantidos: 1, documentosFiscaisMantidos: 1, retido: ['motoristas_cadastros'] });
     // CONT-1: o PDF do contrato assinado é registro contratual e fica guardado.
     const [pdfs] = await admin.storage().bucket().getFiles({ prefix: `contratos/${vagaId}/aj1/contrato-v1-` });
     expect(pdfs).toHaveLength(1);
+    const [fiscais] = await admin.storage().bucket().getFiles({ prefix: `contratos/${vagaId}/aj1/fiscal-v1-` });
+    expect(fiscais).toHaveLength(1);
 
     // Apagado.
     expect(await existe('prestadores/aj1')).toBe(false);

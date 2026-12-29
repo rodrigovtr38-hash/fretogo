@@ -8,6 +8,7 @@
 
 import { createContext, useContext } from 'react';
 import type { ContratoDigitalResumo, ItemContrato, PresencaDoDia, ResumoContrato, TermosContrato, TipoPresenca, VagaDoContrato } from '../lib/contrato';
+import type { SituacaoFiscal, TipoDocumentoFiscal } from '../lib/fiscal';
 
 export type TipoVagaContrato = 'ajudante' | 'motorista';
 
@@ -95,6 +96,23 @@ export interface PropostaAditivo {
   justificativa: string;
 }
 
+/** CONT-4: documento fiscal (functions/modulos/fiscal.js). */
+export interface VersaoDocumentoFiscal {
+  versao: number;
+  tipo: string;
+  numero: string | null;
+  hash: string;
+  status: 'em_conferencia' | 'conferido' | 'recusado';
+  enviadoEm: number | null;
+  decididoEm: number | null;
+  motivo: string | null;
+}
+export interface DocumentoFiscalLido {
+  situacao: SituacaoFiscal;
+  versoes: VersaoDocumentoFiscal[];
+  pdf: { versao: number; conteudoBase64: string; integro: boolean } | null;
+}
+
 export interface ServicosContratos {
   /** Contrato da própria pessoa (null se não existe ou não é dela). */
   lerMeuContrato: (vagaId: string) => Promise<DetalheContrato | null>;
@@ -123,6 +141,12 @@ export interface ServicosContratos {
   /** CONT-1: aditivo (a empresa assina ao propor). */
   proporAditivo: (vagaId: string, uid: string, proposta: PropostaAditivo) => Promise<DiferencaAditivo[]>;
   /** Sem `uid`: o profissional avalia a empresa. Com `uid`: a empresa avalia o profissional. */
+  /** CONT-4: o profissional envia o PDF do documento fiscal (contrato concluído). */
+  enviarDocumentoFiscal: (p: { vagaId: string; tipo: TipoDocumentoFiscal; numero: string; arquivo: File }) => Promise<void>;
+  /** CONT-4: situação, versões e (com `conteudo`) o PDF. Profissional, empresa ou Torre. */
+  lerDocumentoFiscal: (vagaId: string, uid?: string, conteudo?: boolean) => Promise<DocumentoFiscalLido>;
+  /** CONT-4: empresa ou Torre marca conferido ou recusado (com motivo). */
+  conferirDocumentoFiscal: (p: { vagaId: string; uid: string; versao: number; decisao: 'conferir' | 'recusar'; motivo?: string }) => Promise<void>;
   avaliar: (vagaId: string, avaliacao: { nota: number; comentario: string }, uid?: string) => Promise<void>;
   /** E4-2: contratos da própria pessoa (as duas modalidades). */
   listarMeusContratos: () => Promise<ItemContrato[]>;
@@ -151,6 +175,9 @@ export const ContratosContexto = createContext<ServicosContratos>({
   assinarContratoDigital: indisponivel,
   gerarContratoDigital: indisponivel,
   proporAditivo: indisponivel,
+  enviarDocumentoFiscal: indisponivel,
+  lerDocumentoFiscal: indisponivel,
+  conferirDocumentoFiscal: indisponivel,
   avaliar: indisponivel,
   listarMeusContratos: indisponivel,
   listarContratosDaEmpresa: indisponivel,

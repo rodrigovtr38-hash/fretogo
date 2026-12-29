@@ -29,7 +29,7 @@ const FILTROS: Array<{ valor: Filtro; rotulo: string }> = [
 
 const dataBR = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
 
-function Linha({ item, podeGerir, aoMudar }: { item: ItemContrato; podeGerir: boolean; aoMudar: () => void }) {
+function Linha({ item, podeGerir, podeConferirFiscal, aoMudar }: { item: ItemContrato; podeGerir: boolean; podeConferirFiscal: boolean; aoMudar: () => void }) {
   const [aberto, setAberto] = useState(false);
   return (
     <li aria-label={`Contrato ${item.profissionalNome}`} className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -48,7 +48,7 @@ function Linha({ item, podeGerir, aoMudar }: { item: ItemContrato; podeGerir: bo
       </button>
       {aberto && (
         <ContratoNaEmpresa tipo={item.tipo} vagaId={item.vagaId} uid={item.profissionalUid} nome={item.profissionalNome} status={item.status}
-          contrato={item.contrato} podeGerir={podeGerir} aoMudar={aoMudar} />
+          contrato={item.contrato} podeGerir={podeGerir} podeConferirFiscal={podeConferirFiscal} aoMudar={aoMudar} />
       )}
     </li>
   );
@@ -62,6 +62,8 @@ function Conteudo({ org }: { org: DadosOrganizacao }) {
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const capacidades = capacidadesDaOrganizacao(org);
   const publica = temPermissaoOrganizacao(org.meuPapel, 'operacoes.publicar');
+  // CONT-4: o financeiro também confere o documento fiscal (o servidor confere de novo).
+  const podeConferirFiscal = publica || temPermissaoOrganizacao(org.meuPapel, 'financeiro.ver');
   const podeGerir = (tipo: TipoContrato) => publica && (tipo === 'motorista' ? capacidades.contrataMotorista : capacidades.contrataAjudante);
 
   const carregar = useCallback(async () => {
@@ -95,7 +97,7 @@ function Conteudo({ org }: { org: DadosOrganizacao }) {
         <section key={secao.id} aria-labelledby={`titulo-${secao.id}`} className="flex flex-col gap-3">
           <h2 id={`titulo-${secao.id}`} className="text-lg font-black text-marinho">{secao.titulo} ({secao.itens.length})</h2>
           {secao.itens.length === 0 ? <p className="text-sm text-slate-600">{secao.vazio}</p> : (
-            <ul className="flex flex-col gap-3">{secao.itens.map(i => <Linha key={`${i.vagaId}_${i.profissionalUid}`} item={i} podeGerir={podeGerir(i.tipo)} aoMudar={() => void carregar()} />)}</ul>
+            <ul className="flex flex-col gap-3">{secao.itens.map(i => <Linha key={`${i.vagaId}_${i.profissionalUid}`} item={i} podeGerir={podeGerir(i.tipo)} podeConferirFiscal={podeConferirFiscal} aoMudar={() => void carregar()} />)}</ul>
           )}
         </section>
       ))}
