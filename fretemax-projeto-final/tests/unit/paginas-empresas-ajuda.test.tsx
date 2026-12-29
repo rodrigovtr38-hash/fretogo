@@ -74,7 +74,8 @@ describe('/empresas', () => {
   it('Fretes e Serviços com o selo da matriz; Serviços sem link de contratação', () => {
     montar('/empresas');
     const fretes = screen.getByRole('heading', { name: 'FRETOGO Fretes' }).closest('article')!;
-    expect(within(fretes).getByText('Disponível')).toBeTruthy();
+    expect(within(fretes).getByText('Em homologação')).toBeTruthy(); // regras oficiais ainda bloqueadas (COM-7)
+    expect(within(fretes).queryByText('Disponível')).toBeNull();
     const servicos = screen.getByRole('heading', { name: 'FRETOGO Serviços' }).closest('article')!;
     expect(within(servicos).getByText('Em homologação')).toBeTruthy();
     expect(within(servicos).getAllByRole('link').every(l => l.getAttribute('href') === DESTINOS.paginaServicos)).toBe(true);

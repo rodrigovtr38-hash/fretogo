@@ -102,7 +102,9 @@ Alternativa mais curta, a decidir: como os Grupos 3 a 10 já passaram juntos por
 - [x] `/servicos` e `/servicos/prestadores`: os três mercados e o selo de cada etapa vindo da matriz da seção 3A (nada aparece "Disponível" sem estar homologado em produção) (COM-7).
 - [x] `robots.txt`: bloqueia também `/vagas` e `/conta` (COM-7).
 - [ ] `sitemap.xml`: 8 páginas públicas (conferido por `tests/unit/seo.test.ts`); enviar no Google Search Console do domínio (acesso do responsável, seção 3C).
-- [ ] Ao fim de cada grupo, subir o `nivel` das funcionalidades liberadas em `src/publico/disponibilidade.ts` (só para `producao` depois da homologação em produção).
+- [ ] Ao fim de cada grupo:
+  - subir o `nivel` das funcionalidades integradas para `main`;
+  - só depois de publicar as regras (`REGRAS_OFICIAIS`) e homologar no ambiente oficial, subir para `producao`, com o campo `homologacao` preenchido.
 - [ ] Rotas que não mudam: `/cliente` (com `?order=`), `/motorista`, `/admin` e os 7 redirecionamentos antigos (`tests/unit/navegacao.test.tsx`).
 
 ### Testes dos cinco perfis (antes da publicação final)
@@ -123,13 +125,16 @@ Fonte única: `src/publico/disponibilidade.ts`. As páginas públicas tiram o se
 - **Na `main`**: integrado e publicado na Vercel, sem regras publicadas ou sem homologação.
 - **Em produção**: homologado em produção.
 
-Selo público: só "Em produção" mostra **Disponível**. "Em branch" e "Na `main`" mostram **Em homologação**. "Planejado" mostra **Em breve**.
+Selo público:
+- só "Em produção", com regras publicadas e homologação registrada, mostra **Disponível**;
+- "Em branch" e "Na `main`" mostram **Em homologação**;
+- "Planejado" mostra **Em breve**.
 
 | Id | Mercado | Funcionalidade | Nível hoje | Selo hoje | Abre ao público em |
 |---|---|---|---|---|---|
-| `frete-publicar` | Fretes | Publicar frete com preço na hora e pagamento pelo Mercado Pago | Em produção | Disponível | Já em produção (fluxo original); volta a responder com as regras P1 |
-| `frete-motorista` | Fretes | Transportador com veículo recebe fretes da sua categoria | Em produção | Disponível | Já em produção (fluxo original); volta a responder com as regras P1 |
-| `frete-acompanhar` | Fretes | Coleta e entrega com PIN, foto e mapa | Em produção | Disponível | Já em produção (fluxo original); volta a responder com as regras P1 |
+| `frete-publicar` | Fretes | Publicar frete com preço na hora e pagamento pelo Mercado Pago | Na `main` | Em homologação | Grupo 2 + regras P1 + homologação em produção |
+| `frete-motorista` | Fretes | Transportador com veículo recebe fretes da sua categoria | Na `main` | Em homologação | Grupo 2 + regras P1 + homologação em produção |
+| `frete-acompanhar` | Fretes | Coleta e entrega com PIN, foto e mapa | Na `main` | Em homologação | Grupo 2 + regras P1 + homologação em produção |
 | `frete-empresa` | Fretes | Publicar frete em nome da empresa, com a equipe | Em branch (PR aberto) | Em homologação | Grupo 2 + regras P1 |
 | `frete-frota` | Fretes | Transportadora com frota: veículos, motoristas vinculados e fretes para a frota | Em branch (PR aberto) | Em homologação | Grupo 7 + regras P2 |
 | `frete-mural` | Fretes | Mural de cargas com propostas e negociação (FRETOGO Conecta) | Planejado | Em breve | UX-4 |
@@ -148,7 +153,12 @@ Selo público: só "Em produção" mostra **Disponível**. "Em branch" e "Na `ma
 | `comum-app` | Comum | App instalável no Android e no iPhone | Na `main` | Em homologação | Homologação em aparelho real |
 | `comum-suporte` | Comum | Assistente automático com passagem para atendimento humano | Planejado | Em breve | FTI e E6 |
 
-Observação sobre "Em produção": as regras publicadas hoje bloqueiam tudo, então até o fluxo original de Fretes só volta a responder com P1. O selo "Disponível" dele vale para o fluxo que já existe desde o início; a correção das regras é parte do Grupo 2.
+**Hoje nenhuma funcionalidade está "Disponível".** As regras publicadas no Firestore oficial bloqueiam o app inteiro (seção 1). O fluxo original de Fretes está na `main`, mas não responde até P1, então também aparece "Em homologação". Para uma entrada passar a "Em produção" são necessários três passos:
+1. código na `main`;
+2. regras correspondentes publicadas (`REGRAS_OFICIAIS` em `src/publico/disponibilidade.ts` atualizado junto com a linha da seção 1);
+3. homologação no ambiente oficial registrada no campo `homologacao` (data, regras e evidência).
+
+`tests/unit/com7.test.tsx` recusa qualquer outra combinação.
 
 ## 3B. Etapas que ainda não estão implementadas
 

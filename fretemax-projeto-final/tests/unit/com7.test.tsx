@@ -14,7 +14,7 @@ import { MemoryRouter } from 'react-router-dom';
 import ConsentimentoProvider from '../../src/publico/consentimento/ConsentimentoProvider';
 import ServicosPrestadores from '../../src/publico/paginas/ServicosPrestadores';
 import { criarConsentimento, gravarConsentimento } from '../../src/lib/consentimento';
-import { FUNCIONALIDADES, seloDoNivel, seloDe } from '../../src/publico/disponibilidade';
+import { FUNCIONALIDADES, REGRAS_OFICIAIS, seloDoNivel, seloDe } from '../../src/publico/disponibilidade';
 import { CICLO_SERVICOS, TRES_MERCADOS } from '../../src/publico/conteudoServicos';
 import { AREAS_LOGADAS, DOMINIO_OFICIAL, IMAGEM_COMPARTILHAMENTO } from '../../src/publico/seo';
 import { COR_MARCA, ID_INSTALACAO, MANIFESTO } from '../../src/pwa/manifesto';
@@ -37,11 +37,44 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('matriz de disponibilidade', () => {
-  it('só "producao" vira "Disponível"; o que foi feito e não chegou à produção é "Em homologação"', () => {
-    expect(seloDoNivel('producao')).toBe('Disponível');
+  it('"main" e "branch" são "Em homologação"; "planejado" é "Em breve"', () => {
     expect(seloDoNivel('main')).toBe('Em homologação');
     expect(seloDoNivel('branch')).toBe('Em homologação');
     expect(seloDoNivel('planejado')).toBe('Em breve');
+  });
+
+  it('as regras oficiais declaradas batem com o plano de lançamento', () => {
+    const plano = lerRepo('docs/plano-lancamento-producao.md');
+    const linha = plano.split('\n').find(l => l.startsWith('| Regras do Firestore publicadas |'));
+    expect(linha, 'linha "Regras do Firestore publicadas" na seção 1 do plano').toBeTruthy();
+    if (REGRAS_OFICIAIS === 'bloqueio_total') expect(linha).toMatch(/bloqueio total/i);
+    else expect(linha).toContain(REGRAS_OFICIAIS);
+  });
+
+  it('com o Firestore oficial em bloqueio total, nenhuma das funcionalidades está em "producao" nem aparece "Disponível"', () => {
+    if (REGRAS_OFICIAIS !== 'bloqueio_total') return;
+    expect(FUNCIONALIDADES.filter(f => f.nivel === 'producao').map(f => f.id)).toEqual([]);
+    expect(FUNCIONALIDADES.map(f => seloDe(f.id))).not.toContain('Disponível');
+    expect(seloDoNivel('producao')).toBe('Em homologação'); // trava extra
+  });
+
+  it('o fluxo original de Fretes está na main, mas não "Disponível" antes de P1', () => {
+    for (const id of ['frete-publicar', 'frete-motorista', 'frete-acompanhar']) {
+      expect(FUNCIONALIDADES.find(f => f.id === id)?.nivel, id).toBe('main');
+      expect(seloDe(id), id).toBe('Em homologação');
+    }
+  });
+
+  it('"producao" só com evidência de homologação e regras publicadas; evidência só em "producao"', () => {
+    for (const f of FUNCIONALIDADES) {
+      if (f.nivel === 'producao') {
+        expect(f.homologacao, f.id).toBeTruthy();
+        expect(f.homologacao!.data, f.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(f.homologacao!.evidencia.length, f.id).toBeGreaterThan(10);
+      } else {
+        expect(f.homologacao, f.id).toBeUndefined();
+      }
+    }
   });
 
   it('identificadores únicos e todos os usados nas páginas existem', () => {
@@ -57,6 +90,13 @@ describe('matriz de disponibilidade', () => {
     for (const id of ['servico-fiscal', 'servico-pagamento', 'frete-mural', 'comum-suporte']) expect(seloDe(id)).toBe('Em breve');
   });
 
+  it('nenhuma página pública mostra o texto "Disponível" enquanto nada estiver em produção (nem na legenda)', () => {
+    if (FUNCIONALIDADES.some(f => seloDe(f.id) === 'Disponível')) return;
+    gravarConsentimento(localStorage, criarConsentimento({ tipo: 'recusar_opcionais' }));
+    const { container } = render(<MemoryRouter initialEntries={['/servicos/prestadores']}><ConsentimentoProvider><ServicosPrestadores /></ConsentimentoProvider></MemoryRouter>);
+    expect(container.textContent).not.toMatch(/Disponível/);
+  });
+
   it('nenhuma página pública escreve o selo de situação à mão', () => {
     for (const arq of PUBLICO.filter(a => !a.endsWith('disponibilidade.ts') && !a.endsWith('Disponibilidade.tsx'))) {
       const texto = ler(arq);
@@ -65,9 +105,16 @@ describe('matriz de disponibilidade', () => {
     }
   });
 
-  it('o plano de lançamento traz a matriz com as mesmas funcionalidades', () => {
+  it('a matriz do plano de lançamento tem as mesmas funcionalidades, com o mesmo nível e selo', () => {
     const plano = lerRepo('docs/plano-lancamento-producao.md');
-    for (const f of FUNCIONALIDADES) expect(plano, f.id).toContain(`\`${f.id}\``);
+    const NOME = { producao: 'Em produção', main: 'Na `main`', branch: 'Em branch (PR aberto)', planejado: 'Planejado' } as const;
+    for (const f of FUNCIONALIDADES) {
+      const linha = plano.split('\n').find(l => l.startsWith(`| \`${f.id}\` |`));
+      expect(linha, f.id).toBeTruthy();
+      const colunas = linha!.split('|').map(c => c.trim());
+      expect(colunas[4], `${f.id}: nível`).toBe(NOME[f.nivel]);
+      expect(colunas[5], `${f.id}: selo`).toBe(seloDe(f.id));
+    }
   });
 });
 

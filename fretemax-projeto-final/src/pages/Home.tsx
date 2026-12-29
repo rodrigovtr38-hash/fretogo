@@ -146,7 +146,7 @@ export default function HomePage() {
         {/* Por dentro do app: demonstrações das telas que já existem */}
         <section aria-labelledby="por-dentro" className="scroll-mt-20 bg-nevoa py-16 sm:py-20">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <TituloSecao id="por-dentro" sobretitulo="Por dentro do app" titulo="Veja como fica no celular." texto="Duas telas que já funcionam hoje: o acompanhamento do frete e o perfil do prestador." />
+            <TituloSecao id="por-dentro" sobretitulo="Por dentro do app" titulo="Veja como fica no celular." texto="Ilustração de duas telas do app: o acompanhamento do frete e o perfil do prestador." />
             <div className="mt-12 grid gap-12 md:grid-cols-2">
               <div className="flex flex-col items-center gap-6">
                 <DemoViagem />

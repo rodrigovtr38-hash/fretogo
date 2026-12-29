@@ -3,7 +3,7 @@
 // Etapa COM-5: página /empresas, a "conta única" para os dois mercados.
 // Os papéis da equipe vêm de oQuePodeFazer (src/lib/empresa.ts), a mesma
 // regra que a área da empresa usa, para a página nunca divergir do app.
-// Fretes está disponível; Serviços aparece "Em breve" (sem promessa de recurso).
+// COM-7: a situação de Fretes e de Serviços vem da matriz de disponibilidade.
 // =========================================================
 
 import { Building2, HardHat, ShieldCheck, Truck, Users } from 'lucide-react';

@@ -89,6 +89,10 @@ export const DESTAQUES: ReadonlyArray<Destaque> = Object.freeze([
 
 export const PERGUNTAS: ReadonlyArray<{ pergunta: string; resposta: string }> = Object.freeze([
   {
+    pergunta: 'O que já está aberto ao público?',
+    resposta: 'A nova plataforma está em homologação: os recursos já desenvolvidos passam pelos testes finais no ambiente oficial antes de abrir. Por isso, hoje cada recurso destas páginas aparece "Em homologação" (desenvolvido e em testes) ou "Em breve" (ainda em desenvolvimento). Cada um passa a "Disponível" quando a homologação no ambiente oficial terminar.',
+  },
+  {
     pergunta: 'Como publico um frete?',
     resposta: 'Entre com a sua conta Google, informe origem, destino, carga e categoria do veículo. A plataforma calcula o preço na hora e você paga pelo Mercado Pago. Depois do pagamento, o frete vai para os motoristas compatíveis.',
   },

@@ -6,7 +6,7 @@
 
 import { Building2, IdCard, HardHat, Truck } from 'lucide-react';
 import { TituloSecao } from './EstruturaPublica';
-import { EXPLICACAO_SELO, seloDe, type SeloPublico } from '../disponibilidade';
+import { EXPLICACAO_SELO, FUNCIONALIDADES, seloDe, type SeloPublico } from '../disponibilidade';
 import { TRES_MERCADOS } from '../conteudoServicos';
 import { BotaoLink, Cartao, Selo } from '../../ui';
 
@@ -17,11 +17,17 @@ export function SeloDisponibilidade({ funcionalidade }: { funcionalidade: string
   return <span title={EXPLICACAO_SELO[selo]}><Selo tom={TOM[selo]}>{selo}</Selo></span>;
 }
 
-/** Legenda dos três selos, para quem lê a página pela primeira vez. */
+/** Só os selos que alguma funcionalidade usa hoje (sem "Disponível" enquanto nada estiver em produção). */
+export function selosEmUso(): SeloPublico[] {
+  const usados = new Set(FUNCIONALIDADES.map(f => seloDe(f.id)));
+  return (Object.keys(TOM) as SeloPublico[]).filter(s => usados.has(s));
+}
+
+/** Legenda dos selos, para quem lê a página pela primeira vez. */
 export function LegendaDisponibilidade() {
   return (
     <ul aria-label="O que cada selo quer dizer" className="mt-6 flex flex-col gap-2 text-sm text-slate-600 sm:flex-row sm:flex-wrap sm:gap-x-6">
-      {(Object.keys(TOM) as SeloPublico[]).map(s => (
+      {selosEmUso().map(s => (
         <li key={s} className="flex items-start gap-2"><span className="shrink-0 whitespace-nowrap"><Selo tom={TOM[s]}>{s}</Selo></span> <span>{EXPLICACAO_SELO[s]}</span></li>
       ))}
     </ul>

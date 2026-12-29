@@ -55,7 +55,7 @@ export const PERGUNTAS_EMPRESA: ReadonlyArray<PerguntaTexto> = Object.freeze([
   },
   {
     pergunta: 'Dá para receber propostas de vários motoristas?',
-    resposta: 'Ainda não. Hoje o frete vai para os motoristas compatíveis pelo preço calculado. O mural com propostas ainda está em desenvolvimento.',
+    resposta: 'Ainda não. No frete rápido, o frete vai para os motoristas compatíveis pelo preço calculado. O mural com propostas ainda está em desenvolvimento.',
   },
 ]);
 

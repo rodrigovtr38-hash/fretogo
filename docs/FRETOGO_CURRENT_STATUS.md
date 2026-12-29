@@ -26,7 +26,13 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
   - seção 3B: CONT-4, E5, UX-4, FTI, E6 e E7;
   - seção 3C: ações de painel do responsável, com o caminho de cada menu;
   - seção 3D: proposta do `deploy.yml`, não aplicada.
-- Testes: type-check ok (3 erros antigos), build ok, unitários 499, regras 82, funções 59, integração 142, PWA 11. Capturas de celular e computador em `docs/evidencias/com-7/`.
+- Revisão final (pedida pelo responsável): o fluxo original de Fretes (`frete-publicar`, `frete-motorista`, `frete-acompanhar`) estava em `producao`, mas as regras oficiais estão em bloqueio total. A correção:
+  - essas três entradas foram para `main`, e as 20 entradas da matriz foram revistas;
+  - `REGRAS_OFICIAIS = 'bloqueio_total'` foi incluído, igual à seção 1 do plano;
+  - entrada em `producao` passa a exigir o campo `homologacao`;
+  - com bloqueio total, nenhum selo "Disponível", nem na legenda.
+  O controle negativo confirma: com `producao` de volta, 4 testes falham. Hoje nenhum recurso aparece "Disponível".
+- Testes: type-check ok (3 erros antigos), build ok, unitários 504, regras 82, funções 59, integração 142, PWA 11. Capturas de celular e computador em `docs/evidencias/com-7/`.
 - **Próximo passo exato:** CONT-4 (documento fiscal: envio, guarda privada e conferência manual, sem emissão nem pagamento), em branch própria a partir da COM-7.
 
 ## Atualização anterior: 28/12/2026, LEGACY-2
