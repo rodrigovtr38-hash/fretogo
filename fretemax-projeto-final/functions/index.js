@@ -3250,6 +3250,11 @@ Object.assign(exports, require('./modulos/financeiro-servicos')({
   functions, db, runtimeOpts, isAdminAuth,
 }));
 
+// ADMIN-1: limpeza dos fretes de teste pela Torre (substitui o "Zerar QA" do navegador).
+Object.assign(exports, require('./modulos/limpeza-qa')({
+  functions, db, FieldValue, runtimeOpts, isAdminAuth,
+}));
+
 // Fase E4 (E4-2): exclusão de conta (LGPD), pedida pela pessoa e decidida pela
 // Torre. Apaga e anonimiza dados pessoais; fretes, pagamentos e auditoria ficam.
 Object.assign(exports, require('./modulos/conta')({

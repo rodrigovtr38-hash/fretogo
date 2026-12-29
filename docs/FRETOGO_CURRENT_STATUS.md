@@ -2,7 +2,16 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 29/12/2026, E5-1
+## Última atualização: 29/12/2026, ADMIN-1
+
+**ADMIN-1, limpeza segura dos fretes de teste (29/12/2026)**: branch `claude/admin-1-torre` (base: E5-1, #53). Desenho: `docs/torre-admin.md`.
+- O "Zerar QA" apagava pelo navegador todo frete sem `transactionId`, inclusive fretes reais ainda não pagos. Agora ele é "Limpar fretes de teste" e chama `limparFretesQA` (só a Torre).
+- O servidor simula primeiro, pede ZERAR e apaga só frete marcado como teste e sem pagamento real. Registra em `auditoria_torre`. Exports 87 → 88.
+- `firestore.rules`: o app não apaga mais frete (`allow delete: if false`). **Não publicada**: entra com o plano P1.
+- Testes: type-check ok, build ok, unitários 538, regras 83, funções 59, integração 163, PWA 11, homologação pelas telas 38/38.
+- **Próximo passo exato:** ADMIN-2 (casca modular da Torre e resumos diários) ou E5-2 (lançamentos e estados de cobrança e repasse, sem dinheiro real), conforme a decisão do responsável.
+
+## 29/12/2026, E5-1
 
 **E5-1, valores da contratação por período (29/12/2026)**: branch `claude/e5-1-valores-servicos` (base: E5-0, #52). Desenho: `docs/financeiro-servicos.md`.
 - Política versionada `servicos-v1` (15%, promoção de 10% desligada, `status: proposta`, cobrança desligada), gravada em cada vaga nova (`politicaServicos`). Cálculo em centavos inteiros. A empresa vê na publicação uma simulação (valor dos profissionais, taxa proposta e total) e, no contrato, o extrato. O profissional vê só o valor dele.

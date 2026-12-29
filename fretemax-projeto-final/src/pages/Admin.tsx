@@ -8,7 +8,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { db, auth } from '../firebase';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { collection, onSnapshot, doc, query, orderBy, runTransaction, where, serverTimestamp, limit, writeBatch, getDocs, getDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, query, orderBy, runTransaction, where, serverTimestamp, limit, getDoc } from 'firebase/firestore';
 import { AppTripState } from '../state/tripStateMachine'; 
 import { paymentService } from '../services/paymentService';
 import MapaCliente from '../components/MapaCliente'; 
@@ -27,6 +27,7 @@ import FilaExclusoes from './torre/FilaExclusoes';
 import { PrivacidadeContexto } from '../context/privacidadeContexto';
 import { servicosPrivacidadeFirebase } from '../services/privacidadeService';
 import { TorreContexto } from '../context/torreContexto';
+import { PALAVRA_CONFIRMACAO, textoDaSimulacao, textoDoResultado, type ResultadoLimpeza } from '../lib/limpezaTeste';
 import { servicosTorreFirebase } from '../services/torreService';
 
 const CATEGORIAS_FROTA = [
@@ -320,20 +321,19 @@ export default function Admin() {
     } catch (error: any) { alert(`Erro: ${error.message}`); }
   };
 
+  // ADMIN-1: a limpeza dos fretes de teste é feita pelo servidor (limparFretesQA),
+  // que só apaga frete marcado como QA e sem pagamento real. Primeiro simula.
   const handleNuclearReset = async () => {
-    const code = window.prompt("⚠️ CUIDADO: Esta ação varre fretes de teste (sem transação MP real). Digite 'ZERAR':");
-    if (code !== 'ZERAR') return;
     setIsCleaning(true);
     try {
-      const batch = writeBatch(db);
-      let count = 0;
-      const snap = await getDocs(collection(db, 'fretes'));
-      snap.forEach(d => {
-        if (!d.data().transactionId || String(d.data().transactionId).startsWith('QA_BYPASS_') || d.data().isQA === true) { batch.delete(d.ref); count++; }
-      });
-      if (count > 0) { await batch.commit(); alert(`💥 ${count} fretes de teste apagados.`); window.location.reload(); }
-      else alert('Nenhum frete de teste encontrado.');
-    } catch (e) { alert("Falha na varredura."); } finally { setIsCleaning(false); }
+      const limpar = httpsCallable(getFunctions(), 'limparFretesQA');
+      const simulacao = (await limpar({})).data as Extract<ResultadoLimpeza, { simulacao: true }>;
+      if (simulacao.apagaveis === 0) { alert(textoDaSimulacao(simulacao)); return; }
+      const code = window.prompt(`${textoDaSimulacao(simulacao)}\n\nPara confirmar, digite ${PALAVRA_CONFIRMACAO}:`);
+      if (code !== PALAVRA_CONFIRMACAO) return;
+      const resultado = (await limpar({ confirmar: PALAVRA_CONFIRMACAO })).data as Extract<ResultadoLimpeza, { simulacao: false }>;
+      alert(textoDoResultado(resultado));
+    } catch (e: any) { alert(`Não foi possível limpar os fretes de teste. ${e?.message || ''}`.trim()); } finally { setIsCleaning(false); }
   };
 
   const copyPix = (pix: string) => {
@@ -690,7 +690,7 @@ export default function Admin() {
         {tab === 'dashboard' && (
            <div className="animate-in fade-in duration-500">
              <div className="flex justify-between items-center mb-6">
-                <button onClick={handleNuclearReset} disabled={isCleaning} className="bg-red-500/10 text-red-500 border border-red-500/30 px-4 py-2 rounded-xl text-[10px] font-black uppercase flex gap-2"><Trash2 size={14}/> Zerar QA</button>
+                <button onClick={handleNuclearReset} disabled={isCleaning} className="bg-red-500/10 text-red-500 border border-red-500/30 px-4 py-2 rounded-xl text-[10px] font-black uppercase flex gap-2"><Trash2 size={14}/> Limpar fretes de teste</button>
                 <div className="bg-slate-900/50 border border-white/5 rounded-xl p-1 flex gap-1">
                    {[{ id:'hoje', label:'Hoje' }, { id:'todos', label:'Histórico Completo' }].map(f => (
                      <button key={f.id} onClick={() => setTimeFilter(f.id)} className={`px-4 py-2 text-[10px] font-black uppercase rounded-lg ${timeFilter === f.id ? 'bg-cyan-600 text-white' : 'text-slate-500 hover:bg-white/5'}`}>{f.label}</button>

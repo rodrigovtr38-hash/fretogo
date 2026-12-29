@@ -282,7 +282,10 @@ await etapa('empresa', 'Conclui o serviço com confirmação e avalia o ajudante
   await p.getByRole('region', { name: /Concluídos \(1\)/ }).waitFor({ timeout: 15000 });
   const concluida = p.getByRole('region', { name: /Concluídos/ }).getByRole('listitem', { name: /Contrato Diego/ });
   if (!(await concluida.getByRole('button', { name: 'Fechar' }).count())) await concluida.getByRole('button', { name: 'Ver presença e avaliação' }).click();
-  await concluida.getByLabel('5 – Excelente').check({ force: true });
+  // O menu inferior fica fixo: centraliza a nota na tela antes de clicar (com force, o clique cairia no menu).
+  const estrela = concluida.getByLabel('5 – Excelente');
+  await estrela.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await estrela.check({ force: true });
   await concluida.getByRole('button', { name: 'Enviar avaliação' }).click();
   await concluida.getByText(/Sua avaliação/).first().waitFor({ timeout: 15000 });
 });
@@ -504,6 +507,24 @@ await etapa('torre', 'Recusa o pedido de exclusão com motivo', async (p) => {
   await pedido.getByLabel(/Motivo da recusa/).fill('Homologação: pedido de teste.');
   await pedido.getByRole('button', { name: 'Recusar pedido' }).click();
   await esperarTexto(p, 'Nenhum pedido de exclusão aguardando.');
+});
+
+await etapa('torre', 'Limpa os fretes de teste: simula, confirma com ZERAR e os fretes reais ficam (ADMIN-1)', async (p) => {
+  await ir(p, '/admin');
+  const mensagens = [];
+  const responder = async (d) => { mensagens.push(d.message()); await (d.type() === 'prompt' ? d.accept('ZERAR') : d.accept()); };
+  p.on('dialog', responder);
+  try {
+    await p.getByRole('button', { name: /Limpar fretes de teste/ }).click();
+    for (let i = 0; i < 40 && mensagens.length < 2; i += 1) await p.waitForTimeout(500);
+  } finally { p.off('dialog', responder); }
+  if (!/2 frete\(s\) de teste/.test(mensagens[0] || '')) throw new Error(`simulação inesperada: ${mensagens[0]}`);
+  if (!/2 frete\(s\) de teste apagado/.test(mensagens[1] || '')) throw new Error(`resultado inesperado: ${mensagens[1]}`);
+  // Confere no emulador (acesso de dono, fora das regras): os de teste saíram, os reais ficaram.
+  const existe = async (id) => (await fetch(`http://127.0.0.1:8080/v1/projects/demo-fretogo/databases/(default)/documents/fretes/${id}`, { headers: { Authorization: 'Bearer owner' } })).status === 200;
+  for (const id of ['frete-demo-1', 'frete-demo-real-nao-pago']) if (!(await existe(id))) throw new Error(`frete real apagado: ${id}`);
+  for (const id of ['frete-demo-qa-1', 'frete-demo-qa-2']) if (await existe(id)) throw new Error(`frete de teste ficou: ${id}`);
+  return '2 de teste apagados; 2 reais preservados, inclusive o não pago';
 });
 
 await etapa('transportador', 'Vê a recusa e o motivo em Minha conta', async (p) => {

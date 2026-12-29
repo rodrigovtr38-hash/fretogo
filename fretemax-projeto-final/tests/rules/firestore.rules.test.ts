@@ -185,6 +185,12 @@ describe('fretes: proteções atuais', () => {
     await assertFails(deleteDoc(doc(db(CLIENTE), 'fretes/frete_ativo')));
     await assertFails(deleteDoc(doc(db(MOTORISTA), 'fretes/frete_ativo')));
   });
+
+  it('ADMIN-1: nem a Torre nem o QA apagam frete pelo app (só a função limparFretesQA)', async () => {
+    const comoClaims = (uid: string, claims: Record<string, unknown>) => env.authenticatedContext(uid, claims).firestore();
+    await assertFails(deleteDoc(doc(comoClaims('torre_nova', { admin: true }), 'fretes/frete_ativo')));
+    await assertFails(deleteDoc(doc(comoClaims('qa_novo', { isQA: true }), 'fretes/frete_ativo')));
+  });
 });
 
 describe('fretes/secrets: PINs', () => {
