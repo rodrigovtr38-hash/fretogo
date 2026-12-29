@@ -163,7 +163,7 @@ function montarDadosDoContrato(p) {
       diasCorridos: diasCorridos(termos.inicio, termos.fim),
       horario: termos.horario,
     },
-    remuneracao: ajudante && Number.isFinite(valorDiaria)
+    remuneracao: Number.isFinite(valorDiaria)
       ? { valorDiaria, totalPrevisto: Math.round(valorDiaria * termos.dias * 100) / 100 }
       : null,
     condicoes: {
@@ -301,7 +301,7 @@ function validarAditivo(entrada, atual, { tipo, hoje, ultimoDiaTrabalhado }) {
   const diferencas = [];
 
   if (entrada.valorDiaria !== undefined) {
-    if (tipo !== 'ajudante') falhar('O valor deste contrato não é registrado no FRETOGO.', 'valorDiaria');
+    if (tipo !== 'ajudante' && !Number.isFinite(valorDiaria)) falhar('O valor deste contrato não é registrado no FRETOGO.', 'valorDiaria');
     const v = Number(entrada.valorDiaria);
     if (!Number.isFinite(v) || v < 1 || v > 10000) falhar('Diária: de R$ 1 a R$ 10.000.', 'valorDiaria');
     const novo = Math.round(v * 100) / 100;

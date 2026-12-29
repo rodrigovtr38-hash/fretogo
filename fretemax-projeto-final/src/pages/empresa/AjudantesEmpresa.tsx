@@ -56,6 +56,7 @@ import { EstadoDaLeitura, useOrganizacao } from './useOrganizacao';
 import ContratoNaEmpresa from '../../components/contratos/ContratoNaEmpresa';
 import PontoDeChegada from '../../components/contratos/PontoDeChegada';
 import { Aviso, Campo, Marcacao, Pagina, Secao, Selecao, Selo, estiloBotao } from './ui';
+import SimulacaoValores from '../../components/oportunidades/SimulacaoValores';
 
 const VAGA_ATIVA = ['aberta', 'preenchida'];
 
@@ -214,7 +215,8 @@ function FormularioPublicacao({ org, aoPublicar, aoCancelar }: {
               <div><dt className="text-xs text-slate-600">Total estimado da equipe</dt><dd className="font-bold">{reais(previa.remuneracao.totalEstimado)}</dd></div>
             </dl>
           )}
-          <p className="text-xs text-slate-600">Por enquanto o pagamento é combinado direto com os ajudantes. A taxa e a cobrança pelo FRETOGO entram em uma etapa futura e aparecerão separadas do valor do ajudante.</p>
+          {previa && previa.remuneracao && <SimulacaoValores valorDiaria={previa.remuneracao.valorDiaria} dias={previa.dias} pessoas={Number(f.quantidade)} rotuloPessoa="ajudante" porPessoa={false} />}
+          <p className="text-xs text-slate-600">Por enquanto o pagamento é combinado direto com os ajudantes. A cobrança pelo FRETOGO entra em uma etapa futura, com a taxa separada do valor do ajudante.</p>
         </div>
       </Secao>
 

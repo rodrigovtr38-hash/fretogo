@@ -239,7 +239,7 @@ Custo estimado:
 
 | Etapa | Entrega | Não faz |
 |---|---|---|
-| E5-1 | `functions/lib/financeiro-servicos.js` (cálculo puro: diária × dias × pessoas, taxa pela política versionada gravada na vaga, arredondamento em centavos inteiros) + `config/politicas` + extrato só de leitura para a empresa e o profissional | Não cobra |
+| E5-1 (feita: `financeiro-servicos.md`) | `functions/lib/financeiro-servicos.js` (cálculo puro: diária × dias × pessoas, taxa pela política versionada gravada na vaga, arredondamento em centavos inteiros) + `config/politicas` + extrato só de leitura para a empresa e o profissional | Não cobra |
 | E5-2 | Lançamentos dos dois mercados (`financeiro_fretes` espelha os campos atuais do frete, sem mudar o cálculo; `financeiro_servicos`), estados: cobrança pendente → recebido → a repassar → repasse autorizado → pago; contestação; estorno | Não paga |
 | E5-3 | Checkout de teste do contrato de Serviços, reaproveitando `api/pagamento.js` e `api/webhook.js` com credencial **de teste** (depende do responsável) | Nada real |
 | E5-4 | Torre: liberar repasse com dupla confirmação; a condição fiscal só entra depois da decisão contábil (C1) | Não automatiza o PIX |

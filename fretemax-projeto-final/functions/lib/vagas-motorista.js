@@ -146,7 +146,7 @@ function validarVeiculoDescrito(entrada) {
 function validarVagaMotorista(entrada, hoje = new Date()) {
   permitirSo(entrada, [
     'titulo', 'descricao', 'veiculo', 'cidade', 'uf', 'inicio', 'fim', 'horario', 'quantidade',
-    'experienciaMinimaAnos', 'exigeEar', 'requisitos', 'endereco', 'contato',
+    'experienciaMinimaAnos', 'exigeEar', 'requisitos', 'endereco', 'contato', 'valorDiaria',
   ], 'vaga');
   const titulo = texto(entrada.titulo, 80, 'titulo', { obrigatorio: true });
   const uf = String(texto(entrada.uf, 2, 'uf', { obrigatorio: true })).toUpperCase();
@@ -176,6 +176,16 @@ function validarVagaMotorista(entrada, hoje = new Date()) {
 
   if (entrada.exigeEar !== undefined && typeof entrada.exigeEar !== 'boolean') falhar('Campo inválido: exigeEar.', 'exigeEar');
 
+  // Diária opcional (E5-1): só informativa, sem cobrança. Sem ela, o valor
+  // continua combinado fora do FRETOGO, como antes.
+  let remuneracao = null;
+  if (entrada.valorDiaria !== undefined && entrada.valorDiaria !== null && entrada.valorDiaria !== '') {
+    const v = Number(entrada.valorDiaria);
+    if (!Number.isFinite(v) || v < 1 || v > 10000) falhar('Diária: de R$ 1 a R$ 10.000.', 'valorDiaria');
+    const diaria = Math.round(v * 100) / 100;
+    remuneracao = { forma: 'diaria', valorDiaria: diaria, cobranca: 'nenhuma' };
+  }
+
   return {
     titulo,
     descricao: texto(entrada.descricao, 1000, 'descricao'),
@@ -190,6 +200,7 @@ function validarVagaMotorista(entrada, hoje = new Date()) {
     experienciaMinimaAnos: inteiro(entrada.experienciaMinimaAnos ?? 0, 0, 40, 'experienciaMinimaAnos', 'Experiência mínima: de 0 a 40 anos.'),
     exigeEar: entrada.exigeEar !== false,
     requisitos: texto(entrada.requisitos, 500, 'requisitos'),
+    remuneracao,
     privado: {
       endereco: texto(entrada.endereco, 200, 'endereco', { obrigatorio: true }),
       contato: texto(entrada.contato, 120, 'contato'),

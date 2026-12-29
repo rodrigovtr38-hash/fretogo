@@ -9,6 +9,7 @@
 import { createContext, useContext } from 'react';
 import type { ContratoDigitalResumo, ItemContrato, PresencaDoDia, ResumoContrato, TermosContrato, TipoPresenca, VagaDoContrato } from '../lib/contrato';
 import type { SituacaoFiscal, TipoDocumentoFiscal } from '../lib/fiscal';
+import type { Extrato } from '../lib/financeiroServicos';
 
 export type TipoVagaContrato = 'ajudante' | 'motorista';
 
@@ -147,6 +148,8 @@ export interface ServicosContratos {
   lerDocumentoFiscal: (vagaId: string, uid?: string, conteudo?: boolean) => Promise<DocumentoFiscalLido>;
   /** CONT-4: empresa ou Torre marca conferido ou recusado (com motivo). */
   conferirDocumentoFiscal: (p: { vagaId: string; uid: string; versao: number; decisao: 'conferir' | 'recusar'; motivo?: string }) => Promise<void>;
+  /** E5-1: valores previstos do contrato (profissional: só o dele; empresa: com a taxa proposta). Não cobra. */
+  lerExtrato: (vagaId: string, uid?: string) => Promise<ExtratoLido>;
   avaliar: (vagaId: string, avaliacao: { nota: number; comentario: string }, uid?: string) => Promise<void>;
   /** E4-2: contratos da própria pessoa (as duas modalidades). */
   listarMeusContratos: () => Promise<ItemContrato[]>;
@@ -157,6 +160,9 @@ export interface ServicosContratos {
   /** FEED-2: nota média dos candidatos de uma vaga (só a empresa da vaga). */
   reputacaoDosCandidatos: (vagaId: string, uids: string[]) => Promise<Record<string, ResumoReputacao | null>>;
 }
+
+/** E5-1: resposta de lerExtratoContrato. */
+export type ExtratoLido = { papel: 'profissional' | 'empresa'; origemDiaria: 'vaga' | 'contrato'; status: string; extrato: Extrato };
 
 const indisponivel = () => Promise.reject(new Error('Contratos indisponíveis.'));
 
@@ -178,6 +184,7 @@ export const ContratosContexto = createContext<ServicosContratos>({
   enviarDocumentoFiscal: indisponivel,
   lerDocumentoFiscal: indisponivel,
   conferirDocumentoFiscal: indisponivel,
+  lerExtrato: indisponivel,
   avaliar: indisponivel,
   listarMeusContratos: indisponivel,
   listarContratosDaEmpresa: indisponivel,

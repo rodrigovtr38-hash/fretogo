@@ -23,6 +23,7 @@
 
 const regras = require('../lib/cadastro-regras');
 const contratacoes = require('../lib/contratacoes');
+const financeiroServicos = require('../lib/financeiro-servicos');
 const ajudante = require('../lib/vagas-ajudante');
 const { capacidadesDaOrganizacao } = require('../lib/capacidades');
 
@@ -115,6 +116,7 @@ module.exports = function criarModuloVagasAjudante({ functions, db, FieldValue, 
         organizacaoId: orgId,
         organizacaoNome: nomeDaOrganizacao(org),
         status: 'aberta',
+        politicaServicos: financeiroServicos.politicaVigente().versao,
         candidatos: 0,
         selecionados: 0,
         publicadoPor: uid,

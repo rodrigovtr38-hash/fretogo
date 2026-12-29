@@ -219,12 +219,14 @@ export interface FormularioVaga {
   experienciaMinimaAnos: string;
   exigeEar: boolean;
   requisitos: string;
+  /** E5-1: diária opcional (informativa, sem cobrança). Vazio = valor combinado fora do FRETOGO. */
+  valorDiaria: string;
 }
 
 export const VAGA_VAZIA: FormularioVaga = {
   titulo: '', descricao: '', origemVeiculo: 'descrito', veiculoId: '', categoria: '', composicao: '', pbtKg: '', pbtAcopladoKg: '',
   cidade: '', uf: '', endereco: '', contato: '', inicio: '', fim: '', horarioInicio: '07:00', horarioFim: '17:00', quantidade: '1',
-  experienciaMinimaAnos: '0', exigeEar: true, requisitos: '',
+  experienciaMinimaAnos: '0', exigeEar: true, requisitos: '', valorDiaria: '',
 };
 
 export function problemasDaVaga(f: FormularioVaga): Partial<Record<keyof FormularioVaga, string>> {
@@ -253,6 +255,10 @@ export function problemasDaVaga(f: FormularioVaga): Partial<Record<keyof Formula
   if (!Number.isInteger(q) || q < 1 || q > LIMITE_QUANTIDADE) p.quantidade = `De 1 a ${LIMITE_QUANTIDADE} motoristas.`;
   const exp = Number(f.experienciaMinimaAnos);
   if (!Number.isInteger(exp) || exp < 0 || exp > 40) p.experienciaMinimaAnos = 'De 0 a 40 anos.';
+  if (f.valorDiaria.trim()) {
+    const v = Number(f.valorDiaria.replace(',', '.'));
+    if (!Number.isFinite(v) || v < 1 || v > 10000) p.valorDiaria = 'Diária: de R$ 1 a R$ 10.000.';
+  }
   return p;
 }
 
@@ -291,5 +297,6 @@ export function vagaDoFormulario(f: FormularioVaga): Record<string, unknown> {
     experienciaMinimaAnos: Number(f.experienciaMinimaAnos),
     exigeEar: f.exigeEar,
     ...(f.requisitos.trim() ? { requisitos: f.requisitos.trim() } : {}),
+    ...(f.valorDiaria.trim() ? { valorDiaria: Number(f.valorDiaria.replace(',', '.')) } : {}),
   };
 }
