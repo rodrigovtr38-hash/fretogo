@@ -117,13 +117,30 @@ Regras: a instalação é **opcional** e nunca bloqueia cadastro, login ou uso p
 | Dados | nunca copiar dados de produção | regra |
 
 ### Fluxo de publicação na homologação
-`.github/workflows/deploy-homologacao.yml`: só roda por botão, pede a palavra `HOMOLOGACAO` e recusa o projeto `fretemax-4b257`. Usa os segredos `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` e `APP_SECRET_HOMOLOGACAO` (as Functions assinam a cotação do frete com ele; diferente do de produção) e a variável `FIREBASE_PROJETO_HOMOLOGACAO`. O `deploy.yml` de produção não foi alterado.
+`.github/workflows/deploy-homologacao.yml`, com as travas em `.github/scripts/homologacao.mjs` (testes em `tests/unit/workflow-homologacao.test.ts`). O `deploy.yml` de produção não foi alterado.
 
-O GitHub só mostra o botão de um fluxo que esteja na `main`. Por isso o arquivo vai sozinho para a `main` num PR mínimo (ele não roda em push e não toca em produção). Ao rodar, escolhe-se a **branch** a publicar (por exemplo, a da última etapa): o código publicado é o dessa branch.
+| Trava | Como funciona |
+|---|---|
+| Só por botão | `workflow_dispatch`; nunca em push, PR ou agenda. Pede a palavra `HOMOLOGACAO`. |
+| Projeto | vem só da variável `FIREBASE_PROJETO_HOMOLOGACAO`; formato de id do Google conferido; `fretemax-4b257` recusado, inclusive dentro de outro nome. |
+| Credencial | o JSON (com várias linhas) entra só como variável de ambiente; a trava confere `type`, chave privada, `project_id` igual ao projeto e o e-mail da conta; grava em arquivo temporário só para o dono (0600) e mascara nos logs os ids da chave. Nenhum valor é impresso. |
+| `APP_SECRET_HOMOLOGACAO` | 32+ caracteres, numa linha; vai só para `functions/.env.<projeto>` no runner (as Functions assinam a cotação do frete com ele; diferente do de produção). |
+| Entradas e segredos | nenhum `${{ }}` dentro de comando de terminal: tudo por variável de ambiente. |
+| Travas da `main` | o fluxo usa sempre a cópia das travas da branch principal (checkout separado): a branch escolhida no botão não consegue afrouxá-las. |
+| Regras e índices | com Firestore no alvo, a branch precisa ter `firestore.rules` e `firestore.indexes.json` válidos. O `firebase.json` do repositório não muda; os índices entram numa cópia temporária. |
+| Sem `--force` | antes de publicar, a trava compara as Functions publicadas com as do código e recusa se alguma seria apagada; o próprio `firebase-tools`, sem `--force`, também recusa apagar. Apagar de propósito só com `permitir_exclusao = sim` (a lista sai no log). |
+| Política de limpeza | sem `--force`, o `firebase-tools` encerra com erro **depois** de publicar se o projeto não tiver política de limpeza das imagens de build (caso do projeto novo). O fluxo define a política (`functions:artifacts:setpolicy --days 1`) antes e, no primeiro deploy, depois; só essa falha é tolerada, e nunca se o log tiver erro de alguma Function. |
+| Conferência final | lista as Functions publicadas e falha se faltar alguma do código. |
+| Limpeza | passo final com `if: always()` apaga credencial, `.env`, listas, log e configuração temporária, mesmo se algo falhar. |
+| Outros | actions fixadas por commit (SHA); token do GitHub só de leitura; checkouts sem guardar credencial; um deploy por vez; `firebase-tools` na mesma versão dos testes (15.40.0). |
+
+O CI ganhou o job "Fluxos do GitHub (actionlint)", que confere sintaxe, expressões e os comandos (shellcheck) de todos os fluxos; o binário é baixado numa versão fixa e conferido pelo sha256.
+
+O GitHub só mostra o botão de um fluxo que esteja na `main`. Por isso o fluxo, as travas, o teste, o arquivo de índices e o job novo do CI vão para a `main` num PR mínimo ([#61](https://github.com/rodrigovtr38-hash/fretogo/pull/61)). Ao rodar, escolhe-se a **branch** a publicar (por exemplo, a da última etapa): o código publicado é o dessa branch. Para exigir que uma pessoa aprove cada execução, configure revisores no ambiente `homologacao` (Settings, Environments).
 
 ### Ordem para ligar a homologação
 1. Criar o projeto e o bucket; ligar o login Google; incluir os domínios dos previews.
-2. Cadastrar o segredo e a variável no GitHub; rodar "Deploy homologação" com `functions,firestore`.
+2. Cadastrar os dois segredos e a variável no GitHub; rodar "Deploy homologação" com `functions,firestore`, na branch da última etapa.
 3. Cadastrar as variáveis do Preview na Vercel; abrir um preview novo.
 4. Criar as contas de teste e o claim `admin` da Torre de teste.
 5. Repetir a matriz da seção 1 no preview e em um Android e um iPhone.
