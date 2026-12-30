@@ -2,7 +2,16 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 29/12/2026, UX-4a
+## Última atualização: 30/12/2026, UX-4b
+
+**UX-4b, entrada automática depois do login (30/12/2026)**: branch `claude/ux-4b-entrada-automatica` (base: UX-4a, #57).
+- Ao abrir o app (`/inicio`, que é o endereço inicial do PWA), a conta com uma só atividade vai direto ao ambiente dela: transportador `/motorista`, ajudante `/vagas/ajudante`, motorista sem veículo `/vagas/motorista`, motorista de frota `/perfil/frotas`, empresa `/empresa/<id>` e Torre `/admin`. Com várias atividades, a pessoa escolhe. Só na primeira abertura da sessão; depois o "Início" mostra a escolha; `/inicio?escolher=1` sempre mostra.
+- Corrigida no caminho uma condição de corrida: a conta ficava "pronta" antes das permissões da Torre e das empresas chegarem. Agora a conta informa `carregandoDetalhes` e a entrada espera.
+- Demo: a Torre de demonstração ganhou o cadastro básico (sem ele o app pede "Complete seu cadastro", que é o comportamento certo para qualquer conta).
+- Testes: type-check ok, build ok, unitários 602 (12 novos), PWA 11, homologação pelas telas 41/41 (etapa nova confere a entrada dos cinco perfis). Evidência em `docs/evidencias/ux-4b/`.
+- **Próximo passo exato:** ADMIN-2b (resumos diários da Torre, sem mudar os números) e UX-4c (locomoção com várias opções, foto e contato de emergência no perfil). Depende do responsável: Firebase de homologação (plano, seção 4B).
+
+## 30/12/2026, UX-4a
 
 **UX-4a, páginas públicas no formato da PX (29/12/2026)**: branch `claude/ux-4a-paginas-publicas` (base: ADMIN-2, #56).
 - Três páginas de profissional no mesmo formato e com oferta própria: `/servicos/ajudantes` (nova), `/servicos/motoristas` (nova, motorista sem veículo) e `/fretes/motoristas` (transportador, refeita no modelo e com as 7 categorias). Página `/sobre` (nova). Menu por público: Empresas, Ajudantes, Motorista sem veículo, Transportadores, Ajuda e Sobre. Home com entrada da empresa e cartões com ilustração própria para cada profissional. Três ilustrações novas em SVG, próprias.
