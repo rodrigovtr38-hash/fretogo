@@ -1,0 +1,337 @@
+// =========================================================
+// Segurança do fluxo "Deploy homologação" e das travas que ele usa.
+// - .github/workflows/deploy-homologacao.yml (texto do fluxo)
+// - .github/scripts/homologacao.mjs (regras e linha de comando)
+// O deploy.yml (produção) não é testado aqui e não muda.
+// =========================================================
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
+
+const RAIZ = path.resolve(__dirname, '../../..');
+const FLUXO = path.join(RAIZ, '.github/workflows/deploy-homologacao.yml');
+const TRAVA = path.join(RAIZ, '.github/scripts/homologacao.mjs');
+const texto = fs.readFileSync(FLUXO, 'utf8');
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let t: any;
+beforeAll(async () => { t = await import(TRAVA); });
+
+const PROJETO = 'fretogo-homologacao';
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 1024 });
+const CHAVE = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+const credencial = (extra: Record<string, unknown> = {}) => JSON.stringify({
+  type: 'service_account',
+  project_id: PROJETO,
+  private_key_id: 'idsecretodachave0123456789',
+  private_key: CHAVE,
+  client_email: `deploy@${PROJETO}.iam.gserviceaccount.com`,
+  client_id: '109876543210987654321',
+  ...extra,
+}, null, 2); // com várias linhas, como o arquivo baixado do Google
+
+/** Blocos `run:` do fluxo (o texto de cada comando de terminal). */
+function blocosRun(yml: string): string[] {
+  const linhas = yml.split('\n');
+  const blocos: string[] = [];
+  for (let i = 0; i < linhas.length; i++) {
+    const m = linhas[i].match(/^(\s*)(?:- )?run:\s*(.*)$/);
+    if (!m) continue;
+    const recuo = m[1].length;
+    if (m[2] && m[2] !== '|') { blocos.push(m[2]); continue; }
+    const corpo: string[] = [];
+    for (let j = i + 1; j < linhas.length; j++) {
+      const l = linhas[j];
+      if (l.trim() && (l.length - l.trimStart().length) <= recuo) break;
+      corpo.push(l);
+    }
+    blocos.push(corpo.join('\n'));
+  }
+  return blocos;
+}
+
+describe('fluxo deploy-homologacao.yml: gatilho e permissões', () => {
+  it('só roda por botão: nada de push, PR, agenda ou outro fluxo', () => {
+    const on = texto.slice(texto.indexOf('\non:'), texto.indexOf('\npermissions:'));
+    expect(on).toContain('workflow_dispatch');
+    for (const g of ['push:', 'pull_request', 'schedule:', 'workflow_run', 'workflow_call', 'repository_dispatch']) {
+      expect(on).not.toContain(g);
+    }
+  });
+
+  it('pede a confirmação e a exclusão de Functions começa desligada', () => {
+    expect(texto).toMatch(/confirmacao:\s*\n\s*description: 'Digite HOMOLOGACAO/);
+    expect(texto).toMatch(/permitir_exclusao:[\s\S]*?default: 'nao'/);
+  });
+
+  it('token do GitHub só lê, checkouts sem guardar credencial e um deploy por vez', () => {
+    expect(texto).toMatch(/\npermissions:\s*\n\s*contents: read\s*\n/);
+    expect(texto.match(/persist-credentials: false/g)?.length).toBe(2);
+    expect(texto).toMatch(/concurrency:\s*\n\s*group: deploy-homologacao\s*\n\s*cancel-in-progress: false/);
+  });
+
+  it('actions fixadas por commit (SHA), não por etiqueta móvel', () => {
+    const usos = [...texto.matchAll(/uses:\s*(\S+)/g)].map(m => m[1]);
+    expect(usos.length).toBeGreaterThan(0);
+    for (const u of usos) expect(u).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/);
+  });
+
+  it('as travas vêm da branch principal, num checkout separado', () => {
+    expect(texto).toMatch(/ref: \$\{\{ github\.event\.repository\.default_branch \}\}\s*\n\s*path: _controle/);
+    expect(texto).toContain('TRAVA: ${{ github.workspace }}/_controle/.github/scripts/homologacao.mjs');
+  });
+});
+
+describe('fluxo deploy-homologacao.yml: segredos e entradas', () => {
+  const runs = blocosRun(texto);
+
+  it('nenhum comando de terminal recebe ${{ }} direto (só variáveis de ambiente)', () => {
+    expect(runs.length).toBeGreaterThan(5);
+    for (const r of runs) expect(r).not.toContain('${{');
+  });
+
+  it('cada segredo aparece uma vez só, como variável de ambiente do passo das credenciais', () => {
+    const usos = [...texto.matchAll(/\$\{\{\s*secrets\.(\w+)\s*\}\}/g)].map(m => m[1]);
+    expect(usos.sort()).toEqual(['APP_SECRET_HOMOLOGACAO', 'FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO']);
+    const passo = texto.slice(texto.indexOf('- name: Credenciais temporárias'), texto.indexOf('- name: Conferir que nenhuma Function'));
+    expect(passo).toContain('CONTA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO }}');
+    expect(passo).toContain('APP_SECRET_H: ${{ secrets.APP_SECRET_HOMOLOGACAO }}');
+    expect(passo).toContain('umask 077');
+  });
+
+  it('nenhum comando imprime as variáveis secretas', () => {
+    for (const r of runs) {
+      expect(r).not.toMatch(/\b(echo|printf|cat)\b[^\n]*\$(\{)?(CONTA_JSON|APP_SECRET_H)\b/);
+      expect(r).not.toMatch(/set -x|--debug/);
+    }
+  });
+
+  it('o projeto vem da variável e o de produção não aparece em nenhum comando', () => {
+    expect(texto).toContain('PROJETO: ${{ vars.FIREBASE_PROJETO_HOMOLOGACAO }}');
+    for (const r of runs) expect(r).not.toContain('fretemax-4b257');
+  });
+});
+
+describe('fluxo deploy-homologacao.yml: publicação', () => {
+  it('confere projeto, confirmação, regras e índices antes de instalar e publicar', () => {
+    const conferir = texto.indexOf('node "$TRAVA" projeto');
+    expect(conferir).toBeGreaterThan(0);
+    expect(texto.indexOf('node "$TRAVA" indices "$APP"')).toBeGreaterThan(conferir);
+    expect(texto.indexOf('npm install -g firebase-tools')).toBeGreaterThan(conferir);
+    expect(texto.indexOf('firebase deploy')).toBeGreaterThan(texto.indexOf('node "$TRAVA" exclusoes'));
+  });
+
+  it('--force no deploy só com permitir_exclusao = sim', () => {
+    const comForce = texto.split('\n').filter(l => l.includes('--force') && !l.trim().startsWith('#'));
+    for (const l of comForce) {
+      const ok = l.includes('functions:artifacts:setpolicy') || l.includes('[[ "$PERMITIR_EXCLUSAO" == "sim"');
+      expect(ok, l).toBe(true);
+    }
+    const deploy = texto.split('\n').find(l => l.includes('firebase deploy'))!;
+    expect(deploy).not.toContain('--force');
+    expect(deploy).toContain('"${EXTRA[@]}"');
+    expect(deploy).toContain('--non-interactive');
+  });
+
+  it('a única falha tolerada é a da política de limpeza, e nunca com erro de Function', () => {
+    expect(texto).toContain('grep -q "could not set up cleanup policy"');
+    expect(texto).toContain('! grep -q "Functions deploy had errors"');
+    expect(texto).toContain('exit "$CODIGO"');
+  });
+
+  it('confere depois que todas as Functions do código foram publicadas', () => {
+    expect(texto).toContain('node "$TRAVA" publicadas');
+  });
+
+  it('apaga os temporários sempre, mesmo se algo falhar', () => {
+    const passo = texto.slice(texto.indexOf('- name: Apagar arquivos temporários (sempre)'));
+    expect(passo).toMatch(/if: always\(\)/);
+    for (const arq of ['fg-conta.json', 'fg-codigo.json', 'fg-publicadas.json', 'fg-deploy.log', 'firebase.homologacao.tmp.json', 'functions/.env.$PROJETO']) {
+      expect(passo).toContain(arq);
+    }
+    // É o último passo do fluxo.
+    expect(texto.indexOf('- name:', texto.indexOf('- name: Apagar arquivos temporários (sempre)') + 5)).toBe(-1);
+  });
+
+  it('não muda o firebase.json do repositório: os índices entram numa cópia temporária', () => {
+    expect(texto).toContain("writeFileSync('firebase.homologacao.tmp.json'");
+    expect(texto).toContain('--config firebase.homologacao.tmp.json');
+    expect(texto).not.toMatch(/writeFileSync\('firebase\.json'/);
+  });
+});
+
+describe('travas: projeto e confirmação', () => {
+  it('aceita um id de homologação válido', () => {
+    expect(t.validarProjeto(PROJETO)).toBe(PROJETO);
+  });
+
+  it('recusa produção, inclusive dentro de outro nome', () => {
+    expect(() => t.validarProjeto('fretemax-4b257')).toThrow(/nunca publica em produção/);
+    expect(() => t.validarProjeto('copia-fretemax-4b257')).toThrow(/nunca publica em produção/);
+  });
+
+  it('recusa vazio e formato inválido', () => {
+    for (const v of ['', undefined, 'ABC', 'curto', 'tem espaço aqui', '1comeca-com-numero', 'termina-com-hifen-', 'a'.repeat(31), 'proj;rm -rf /']) {
+      expect(() => t.validarProjeto(v)).toThrow();
+    }
+  });
+
+  it('exige HOMOLOGACAO exata e um alvo conhecido', () => {
+    expect(t.validarConfirmacao('HOMOLOGACAO', 'functions,firestore')).toBe('functions,firestore');
+    expect(() => t.validarConfirmacao('homologacao', 'functions')).toThrow(/HOMOLOGACAO/);
+    expect(() => t.validarConfirmacao('HOMOLOGACAO ', 'functions')).toThrow();
+    expect(() => t.validarConfirmacao('HOMOLOGACAO', 'functions; rm -rf /')).toThrow(/Alvo/);
+    expect(() => t.validarConfirmacao('HOMOLOGACAO', 'hosting')).toThrow(/Alvo/);
+  });
+});
+
+describe('travas: credencial', () => {
+  it('aceita a conta de serviço do projeto, com várias linhas', () => {
+    expect(credencial()).toContain('\n');
+    const c = t.conferirCredencial(credencial(), PROJETO);
+    expect(c.private_key).toBe(CHAVE);
+  });
+
+  it('recusa conta de serviço de produção ou de outro projeto', () => {
+    expect(() => t.conferirCredencial(credencial({ project_id: 'fretemax-4b257' }), PROJETO)).toThrow(/produção/);
+    expect(() => t.conferirCredencial(credencial({ project_id: 'outro-projeto' }), PROJETO)).toThrow(/outro projeto/);
+    expect(() => t.conferirCredencial(credencial({ client_email: 'x@fretemax-4b257.iam.gserviceaccount.com' }), PROJETO)).toThrow(/e-mail/);
+  });
+
+  it('recusa JSON inválido, outro tipo e sem chave', () => {
+    expect(() => t.conferirCredencial('', PROJETO)).toThrow(/Defina/);
+    expect(() => t.conferirCredencial('{não é json', PROJETO)).toThrow(/JSON válido/);
+    expect(() => t.conferirCredencial(credencial({ type: 'authorized_user' }), PROJETO)).toThrow(/conta de serviço/);
+    expect(() => t.conferirCredencial(credencial({ private_key: '' }), PROJETO)).toThrow(/chave privada/);
+  });
+
+  it('nenhuma mensagem de erro carrega pedaço da credencial', () => {
+    const casos = [
+      () => t.conferirCredencial(credencial({ project_id: 'outro-projeto' }), PROJETO),
+      () => t.conferirCredencial(credencial({ type: 'x' }), PROJETO),
+      () => t.conferirCredencial(credencial().slice(0, 200), PROJETO),
+    ];
+    for (const f of casos) {
+      try { f(); throw new Error('devia falhar'); } catch (e) {
+        const m = (e as Error).message;
+        expect(m).not.toContain('PRIVATE KEY');
+        expect(m).not.toContain('idsecretodachave');
+        expect(m).not.toContain('109876543210987654321');
+      }
+    }
+  });
+
+  it('APP_SECRET: 32+ caracteres, numa linha só', () => {
+    expect(t.conferirAppSecret('x'.repeat(32))).toHaveLength(32);
+    expect(() => t.conferirAppSecret('')).toThrow(/Defina/);
+    expect(() => t.conferirAppSecret('curto')).toThrow(/32/);
+    expect(() => t.conferirAppSecret(`${'x'.repeat(40)}\nAPP_SECRET=outro`)).toThrow(/quebra de linha/);
+  });
+});
+
+describe('travas: índices, exclusões e publicação', () => {
+  let dir: string;
+  beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fg-hml-')); });
+  afterAll(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+
+  it('exige regras e índices válidos na branch quando o alvo tem Firestore', () => {
+    expect(t.conferirIndices('functions', dir)).toEqual({ necessario: false });
+    expect(() => t.conferirIndices('firestore', dir)).toThrow(/firestore.rules/);
+    fs.writeFileSync(path.join(dir, 'firestore.rules'), 'rules_version = "2";');
+    expect(() => t.conferirIndices('functions,firestore', dir)).toThrow(/firestore.indexes.json/);
+    fs.writeFileSync(path.join(dir, 'firestore.indexes.json'), '{ruim');
+    expect(() => t.conferirIndices('firestore', dir)).toThrow(/JSON válido/);
+    fs.writeFileSync(path.join(dir, 'firestore.indexes.json'), '{"indexes":[{},{}]}');
+    expect(t.conferirIndices('firestore', dir)).toEqual({ necessario: true, quantidade: 2 });
+  });
+
+  it('o firestore.indexes.json desta branch passa na trava e tem os dois índices do código', () => {
+    const app = path.resolve(__dirname, '../..');
+    expect(t.conferirIndices('firestore', app)).toEqual({ necessario: true, quantidade: 2 });
+    const j = JSON.parse(fs.readFileSync(path.join(app, 'firestore.indexes.json'), 'utf8'));
+    const campos = j.indexes.map((i: { fields: { fieldPath: string }[] }) => i.fields.map(f => f.fieldPath).join(','));
+    expect(campos).toEqual(['status,dispatchStatus,ofertaExpiraEm', 'status,dataAgendada']);
+  });
+
+  it('o firebase.json desta branch continua sem declarar índices (produção não muda)', () => {
+    const c = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../firebase.json'), 'utf8'));
+    expect(c.firestore).toEqual({ rules: 'firestore.rules' });
+  });
+
+  it('lê os nomes da saída do functions:list (id ou name)', () => {
+    expect(t.nomesPublicados({ status: 'success', result: [{ id: 'a' }, { name: 'projects/p/locations/us-central1/functions/b' }, {}] })).toEqual(['a', 'b']);
+    expect(t.nomesPublicados({})).toEqual([]);
+  });
+
+  it('recusa o deploy que apagaria Function publicada, salvo permissão explícita', () => {
+    expect(t.conferirExclusoes(['a', 'b'], ['a', 'b', 'c'], 'nao')).toEqual([]);
+    expect(() => t.conferirExclusoes(['a', 'velha'], ['a'], 'nao')).toThrow(/apagaria 1 .*velha/);
+    expect(() => t.conferirExclusoes(['velha'], ['a'], undefined)).toThrow(/permitir_exclusao/);
+    expect(t.conferirExclusoes(['a', 'velha'], ['a'], 'sim')).toEqual(['velha']);
+  });
+
+  it('aponta Function do código que não apareceu publicada', () => {
+    expect(t.faltandoPublicar(['a', 'b'], ['a', 'b'])).toEqual([]);
+    expect(t.faltandoPublicar(['a'], ['a', 'b', 'c'])).toEqual(['b', 'c']);
+  });
+});
+
+describe('travas: linha de comando', () => {
+  let dir: string;
+  beforeAll(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fg-cli-')); });
+  afterAll(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+  const rodar = (args: string[], env: Record<string, string>) =>
+    spawnSync(process.execPath, [TRAVA, ...args], { env: { PATH: process.env.PATH ?? '', ...env }, encoding: 'utf8' });
+
+  it('projeto: produção sai com erro e mensagem fixa', () => {
+    const r = rodar(['projeto'], { PROJETO: 'fretemax-4b257', ALVO: 'functions', CONFIRMACAO: 'HOMOLOGACAO' });
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('::error::Este fluxo nunca publica em produção.');
+  });
+
+  it('credencial: grava o arquivo só para o dono, mascara os ids e não imprime a chave', () => {
+    const destino = path.join(dir, 'conta.json');
+    const r = rodar(['credencial', destino], { PROJETO, CONTA_JSON: credencial() });
+    expect(r.status).toBe(0);
+    expect(fs.statSync(destino).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(fs.readFileSync(destino, 'utf8')).project_id).toBe(PROJETO);
+    const saida = r.stdout + r.stderr;
+    expect(saida).not.toContain('PRIVATE KEY');
+    expect(saida).toContain('::add-mask::idsecretodachave0123456789');
+    expect(saida).toContain('::add-mask::109876543210987654321');
+  });
+
+  it('credencial de produção: erro sem gravar nada', () => {
+    const destino = path.join(dir, 'prod.json');
+    const r = rodar(['credencial', destino], { PROJETO, CONTA_JSON: credencial({ project_id: 'fretemax-4b257' }) });
+    expect(r.status).toBe(1);
+    expect(fs.existsSync(destino)).toBe(false);
+    expect(r.stdout + r.stderr).not.toContain('PRIVATE KEY');
+  });
+
+  it('appsecret: grava o .env só para o dono e não imprime o valor', () => {
+    const destino = path.join(dir, '.env.teste');
+    const valor = 'segredo-de-teste-com-mais-de-32-caracteres';
+    const r = rodar(['appsecret', destino], { APP_SECRET_H: valor });
+    expect(r.status).toBe(0);
+    expect(fs.readFileSync(destino, 'utf8')).toBe(`APP_SECRET=${valor}\n`);
+    expect(fs.statSync(destino).mode & 0o777).toBe(0o600);
+    expect(r.stdout + r.stderr).not.toContain(valor);
+  });
+
+  it('exclusoes e publicadas pelos arquivos do fluxo', () => {
+    const pub = path.join(dir, 'pub.json');
+    const cod = path.join(dir, 'cod.json');
+    fs.writeFileSync(cod, JSON.stringify(['a', 'b']));
+    fs.writeFileSync(pub, JSON.stringify({ result: [{ id: 'a' }, { id: 'velha' }] }));
+    expect(rodar(['exclusoes', pub, cod], { PERMITIR_EXCLUSAO: 'nao' }).status).toBe(1);
+    expect(rodar(['exclusoes', pub, cod], { PERMITIR_EXCLUSAO: 'sim' }).status).toBe(0);
+    expect(rodar(['exclusoes', path.join(dir, 'nao-existe.json'), cod], {}).status).toBe(0);
+    expect(rodar(['publicadas', pub, cod], {}).status).toBe(1);
+    fs.writeFileSync(pub, JSON.stringify({ result: [{ id: 'a' }, { id: 'b' }] }));
+    expect(rodar(['publicadas', pub, cod], {}).status).toBe(0);
+  });
+});
