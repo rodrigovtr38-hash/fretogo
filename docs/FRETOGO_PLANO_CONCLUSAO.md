@@ -82,7 +82,8 @@ Legenda das colunas: **Telas/rotas**; **Servidor** (Cloud Functions e módulo); 
 | Acesso só por claim `admin` | `/admin` | `autorizacao.js` | claims | u, r, i, d | 1 (código); **nenhuma conta tem o claim em produção** | autorização do responsável |
 | Fila de cadastros e documentos | aba Frota | cadastro.js | `verificacoes` | u, i, d | 2, 3 | G2 |
 | Limpeza segura dos fretes de teste | aba Dashboard | `limparFretesQA` | `auditoria_torre` | u, r, i, d | 2, 3 | P1 (regra sem `delete`) |
-| **Painel calculado no servidor (ADMIN-2)** | aba Dashboard | `painelTorre` | agregações + `painel_torre_cache` | u, r, i, d | 2, 3; índices compostos de produção a conferir; **escala para milhões não declarada** (seção 4C) | P1 + índices; ADMIN-2b |
+| **Painel calculado no servidor (ADMIN-2)** | aba Dashboard | `painelTorre` | agregações + `painel_torre_cache` | u, r, i, d | 2, 3; índices compostos de produção a conferir; **escala para milhões não declarada** (seção 4C) | P1 + índices |
+| **Resumos diários da Torre (ADMIN-2b)** | aba Dashboard, "Desde o início" | `resumirTorreDiario`, `resumosTorre` | `torre_resumos`, `torre_resumos_controle` | u, r, i, medição | 2, 3; medido só no emulador | P1 + índices; medir na homologação |
 | **Financeiro por mercado na Torre (ADMIN-2)** | aba Dashboard | `listarFinanceiro` | livro | u, i, d | 2, 3 | — |
 | Operação ao vivo (mapa) | aba Operação | originais | `fretes`, `motoristas_online` | d | 1 (código); ainda lê com `onSnapshot` em coleções inteiras | ADMIN-3 |
 | Papéis internos e auditoria visível | — | — | — | — | **5** | ADMIN-3 a ADMIN-6 |
@@ -141,7 +142,9 @@ Antes de cada grupo: atualizar a branch com a `main`, conferir o diff e o CI. De
 - **Resolvido:** o painel não soma mais 500 fretes no navegador; cada número é uma agregação do Firestore (`count`/`sum`) sobre a coleção inteira, com cache de 5 minutos.
 - **Custo (regra do Firestore):** cada agregação é cobrada como 1 leitura a cada 1.000 entradas de índice lidas. O painel faz cerca de 40 agregações (Fretes em dobro, para descontar os de teste). Com 1 milhão de fretes, uma atualização completa custa da ordem de **dezenas de milhares de leituras**. O cache limita isso a, no máximo, uma atualização a cada 5 minutos por período.
 - **Tempo:** a agregação fica mais lenta quanto mais registros conta, e o Firestore encerra a consulta que passa de 60 segundos. Isso **não foi medido** com volume real.
-- **Conclusão:** não declaramos escala para milhões. A solução adequada é a **ADMIN-2b**: um resumo por dia (`torre_resumos/{dia}`, gravado por função agendada logo depois da meia-noite, no fuso de São Paulo), em que os dias fechados vêm do resumo e só o dia de hoje é contado ao vivo. Os números continuam iguais aos de hoje, conferidos por teste que compara o resumo com a agregação. A medição de tempo e custo é feita no projeto de homologação, com volume gerado.
+- **Conclusão da ADMIN-2:** não declaramos escala para milhões.
+- **ADMIN-2b (feita, PR próprio):** resumo por dia para os dias com mais de 35 dias, janela recente ao vivo, conferência semanal e reconstrução pela Torre (desenho em `docs/torre-admin.md`). Os números são idênticos aos da agregação completa, com teste. No emulador, com 15 mil registros, "Desde o início" caiu de 1,8 s para 0,37 s, e as leituras estimadas de 465 para 63 por atualização. O custo agora depende da janela, não do histórico.
+- **Ainda falta:** repetir a medição no projeto de homologação com volume gerado. Até lá, escala para milhões continua não declarada.
 
 ## 5. Fases: começo, meio e fim
 

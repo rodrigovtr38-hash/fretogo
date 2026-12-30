@@ -118,7 +118,124 @@ function montarPainel(periodo, brutos, falhas = []) {
   return { periodo, indicadores };
 }
 
+// ---------------------------------------------------------
+// ADMIN-2b: resumos diários (torre_resumos/{AAAA-MM-DD}).
+//
+// Ideia: o que muda depois de criado (pagamento, entrega, cancelamento,
+// aditivo, repasse, estorno) quase sempre muda nas primeiras semanas. Então:
+//  - os últimos JANELA_DIAS dias são sempre contados AO VIVO (agregação);
+//  - os dias mais antigos que isso vêm do resumo do dia, gravado quando o dia
+//    sai da janela e "congela";
+//  - "Desde o início" = soma dos resumos antigos + janela ao vivo.
+// Hoje, Este mês e Últimos 30 dias cabem na janela: continuam ao vivo.
+// Cada resumo guarda os números BRUTOS (os mesmos da ADMIN-2) dos registros
+// criados naquele dia de São Paulo; somar dias é igual a contar o intervalo.
+// Alteração tardia (depois da janela) não entra sozinha: a conferência semanal
+// compara resumos × ao vivo e acusa a divergência; a Torre reconstrói os dias.
+// ---------------------------------------------------------
+
+const JANELA_DIAS = 35;
+/** Máximo de dias por pedido de reconstrução (cada dia são ~30 agregações). */
+const MAX_DIAS_RECONSTRUCAO = 93;
+const VERSAO_RESUMO = 1;
+
+/** Números que dependem do período e vão para o resumo do dia. Os de teste
+ * (fretes_teste) e os de cadastro ficam sempre ao vivo: os de teste somem com a
+ * limpeza de QA e os de cadastro não têm período. */
+const IDS_DO_RESUMO = Object.freeze([
+  ...INDICADORES.filter(i => i.periodo && i.id !== 'fretes_teste' && i.id !== 'fretes_a_repassar').map(i => i.id),
+  '_fretes_motorista_entregues',
+]);
+
+const RE_DIA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Dia (AAAA-MM-DD) de São Paulo de uma data. */
+function diaSP(data) {
+  const { ano, mes, dia } = partesSP(data);
+  return `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
+
+function diaValido(dia) {
+  if (typeof dia !== 'string' || !RE_DIA.test(dia)) return false;
+  const [a, m, d] = dia.split('-').map(Number);
+  const data = new Date(Date.UTC(a, m - 1, d));
+  return data.getUTCFullYear() === a && data.getUTCMonth() === m - 1 && data.getUTCDate() === d;
+}
+
+/** [início, fim) do dia de São Paulo, em Date. */
+function limitesDoDia(dia) {
+  if (!diaValido(dia)) throw new Error('dia-invalido');
+  const [a, m, d] = dia.split('-').map(Number);
+  const inicio = meiaNoiteSP(a, m, d);
+  return [inicio, new Date(inicio.getTime() + 24 * 60 * 60 * 1000)];
+}
+
+/** Soma dias a um AAAA-MM-DD (pode ser negativo). */
+function somarDias(dia, n) {
+  const [a, m, d] = dia.split('-').map(Number);
+  const data = new Date(Date.UTC(a, m - 1, d + n));
+  return data.toISOString().slice(0, 10);
+}
+
+/** Lista de dias de `de` até `ate`, inclusive. */
+function diasEntre(de, ate) {
+  if (!diaValido(de) || !diaValido(ate)) throw new Error('dia-invalido');
+  const lista = [];
+  for (let dia = de; dia <= ate; dia = somarDias(dia, 1)) lista.push(dia);
+  return lista;
+}
+
+/** Primeiro dia que ainda é contado ao vivo. Antes dele, valem os resumos. */
+function primeiroDiaAoVivo(agora = new Date()) {
+  return somarDias(diaSP(agora), -JANELA_DIAS);
+}
+
+/** Último dia que já deve ter resumo (o dia que acabou de sair da janela). */
+function ultimoDiaResumido(agora = new Date()) {
+  return somarDias(primeiroDiaAoVivo(agora), -1);
+}
+
+/**
+ * Os resumos podem ser usados? controle = torre_resumos_controle/estado:
+ * { primeiroDia, completoAte, acumulado, semData }.
+ */
+function resumosCobrem(controle) {
+  // Os resumos valem quando cobrem, sem buracos, do primeiro dia com registro
+  // até completoAte; o que vem depois de completoAte é contado ao vivo (por
+  // isso um dia em que a tarefa não rodou só aumenta a parte ao vivo).
+  // semData: registros antigos sem data de criação, contados na conferência.
+  return !!controle && diaValido(controle.completoAte) && !!controle.acumulado && !!controle.semData;
+}
+
+/** Soma os números brutos de vários resumos (ids do resumo). */
+function somarBrutos(listas) {
+  const total = Object.fromEntries(IDS_DO_RESUMO.map(id => [id, 0]));
+  for (const brutos of listas) {
+    for (const id of IDS_DO_RESUMO) total[id] += Number((brutos && brutos[id]) || 0);
+  }
+  return total;
+}
+
+/** Diferença a − b por id (registros sem data = todos − com data). */
+function subtrairBrutos(a, b) {
+  return Object.fromEntries(IDS_DO_RESUMO.map(id => [id, Number(a[id] || 0) - Number(b[id] || 0)]));
+}
+
+/**
+ * Compara dois painéis (ex.: resumos+janela × tudo ao vivo). Devolve os ids que
+ * divergem. Valores em centavos depois de montarPainel (sem ruído de reais).
+ */
+function divergencias(painelA, painelB) {
+  const b = new Map(painelB.indicadores.map(i => [i.id, i]));
+  return painelA.indicadores
+    .filter(i => i.disponivel && b.get(i.id) && b.get(i.id).disponivel && i.valor !== b.get(i.id).valor)
+    .map(i => ({ id: i.id, resumos: i.valor, aoVivo: b.get(i.id).valor }));
+}
+
 module.exports = {
   FUSO, PERIODOS, GRUPOS, INDICADORES, IDS,
   inicioDoPeriodo, reaisParaCentavos, montarPainel,
+  JANELA_DIAS, MAX_DIAS_RECONSTRUCAO, VERSAO_RESUMO, IDS_DO_RESUMO,
+  diaSP, diaValido, limitesDoDia, somarDias, diasEntre,
+  primeiroDiaAoVivo, ultimoDiaResumido, resumosCobrem, somarBrutos, subtrairBrutos, divergencias,
 };

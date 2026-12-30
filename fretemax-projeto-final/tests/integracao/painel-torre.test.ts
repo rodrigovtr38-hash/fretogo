@@ -172,3 +172,163 @@ describe('painelTorre', () => {
     expect(Object.keys(depois).sort()).toEqual(Object.keys(frete).sort());
   });
 });
+
+// ---------------------------------------------------------
+// ADMIN-2b: resumos diários de "Desde o início"
+// ---------------------------------------------------------
+describe('resumos diários da Torre (ADMIN-2b)', () => {
+  const DIA_MS = 24 * 60 * 60 * 1000;
+  const diasAtras = (n: number) => Timestamp.fromDate(new Date(Date.now() - n * DIA_MS));
+  const numeros = (p: any) => Object.fromEntries(p.indicadores.map((i: any) => [i.id, i.valor]));
+  const resumos = (dados: Record<string, unknown>) => fns.resumosTorre.run(dados, TORRE);
+  const tudoAoVivo = async () => {
+    // Apaga o controle temporariamente não é preciso: a conferência compara os dois caminhos.
+    const r = await resumos({ acao: 'conferir' });
+    return r;
+  };
+
+  /** Fretes e contratos espalhados em dias antigos, recentes e sem data. */
+  async function semear() {
+    const frete = (n: number, extra: Record<string, unknown> = {}) => ({
+      createdAt: diasAtras(n), status: 'entregue', pagamentoStatus: 'aprovado',
+      valorTotal: 100.1, valorComissao: 20.02, valorMotorista: 80.08, ...extra,
+    });
+    const contrato = (n: number, status: string, pendencias: string[] = []) => ({
+      mercado: 'servicos', status, pendencias, criadoEm: diasAtras(n),
+      devido: { profissionalCentavos: 20000, taxaCentavos: 3000, totalCentavos: 23000 },
+    });
+    await gravarMuitos([
+      ['fretes/antigo1', frete(120)],
+      ['fretes/antigo2', frete(80, { status: 'cancelado', pagamentoStatus: 'pendente' })],
+      ['fretes/antigo3', frete(80, { repasseEfetuado: true })],
+      ['fretes/antigo-qa', frete(70, { isQA: true })],
+      ['fretes/recente', frete(3, { status: 'aguardando_pagamento', pagamentoStatus: 'pendente' })],
+      ['fretes/hoje', frete(0, { reembolsado: true, statusReembolso: 'manual_review' })],
+      // Frete antigo sem data de criação (app antigo): entra pela parte "sem data".
+      ['fretes/sem-data', { status: 'entregue', pagamentoStatus: 'aprovado', valorTotal: 50, valorComissao: 10, valorMotorista: 40 }],
+      ['financeiro_servicos/c-antigo', contrato(60, 'concluida', ['documento_fiscal'])],
+      ['financeiro_servicos/c-recente', contrato(2, 'confirmada')],
+      ['motoristas_cadastros/m1', { status: 'pendente' }],
+    ]);
+  }
+
+  it('só a Torre usa; ação desconhecida e dias inválidos são recusados', async () => {
+    expect((await erroDe(fns.resumosTorre.run({ acao: 'estado' }, {}))).code).toBe('unauthenticated');
+    expect((await erroDe(fns.resumosTorre.run({ acao: 'avancar' }, { auth: { uid: 'x', token: {} } }))).code).toBe('permission-denied');
+    expect((await erroDe(resumos({ acao: 'apagar' }))).code).toBe('invalid-argument');
+    expect((await erroDe(resumos({ acao: 'reconstruir', de: '2026-01-01', ate: '2026-01-02' }))).code).toBe('failed-precondition');
+  });
+
+  it('sem resumos, "Desde o início" continua ao vivo; com resumos, dá os mesmos números', async () => {
+    await semear();
+    const antes = await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE);
+    expect(antes.fonte).toBe('ao_vivo');
+
+    const avanco = await resumos({ acao: 'avancar' });
+    expect(avanco.falha).toBeNull();
+    expect(avanco.pendentes).toBe(0);
+    expect(avanco.resumidos).toBeGreaterThan(80); // de 120 dias atrás até o último dia fora da janela
+
+    const depois = await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE);
+    expect(depois.fonte).toBe('resumos');
+    expect(numeros(depois)).toEqual(numeros(antes));
+    // Conferência dos números (centavos inteiros, fretes de teste fora).
+    expect(valor(depois, 'fretes_publicados').valor).toBe(6);
+    expect(valor(depois, 'fretes_teste').valor).toBe(1);
+    expect(valor(depois, 'fretes_recebido').valor).toBe(3 * 10010 + 5000);
+    expect(valor(depois, 'servicos_contratos').valor).toBe(2);
+    expect(valor(depois, 'servicos_volume').valor).toBe(46000);
+    // Hoje, este mês e 30 dias não usam resumo.
+    expect((await fns.painelTorre.run({ periodo: 'mes_atual', atualizar: true }, TORRE)).fonte).toBe('ao_vivo');
+  });
+
+  it('rodar de novo não duplica: mesmos documentos, mesmos números', async () => {
+    await semear();
+    await resumos({ acao: 'avancar' });
+    const primeiro = numeros(await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE));
+    const qtd = (await db.collection('torre_resumos').get()).size;
+    const segundo = await resumos({ acao: 'avancar' });
+    expect(segundo.resumidos).toBe(0);
+    await fns.resumirTorreDiario.run({});
+    expect((await db.collection('torre_resumos').get()).size).toBe(qtd);
+    expect(numeros(await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE))).toEqual(primeiro);
+  });
+
+  it('mudança recente entra sozinha (janela ao vivo); mudança tardia é acusada e a reconstrução corrige', async () => {
+    await semear();
+    await resumos({ acao: 'avancar' });
+    // Recente (3 dias): pagamento aprovado entra direto, sem reconstruir.
+    await db.doc('fretes/recente').update({ pagamentoStatus: 'aprovado' });
+    const p1 = await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE);
+    expect(valor(p1, 'fretes_pagos').valor).toBe(5);
+
+    // Tardia: repasse marcado num frete de 120 dias (já congelado no resumo).
+    await db.doc('fretes/antigo1').update({ repasseEfetuado: true });
+    const conferencia = await tudoAoVivo();
+    expect(conferencia.conferido).toBe(true);
+    expect(conferencia.divergencias.map((d: any) => d.id)).toContain('fretes_repassado');
+
+    const dia = (await db.collection('torre_resumos').where('brutos.fretes_publicados', '==', 1).get()).docs
+      .map((d: any) => d.id).sort()[0];
+    const r = await resumos({ acao: 'reconstruir', de: dia, ate: dia });
+    expect(r.reconstruidos).toBe(1);
+    expect((await tudoAoVivo()).divergencias).toEqual([]);
+    // A reconstrução fica registrada para a Torre.
+    const aud = await db.collection('auditoria_torre').where('acao', '==', 'reconstruir_resumos').get();
+    expect(aud.size).toBe(1);
+    expect(aud.docs[0].data()).toMatchObject({ por: 'torre-1', de: dia, ate: dia, reconstruidos: 1 });
+  });
+
+  it('cancelamento e aditivo de Serviços em contrato antigo também são corrigidos pela reconstrução', async () => {
+    await semear();
+    await resumos({ acao: 'avancar' });
+    await db.doc('financeiro_servicos/c-antigo').update({
+      status: 'cancelada', pendencias: ['cancelado_apos_confirmar'],
+      devido: { profissionalCentavos: 30000, taxaCentavos: 4500, totalCentavos: 34500 },
+    });
+    const div = (await tudoAoVivo()).divergencias.map((d: any) => d.id);
+    expect(div).toEqual(expect.arrayContaining(['servicos_volume', 'servicos_cancelados', 'servicos_concluidos']));
+    const estado = await resumos({ acao: 'estado' });
+    const r = await resumos({ acao: 'reconstruir', de: estado.primeiroDia, ate: estado.completoAte });
+    expect(r.falha).toBeNull();
+    expect((await tudoAoVivo()).divergencias).toEqual([]);
+    const p = await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE);
+    expect(valor(p, 'servicos_volume').valor).toBe(34500 + 23000);
+    expect(valor(p, 'servicos_cancelados').valor).toBe(1);
+  });
+
+  it('frete de teste apagado pela limpeza some de "Desde o início" sem reconstruir', async () => {
+    await semear();
+    await resumos({ acao: 'avancar' });
+    await db.doc('fretes/antigo-qa').delete();
+    const p = await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE);
+    expect(valor(p, 'fretes_teste').valor).toBe(0);
+    expect(valor(p, 'fretes_publicados').valor).toBe(6);
+  });
+
+  it('histórico longo: resume aos poucos (93 dias por vez) e os números ficam certos no meio do caminho', async () => {
+    await gravarMuitos([
+      ['fretes/muito-antigo', { createdAt: diasAtras(300), status: 'entregue', pagamentoStatus: 'aprovado', valorTotal: 10, valorComissao: 2, valorMotorista: 8 }],
+      ['fretes/novo', { createdAt: diasAtras(1), status: 'cancelado', valorTotal: 10 }],
+    ]);
+    const vivo = numeros(await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE));
+    const a1 = await resumos({ acao: 'avancar' });
+    expect(a1.resumidos).toBe(93);
+    expect(a1.pendentes).toBeGreaterThan(0);
+    const meio = await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE);
+    expect(meio.fonte).toBe('resumos');
+    expect(numeros(meio)).toEqual(vivo);
+    while ((await resumos({ acao: 'avancar' })).pendentes > 0) { /* continua */ }
+    expect(numeros(await fns.painelTorre.run({ periodo: 'tudo', atualizar: true }, TORRE))).toEqual(vivo);
+    expect((await tudoAoVivo()).divergencias).toEqual([]);
+  });
+
+  it('não altera fretes nem registros financeiros', async () => {
+    await semear();
+    const antes = (await db.collection('fretes').get()).docs.map((d: any) => [d.id, d.data()]);
+    await resumos({ acao: 'avancar' });
+    await resumos({ acao: 'conferir' });
+    const depois = (await db.collection('fretes').get()).docs.map((d: any) => [d.id, d.data()]);
+    expect(depois).toEqual(antes);
+  });
+});
