@@ -213,6 +213,16 @@ describe('ADMIN-2: cache do painel da Torre fechado ao app', () => {
       await assertFails(setDoc(doc(banco, 'painel_torre_cache/mes_atual'), { indicadores: [] }));
     }
   });
+
+  it('ADMIN-2b: resumos diários e o controle também ficam fechados, inclusive à Torre', async () => {
+    const comoClaims = (uid: string, claims: Record<string, unknown>) => env.authenticatedContext(uid, claims).firestore();
+    for (const banco of [db(CLIENTE), comoClaims('torre_nova', { admin: true })]) {
+      await assertFails(getDoc(doc(banco, 'torre_resumos/2026-01-01')));
+      await assertFails(setDoc(doc(banco, 'torre_resumos/2026-01-01'), { brutos: {} }));
+      await assertFails(getDoc(doc(banco, 'torre_resumos_controle/estado')));
+      await assertFails(setDoc(doc(banco, 'torre_resumos_controle/estado'), { completoAte: '2030-01-01' }));
+    }
+  });
 });
 
 describe('fretes/secrets: PINs', () => {

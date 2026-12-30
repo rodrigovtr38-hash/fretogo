@@ -15,6 +15,7 @@ import {
   formatarIndicador,
   horaDoCalculo,
   indicadoresDoGrupo,
+  textoDaFonte,
   type Grupo,
   type PainelCalculado,
   type Periodo,
@@ -86,6 +87,7 @@ export default function PainelTorre() {
             Calculado às {horaDoCalculo(painel.calculadoEm)}{painel.doCache ? ' (guardado; atualiza a cada 5 minutos)' : ''}.
             {' '}Cadastros mostram a situação de agora; Serviços e Fretes respeitam o período.
           </p>
+          {textoDaFonte(painel) && <p className="text-[11px] text-slate-400">{textoDaFonte(painel)}</p>}
           {ORDEM.map(grupo => (
             <section key={grupo} aria-label={GRUPOS[grupo]} className="space-y-3">
               <h3 className="text-xs font-black uppercase tracking-wide text-slate-300">{GRUPOS[grupo]}</h3>

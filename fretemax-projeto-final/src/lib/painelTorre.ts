@@ -289,6 +289,28 @@ export interface PainelCalculado {
   calculadoEm: string;
   doCache: boolean;
   indicadores: IndicadorCalculado[];
+  /** ADMIN-2b: "Desde o início" somando resumos diários + janela ao vivo, ou tudo ao vivo. */
+  fonte?: 'ao_vivo' | 'resumos';
+  resumosAte?: string;
+  conferencia?: { em: string | null; divergencias: number | null; falhou: boolean } | null;
+}
+
+/** AAAA-MM-DD para DD/MM/AAAA. */
+const dataBR = (dia: string) => dia.split('-').reverse().join('/');
+
+/**
+ * ADMIN-2b: frase sobre de onde vêm os números de "Desde o início". Nos outros
+ * períodos tudo é contado ao vivo e não há frase.
+ */
+export function textoDaFonte(painel: PainelCalculado): string | null {
+  if (painel.periodo !== 'tudo') return null;
+  if (painel.fonte !== 'resumos' || !painel.resumosAte) return 'Contado ao vivo sobre todos os registros (os resumos diários ainda não estão prontos).';
+  const base = `Até ${dataBR(painel.resumosAte)}, somado dos resumos diários; depois, contado ao vivo.`;
+  const c = painel.conferencia;
+  if (!c || !c.em) return `${base} Ainda sem conferência semanal.`;
+  if (c.falhou) return `${base} A última conferência não terminou: confira de novo.`;
+  if (c.divergencias) return `${base} A última conferência achou ${c.divergencias} número(s) diferente(s): reconstrua os resumos.`;
+  return `${base} Última conferência sem diferença.`;
 }
 
 export function formatarIndicador(tipo: 'contagem' | 'centavos', valor: number | null): string {

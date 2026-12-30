@@ -2,7 +2,16 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 30/12/2026, UX-4b
+## Última atualização: 30/12/2026, ADMIN-2b
+
+**ADMIN-2b, resumos diários da Torre (30/12/2026)**: branch `claude/admin-2b-resumos` (base: UX-4b, #58).
+- "Desde o início" deixa de contar o histórico inteiro a cada atualização: os dias com mais de 35 dias vêm de resumos diários (`torre_resumos`), e os últimos 35 dias continuam ao vivo. Os outros períodos não mudaram.
+- Tarefa às 00:20 de São Paulo (`resumirTorreDiario`) e gerência pela Torre (`resumosTorre`: estado, avançar, conferir, reconstruir com auditoria). Exports 92 → 94 (decisão consciente: o `deploy.yml` publica as duas novas).
+- Testes: unitários 611, regras 86, funções 59, integração 186 (8 novos dos resumos: números iguais aos ao vivo, sem duplicar, mudança recente e tardia, cancelamento e aditivo, limpeza de QA, histórico longo, só leitura).
+- Medição no emulador (fora do CI): com 15 mil registros em 400 dias, 1,8 s → 0,37 s e cerca de 465 → 63 leituras por atualização. Não é medição de produção.
+- **Próximo passo exato:** UX-4c (locomoção, foto de perfil, contato de emergência, completude).
+
+## 30/12/2026, UX-4b
 
 **UX-4b, entrada automática depois do login (30/12/2026)**: branch `claude/ux-4b-entrada-automatica` (base: UX-4a, #57).
 - Ao abrir o app (`/inicio`, que é o endereço inicial do PWA), a conta com uma só atividade vai direto ao ambiente dela: transportador `/motorista`, ajudante `/vagas/ajudante`, motorista sem veículo `/vagas/motorista`, motorista de frota `/perfil/frotas`, empresa `/empresa/<id>` e Torre `/admin`. Com várias atividades, a pessoa escolhe. Só na primeira abertura da sessão; depois o "Início" mostra a escolha; `/inicio?escolher=1` sempre mostra.

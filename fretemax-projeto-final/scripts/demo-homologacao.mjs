@@ -605,6 +605,14 @@ await etapa('torre', 'Painel calculado pelo servidor: Serviços e Fretes separad
   return 'Recebido R$ 5.300,00; comissão R$ 216,00; a repassar R$ 1.284,00; testes fora';
 });
 
+await etapa('torre', '"Desde o início" diz de onde vêm os números (ADMIN-2b: sem resumos no demo, tudo ao vivo)', async (p) => {
+  await p.getByRole('button', { name: 'Desde o início' }).click();
+  await p.getByRole('button', { name: 'Atualizar números' }).click();
+  await p.getByText('Recalculando…').waitFor({ state: 'detached', timeout: 30000 });
+  await esperarTexto(p, 'Contado ao vivo sobre todos os registros');
+  return 'frase da origem visível';
+});
+
 await etapa('transportador', 'Vê a recusa e o motivo em Minha conta', async (p) => {
   await ir(p, '/conta');
   await esperarTexto(p, 'Recusado pela Torre');

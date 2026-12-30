@@ -3271,6 +3271,10 @@ Object.assign(exports, require('./modulos/livro-financeiro')({
 // Fase ADMIN-2: painel da Torre com números calculados pelo servidor
 // (agregação do Firestore sobre a coleção inteira, no lugar dos últimos 500
 // fretes somados no navegador). Só leitura; só a Torre.
-Object.assign(exports, require('./modulos/painel-torre')({
-  functions, db, FieldValue, runtimeOpts, isAdminAuth,
-}));
+// ADMIN-2b: + resumos diários (resumirTorreDiario, resumosTorre).
+{
+  const { painelTorre, resumosTorre, resumirTorreDiario } = require('./modulos/painel-torre')({
+    functions, db, FieldValue, runtimeOpts, isAdminAuth,
+  });
+  Object.assign(exports, { painelTorre, resumosTorre, resumirTorreDiario });
+}
