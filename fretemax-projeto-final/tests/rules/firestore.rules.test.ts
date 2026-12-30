@@ -223,6 +223,15 @@ describe('ADMIN-2: cache do painel da Torre fechado ao app', () => {
       await assertFails(setDoc(doc(banco, 'torre_resumos_controle/estado'), { completoAte: '2030-01-01' }));
     }
   });
+
+  it('UX-4c: contato de emergência fechado ao app, inclusive à própria pessoa e à Torre (só pelo servidor)', async () => {
+    const comoClaims = (uid: string, claims: Record<string, unknown>) => env.authenticatedContext(uid, claims).firestore();
+    for (const [banco, uid] of [[db(CLIENTE), CLIENTE], [comoClaims('torre_nova', { admin: true }), 'torre_nova']] as const) {
+      await assertFails(getDoc(doc(banco, `contatos_emergencia/${uid}`)));
+      await assertFails(setDoc(doc(banco, `contatos_emergencia/${uid}`), { nome: 'X', telefone: '11999999999' }));
+      await assertFails(getDoc(doc(banco, 'contatos_emergencia/outra_pessoa')));
+    }
+  });
 });
 
 describe('fretes/secrets: PINs', () => {

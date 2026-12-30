@@ -27,8 +27,9 @@ import {
   type TurnoPreferido,
   NOME_DIA,
   NOME_FUNCAO,
-  NOME_TRANSPORTE,
-  TRANSPORTE_PRESTADOR,
+  LOCOMOCAO_PRESTADOR,
+  NOME_LOCOMOCAO,
+  alternarLocomocao,
   UFS,
   mensagemDeErroCadastro,
   paraEnvio,
@@ -176,7 +177,7 @@ export default function PerfilPrestador() {
         </div>
       </Secao>
 
-      <CompletudePerfil itens={completudeDoPerfil(perfil, situacao, { documentoEnviado: false, telefone: Boolean(conta.usuario?.telefone) })} />
+      <CompletudePerfil itens={completudeDoPerfil(perfil, situacao, { documentoEnviado: false, telefone: Boolean(conta.usuario?.telefone), foto: Boolean(conta.usuario?.fotoVersao), contatoEmergencia: conta.usuario?.temContatoEmergencia === true })} />
 
       <form onSubmit={salvar} className="flex flex-col gap-4" noValidate>
         <Secao titulo="O que você faz">
@@ -252,13 +253,15 @@ export default function PerfilPrestador() {
 
         <Secao titulo="Transporte e alimentação">
           <div className="flex flex-col gap-3">
-            <Selecao
-              nome="transporte"
-              rotulo="Como você vai até o local"
-              valor={perfil.preferencias.transporte}
-              aoMudar={transporte => mudar({ preferencias: { ...perfil.preferencias, transporte } })}
-              opcoes={[{ valor: '', rotulo: 'Escolha' }, ...TRANSPORTE_PRESTADOR.map(t => ({ valor: t, rotulo: NOME_TRANSPORTE[t] }))]}
-            />
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 text-sm font-bold text-slate-800">Como você vai até o local (marque todas)</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {LOCOMOCAO_PRESTADOR.map(l => (
+                  <Marcacao key={l} nome={`locomocao_${l}`} rotulo={NOME_LOCOMOCAO[l]} marcado={perfil.preferencias.locomocao.includes(l)}
+                    aoMudar={m => mudar({ preferencias: { ...perfil.preferencias, locomocao: alternarLocomocao(perfil.preferencias.locomocao, l, m) } })} />
+                ))}
+              </div>
+            </fieldset>
             <Selecao
               nome="alimentacao"
               rotulo="Alimentação"

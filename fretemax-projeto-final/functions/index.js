@@ -3278,3 +3278,13 @@ Object.assign(exports, require('./modulos/livro-financeiro')({
   });
   Object.assign(exports, { painelTorre, resumosTorre, resumirTorreDiario });
 }
+
+// UX-4c: foto de perfil e contato de emergência da conta (comuns a todas as
+// atividades). Foto: a pessoa, a Torre e a empresa da vaga a que ela se
+// candidatou. Contato: só a pessoa e a Torre (com motivo, auditado).
+{
+  const { salvarFotoPerfil, lerFotoPerfil, salvarContatoEmergencia, lerContatoEmergencia } = require('./modulos/perfil-pessoal')({
+    functions, admin, db, FieldValue, runtimeOpts, isAdminAuth,
+  });
+  Object.assign(exports, { salvarFotoPerfil, lerFotoPerfil, salvarContatoEmergencia, lerContatoEmergencia });
+}

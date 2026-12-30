@@ -36,7 +36,8 @@ function carregarImagem(url: string, tempoMs = 8000): Promise<HTMLImageElement> 
 
 const semPrefixo = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') + 1);
 
-export async function prepararFotoPresenca(arquivo: File): Promise<FotoPronta> {
+/** ladoMaximo: 1280 para a presença; a foto de perfil (UX-4c) usa 512. */
+export async function prepararFotoPresenca(arquivo: File, ladoMaximo = LADO_MAXIMO): Promise<FotoPronta> {
   if (!/^image\//.test(arquivo.type)) throw new Error('Escolha uma foto.');
   const original = await lerComoDataUrl(arquivo);
   try {
@@ -44,7 +45,7 @@ export async function prepararFotoPresenca(arquivo: File): Promise<FotoPronta> {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('sem canvas');
     const img = await carregarImagem(original);
-    const escala = Math.min(1, LADO_MAXIMO / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const escala = Math.min(1, ladoMaximo / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
     canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * escala));
     canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * escala));
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);

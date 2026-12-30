@@ -13,6 +13,7 @@
 // Separado das vagas de motorista (VagasEmpresa.tsx): as modalidades não se misturam.
 // =========================================================
 
+import FotoDoCandidato from '../../components/FotoDoCandidato';
 import type { ResumoReputacao } from '../../context/contratosContexto';
 import { useReputacaoDosCandidatos } from '../../hooks/useReputacao';
 import { textoReputacao } from '../../lib/contrato';
@@ -243,7 +244,9 @@ function Candidato({ c, nota, podeDecidir, vagaAberta, ocupado, aoDecidir, aoMud
   return (
     <li aria-label={`Candidato ${p.nome || ''}`} className="flex flex-col gap-2 border-b border-slate-200 py-3 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3">
+          <FotoDoCandidato uid={c.profissionalUid} vagaId={c.vagaId} nome={p.nome} />
+          <div className="min-w-0">
           <p className="break-words font-semibold text-tinta">{p.nome || 'Ajudante'}</p>
           <p className="text-xs text-slate-600">
             {p.funcoes.map(f => NOME_FUNCAO[f] || f).join(', ')}
@@ -251,6 +254,7 @@ function Candidato({ c, nota, podeDecidir, vagaAberta, ocupado, aoDecidir, aoMud
             {p.distanciaKm !== null ? ` · a ${p.distanciaKm} km` : ''}
             {p.porEmpresa ? ' · por empresa prestadora' : ' · autônomo'}
           </p>
+          </div>
         </div>
         <Selo tom={tom}>{NOME_STATUS_CANDIDATURA[c.status]}</Selo>
       </div>

@@ -145,22 +145,23 @@ describe('regras do perfil do prestador', () => {
     expect(() => regrasServidor.validarPerfilPrestador({ ...base, preferencias: { transporte: 'publico', alimentacao: 'propria', turno: 'madrugada' } })).toThrow(/turno/);
     expect(() => regrasServidor.validarPerfilPrestador({ ...base, preferencias: { transporte: 'publico', alimentacao: 'propria', taxa: 1 } })).toThrow(/não permitido/);
     expect(prestador.lerPerfilPrestador({ ...base, preferencias: { transporte: 'publico', alimentacao: 'propria' } }).perfil.preferencias)
-      .toEqual({ transporte: 'publico', alimentacao: 'propria', turno: 'indiferente', duracao: 'indiferente', feriados: false });
+      .toEqual({ transporte: 'publico', locomocao: ['transporte_publico'], alimentacao: 'propria', turno: 'indiferente', duracao: 'indiferente', feriados: false });
   });
 
   it('FEED-2: completude do perfil lista o que falta, sem mudar quem pode se candidatar', () => {
     const { perfil, situacao } = prestador.lerPerfilPrestador(perfilSalvo());
     const itens = prestador.completudeDoPerfil(perfil, situacao, { documentoEnviado: false, telefone: true });
     expect(itens.map(i => [i.id, i.feito])).toEqual([
-      ['atividades', true], ['regiao', true], ['dias', true], ['preferencias', false], ['telefone', true], ['documento', false], ['aprovacao', false],
+      ['atividades', true], ['regiao', true], ['dias', true], ['preferencias', false], ['telefone', true], ['foto', false], ['emergencia', false], ['documento', false], ['aprovacao', false],
     ]);
     const aprovado = prestador.lerPerfilPrestador(perfilSalvo({ verificacao: { status: 'aprovada' }, preferencias: { transporte: 'publico', alimentacao: 'propria', turno: 'noturno' } }));
-    expect(prestador.completudeDoPerfil(aprovado.perfil, aprovado.situacao, { documentoEnviado: false, telefone: true }).every(i => i.feito)).toBe(true);
+    expect(prestador.completudeDoPerfil(aprovado.perfil, aprovado.situacao, { documentoEnviado: false, telefone: true, foto: true, contatoEmergencia: true }).every(i => i.feito)).toBe(true);
   });
 
   it('as listas do app são iguais às do servidor', () => {
     expect([...prestador.FUNCOES_PRESTADOR]).toEqual([...regrasServidor.FUNCOES_PRESTADOR]);
     expect([...prestador.TRANSPORTE_PRESTADOR]).toEqual([...regrasServidor.TRANSPORTE_PRESTADOR]);
+    expect([...prestador.LOCOMOCAO_PRESTADOR]).toEqual([...regrasServidor.LOCOMOCAO_PRESTADOR]);
     expect([...prestador.ALIMENTACAO_PRESTADOR]).toEqual([...regrasServidor.ALIMENTACAO_PRESTADOR]);
     expect([...prestador.TURNO_PREFERIDO]).toEqual([...regrasServidor.TURNO_PREFERIDO]);
     expect([...prestador.DURACAO_PREFERIDA]).toEqual([...regrasServidor.DURACAO_PREFERIDA]);
@@ -249,7 +250,11 @@ describe('perfil do prestador (/perfil/prestador)', () => {
     fireEvent.change(screen.getByLabelText('Distância máxima (km)'), { target: { value: '30' } });
     fireEvent.click(screen.getByLabelText('Sábado'));
     fireEvent.change(screen.getByLabelText('Fim (Sábado)'), { target: { value: '12:00' } });
-    fireEvent.change(screen.getByLabelText('Como você vai até o local'), { target: { value: 'proprio' } });
+    // UX-4c: locomoção com várias opções; "Só se a empresa levar" é exclusiva.
+    fireEvent.click(screen.getByLabelText('Só se a empresa levar'));
+    fireEvent.click(screen.getByLabelText('Moto própria'));
+    expect((screen.getByLabelText('Só se a empresa levar') as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByLabelText('Ônibus, metrô ou trem'));
     fireEvent.change(screen.getByLabelText('Alimentação'), { target: { value: 'propria' } });
     fireEvent.change(screen.getByLabelText('Turno'), { target: { value: 'diurno' } });
     fireEvent.change(screen.getByLabelText('Duração do serviço'), { target: { value: 'curto' } });
@@ -263,10 +268,10 @@ describe('perfil do prestador (/perfil/prestador)', () => {
       regiao: { cidade: 'Campinas', uf: 'SP', lat: -22.9, lng: -47.06 },
       raioKm: 30,
       disponibilidade: { sab: [{ inicio: '08:00', fim: '12:00' }] },
-      preferencias: { transporte: 'proprio', alimentacao: 'propria', turno: 'diurno', duracao: 'curto', feriados: true },
+      preferencias: { transporte: 'proprio', locomocao: ['moto_propria', 'transporte_publico'], alimentacao: 'propria', turno: 'diurno', duracao: 'curto', feriados: true },
       vinculo: { tipo: 'autonomo' },
     });
-    expect(regrasServidor.validarPerfilPrestador(enviado).preferencias).toEqual({ transporte: 'proprio', alimentacao: 'propria', turno: 'diurno', duracao: 'curto', feriados: true });
+    expect(regrasServidor.validarPerfilPrestador(enviado).preferencias).toEqual({ transporte: 'proprio', locomocao: ['moto_propria', 'transporte_publico'], alimentacao: 'propria', turno: 'diurno', duracao: 'curto', feriados: true });
     expect(await screen.findByText('Perfil salvo.')).toBeTruthy();
   });
 

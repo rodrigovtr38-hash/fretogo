@@ -2,7 +2,18 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 30/12/2026, ADMIN-2b
+## Última atualização: 30/12/2026, UX-4c
+
+**UX-4c, perfil pessoal e locomoção (30/12/2026)**: branch `claude/ux-4c-perfil-pessoal` (base: ADMIN-2b, #59).
+- Locomoção do ajudante com várias opções (carro, moto, bicicleta, ônibus, aplicativo, a pé, "só se a empresa levar"); o servidor deriva o campo antigo `transporte`, então candidatura, contrato e Torre não mudaram, e os perfis antigos continuam válidos.
+- Foto de perfil na conta (`/conta`), guardada sem link público; aparece no cartão do candidato só para a empresa da vaga; iniciais quando não há foto.
+- Contato de emergência na conta, com consentimento escrito e versionado; só a pessoa e a Torre leem (Torre com motivo, auditado). A empresa não vê.
+- Completude do perfil do ajudante ganhou foto e contato. A exclusão de conta apaga os dois. Exports 94 → 98.
+- Testes: type-check ok, build ok, unitários 620, regras 87, funções 59, integração da UX-4c 8/8 (mais a exclusão e o cadastro), homologação pelas telas 43/43 (etapa nova: foto e contato com consentimento; a empresa vê a foto do candidato). Evidência em `docs/evidencias/ux-4c/`.
+- **Decisão pendente (produto e jurídico):** a empresa deve ver o contato de emergência durante um contrato confirmado? Hoje não vê.
+- **Próximo passo exato:** matriz de testes dos cinco perfis, auditoria do PWA e das notificações (WhatsApp) e preparação do ambiente de homologação (plano, seções 4B e 5).
+
+## 30/12/2026, ADMIN-2b
 
 **ADMIN-2b, resumos diários da Torre (30/12/2026)**: branch `claude/admin-2b-resumos` (base: UX-4b, #58).
 - "Desde o início" deixa de contar o histórico inteiro a cada atualização: os dias com mais de 35 dias vêm de resumos diários (`torre_resumos`), e os últimos 35 dias continuam ao vivo. Os outros períodos não mudaram.

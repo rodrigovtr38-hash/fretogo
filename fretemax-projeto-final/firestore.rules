@@ -383,6 +383,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // UX-4c: contato de emergência (dado de terceiro). Só sai por
+    // lerContatoEmergencia: a própria pessoa e a Torre (com motivo, auditado).
+    match /contatos_emergencia/{uid} {
+      allow read, write: if false;
+    }
+
     // E5-2: livro financeiro de Serviços. Só o servidor grava (por acréscimo)
     // e só sai por lerFinanceiro/listarFinanceiro, que separam o que o
     // profissional e a empresa podem ver. Fechado ao app, inclusive à Torre.

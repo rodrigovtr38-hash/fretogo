@@ -163,10 +163,29 @@ await etapa('ajudante', 'Encontra o serviço novo no feed e diz "Tenho interesse
   await p.getByText(/Já se candidatou|Candidatura enviada|enviada/i).first().waitFor({ timeout: 15000 });
 });
 
+// UX-4c: foto de perfil e contato de emergência ficam na conta (/conta).
+await etapa('ajudante', 'Põe foto de perfil e contato de emergência com consentimento em Minha conta (UX-4c)', async (p) => {
+  await ir(p, '/conta');
+  await p.getByLabel('Escolher foto de perfil').setInputFiles(FOTO_DEMO);
+  await esperarTexto(p, 'Foto salva.');
+  await p.getByRole('button', { name: 'Cadastrar contato' }).click();
+  await p.getByLabel('Nome do contato').fill('Contato Demo');
+  await p.getByLabel('Telefone com DDD').fill('11977776666');
+  await p.getByLabel('Quem é a pessoa').selectOption('familiar');
+  await p.getByRole('button', { name: 'Salvar contato' }).click();
+  await esperarTexto(p, 'Confirme que o contato sabe e concorda.');
+  await p.getByRole('checkbox', { name: /Autorizo o FRETOGO a guardar este contato/ }).check();
+  await p.getByRole('button', { name: 'Salvar contato' }).click();
+  await p.getByLabel('Contato de emergência salvo').waitFor({ timeout: 15000 });
+  return 'sem consentimento, recusado; com consentimento, salvo';
+});
+
 await etapa('empresa', 'Vê o candidato e seleciona', async (p) => {
   await ir(p, 'ORG/ajudantes');
   const cartao = p.locator('li, article, section').filter({ hasText: TITULO_NOVA }).last();
   await cartao.getByRole('button', { name: 'Ver candidatos' }).click();
+  // UX-4c: a foto do candidato aparece só para a empresa da vaga.
+  await cartao.getByRole('img', { name: /^Foto de / }).first().waitFor({ timeout: 15000 });
   await cartao.getByRole('button', { name: 'Selecionar', exact: true }).first().click();
   // Gravado quando o botão some (o resumo "0 de N selecionado(s)" não serve de sinal).
   await cartao.getByRole('button', { name: 'Selecionar', exact: true }).waitFor({ state: 'detached', timeout: 15000 });

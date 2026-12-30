@@ -6,7 +6,7 @@
 // em análise. O que é apagado, anonimizado e guardado está explicado na tela.
 // =========================================================
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 
 import { Aviso, Campo, Pagina, Secao, Selo, estiloBotao } from './empresa/ui';
 import { Carregando } from '../ui';
@@ -14,6 +14,12 @@ import { useConta } from '../context/contaContexto';
 import { FRASE_CONFIRMACAO, useServicosPrivacidade, type Impedimento, type PedidoDeExclusao } from '../context/privacidadeContexto';
 import { mensagemDeErro } from '../lib/empresa';
 import { CATEGORIAS_AVISO, DESCRICAO_CATEGORIA, motivoPreferenciasInvalidas, type PreferenciasAvisos } from '../lib/avisos';
+import { prepararFotoPresenca } from '../lib/fotoPresenca';
+import {
+  NOME_RELACAO, RELACOES_EMERGENCIA, TEXTO_CONSENTIMENTO_EMERGENCIA, iniciais, problemasDoContato, telefoneLegivel,
+  type ContatoEmergencia, type RelacaoEmergencia,
+} from '../lib/perfilPessoal';
+import type { FotoPerfil } from '../context/privacidadeContexto';
 
 const NOME_ESTADO: Record<PedidoDeExclusao['status'], string> = {
   pendente: 'Em análise pela Torre',
@@ -221,6 +227,177 @@ function PreferenciasDeAviso() {
   );
 }
 
+// ---------------------------------------------------------
+// UX-4c: foto de perfil (opcional)
+// ---------------------------------------------------------
+function FotoDePerfil({ nome }: { nome: string | null }) {
+  const servicos = useServicosPrivacidade();
+  const [foto, setFoto] = useState<FotoPerfil | undefined>(undefined);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const entrada = useRef<HTMLInputElement>(null);
+  const disponivel = Boolean(servicos.lerFoto && servicos.salvarFoto);
+
+  useEffect(() => {
+    if (!servicos.lerFoto) { setFoto(null); return; }
+    let ativo = true;
+    servicos.lerFoto().then(f => { if (ativo) setFoto(f); }, () => { if (ativo) setFoto(null); });
+    return () => { ativo = false; };
+  }, [servicos]);
+
+  async function escolher(arquivo: File | undefined) {
+    if (!arquivo || !servicos.salvarFoto) return;
+    setOcupado(true); setErro(null); setAviso(null);
+    try {
+      const pronta = await prepararFotoPresenca(arquivo, 512);
+      await servicos.salvarFoto(pronta);
+      setFoto({ dataUrl: `data:${pronta.contentType};base64,${pronta.conteudoBase64}` });
+      setAviso('Foto salva.');
+    } catch (e) {
+      setErro(mensagemDeErro(e, 'Não foi possível salvar a foto. Tente outra, em JPG ou PNG.'));
+    } finally {
+      setOcupado(false);
+      if (entrada.current) entrada.current.value = '';
+    }
+  }
+
+  async function remover() {
+    if (!servicos.removerFoto) return;
+    setOcupado(true); setErro(null); setAviso(null);
+    try { await servicos.removerFoto(); setFoto(null); setAviso('Foto removida.'); }
+    catch (e) { setErro(mensagemDeErro(e, 'Não foi possível remover a foto agora.')); }
+    finally { setOcupado(false); }
+  }
+
+  return (
+    <div className="mt-3 flex flex-col gap-3">
+      <div className="flex items-center gap-4">
+        {foto ? (
+          <img src={foto.dataUrl} alt="Sua foto de perfil" className="h-20 w-20 shrink-0 rounded-full object-cover ring-2 ring-marinho/20" />
+        ) : (
+          <span aria-hidden="true" className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-marinho text-2xl font-black text-white">{iniciais(nome)}</span>
+        )}
+        <div className="text-sm text-slate-700">
+          {foto === undefined ? 'Carregando…' : foto ? 'Sua foto aparece para as empresas das vagas em que você se candidatar.' : 'Sem foto. Com foto, a empresa reconhece você no dia do trabalho.'}
+        </div>
+      </div>
+      <p className="text-xs text-slate-600">Use uma foto do rosto, de frente e com boa luz. Só a empresa da vaga em que você se candidatar e a Torre veem.</p>
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+      {aviso && <Aviso tom="ok">{aviso}</Aviso>}
+      {disponivel ? (
+        <div className="flex flex-wrap gap-2">
+          <label className={`${estiloBotao.principal} cursor-pointer`}>
+            {foto ? 'Trocar foto' : 'Enviar foto'}
+            <input ref={entrada} type="file" accept="image/jpeg,image/png" className="sr-only" aria-label="Escolher foto de perfil"
+              disabled={ocupado} onChange={e => void escolher(e.target.files?.[0])} />
+          </label>
+          {foto && <button type="button" onClick={() => void remover()} disabled={ocupado} className={estiloBotao.secundario}>Remover foto</button>}
+        </div>
+      ) : <Aviso tom="atencao">A foto de perfil ainda não está disponível neste ambiente.</Aviso>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------
+// UX-4c: contato de emergência (opcional, só a pessoa e a Torre veem)
+// ---------------------------------------------------------
+const CONTATO_VAZIO: ContatoEmergencia = { nome: '', telefone: '', relacao: '' };
+
+function ContatoDeEmergencia() {
+  const servicos = useServicosPrivacidade();
+  const [salvo, setSalvo] = useState<ContatoEmergencia | null | undefined>(undefined);
+  const [editando, setEditando] = useState(false);
+  const [form, setForm] = useState<ContatoEmergencia>(CONTATO_VAZIO);
+  const [consentimento, setConsentimento] = useState(false);
+  const [tentou, setTentou] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!servicos.lerContatoEmergencia) { setSalvo(null); return; }
+    let ativo = true;
+    servicos.lerContatoEmergencia().then(c => { if (ativo) setSalvo(c); }, () => { if (ativo) setSalvo(null); });
+    return () => { ativo = false; };
+  }, [servicos]);
+
+  if (!servicos.salvarContatoEmergencia) return <Aviso tom="atencao">O contato de emergência ainda não está disponível neste ambiente.</Aviso>;
+  if (salvo === undefined) return <p className="mt-3 text-sm text-slate-600">Carregando…</p>;
+
+  const problemas = problemasDoContato(form, consentimento);
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    setTentou(true);
+    if (problemas.length || !servicos.salvarContatoEmergencia) return;
+    setOcupado(true); setErro(null);
+    try {
+      await servicos.salvarContatoEmergencia(form);
+      setSalvo({ ...form, nome: form.nome.trim() });
+      setEditando(false);
+    } catch (er) {
+      setErro(mensagemDeErro(er, 'Não foi possível salvar o contato agora.'));
+    } finally { setOcupado(false); }
+  }
+
+  async function remover() {
+    if (!servicos.removerContatoEmergencia) return;
+    setOcupado(true); setErro(null);
+    try { await servicos.removerContatoEmergencia(); setSalvo(null); }
+    catch (er) { setErro(mensagemDeErro(er, 'Não foi possível remover o contato agora.')); }
+    finally { setOcupado(false); }
+  }
+
+  if (!editando) {
+    return (
+      <div className="mt-3 flex flex-col gap-3">
+        <p className="text-sm text-slate-700">Para a Torre avisar alguém se acontecer algo com você durante um trabalho. A empresa não vê este contato.</p>
+        {salvo ? (
+          <dl className="grid gap-1 rounded-xl border border-slate-200 bg-white p-3 text-sm" aria-label="Contato de emergência salvo">
+            <div><dt className="inline font-semibold text-slate-600">Nome: </dt><dd className="inline text-tinta">{salvo.nome}</dd></div>
+            <div><dt className="inline font-semibold text-slate-600">Telefone: </dt><dd className="inline text-tinta">{telefoneLegivel(salvo.telefone)}</dd></div>
+            <div><dt className="inline font-semibold text-slate-600">Quem é: </dt><dd className="inline text-tinta">{salvo.relacao ? NOME_RELACAO[salvo.relacao] : '—'}</dd></div>
+          </dl>
+        ) : <p className="rounded-xl border border-dashed border-slate-300 bg-white p-3 text-sm text-slate-600">Nenhum contato de emergência cadastrado.</p>}
+        {erro && <Aviso tom="erro">{erro}</Aviso>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={estiloBotao.principal} onClick={() => { setForm(salvo || CONTATO_VAZIO); setConsentimento(false); setTentou(false); setEditando(true); }}>
+            {salvo ? 'Alterar contato' : 'Cadastrar contato'}
+          </button>
+          {salvo && <button type="button" className={estiloBotao.secundario} onClick={() => void remover()} disabled={ocupado}>Remover contato</button>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={salvar} aria-label="Contato de emergência" className="mt-3 flex flex-col gap-3" noValidate>
+      <Campo rotulo="Nome do contato" name="contatoNome" value={form.nome} maxLength={80} autoComplete="off" onChange={e => setForm({ ...form, nome: e.target.value })} />
+      <Campo rotulo="Telefone com DDD" name="contatoTelefone" inputMode="tel" value={form.telefone} autoComplete="off" onChange={e => setForm({ ...form, telefone: e.target.value })} />
+      <label className="flex flex-col gap-1 text-sm font-semibold text-slate-800">
+        Quem é a pessoa
+        <select name="contatoRelacao" value={form.relacao} onChange={e => setForm({ ...form, relacao: e.target.value as RelacaoEmergencia })}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal text-tinta">
+          <option value="">Escolha</option>
+          {RELACOES_EMERGENCIA.map(r => <option key={r} value={r}>{NOME_RELACAO[r]}</option>)}
+        </select>
+      </label>
+      <label className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm">
+        <input type="checkbox" className="mt-1 h-5 w-5" checked={consentimento} onChange={e => setConsentimento(e.target.checked)} />
+        <span>{TEXTO_CONSENTIMENTO_EMERGENCIA}</span>
+      </label>
+      {tentou && problemas.length > 0 && (
+        <Aviso tom="atencao"><ul className="list-disc pl-5">{problemas.map(p => <li key={p}>{p}</li>)}</ul></Aviso>
+      )}
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={ocupado} className={estiloBotao.principal}>Salvar contato</button>
+        <button type="button" onClick={() => setEditando(false)} className={estiloBotao.secundario}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
 export default function MinhaConta() {
   const { conta } = useConta();
   return (
@@ -231,6 +408,12 @@ export default function MinhaConta() {
           <div><dt className="font-semibold text-slate-600">E-mail de acesso</dt><dd className="break-all text-tinta">{conta.email || '—'}</dd></div>
         </dl>
         <p className="mt-3 text-sm text-slate-600">Seus dados são tratados conforme a Lei Geral de Proteção de Dados (LGPD). Você pode pedir a exclusão da conta a qualquer momento.</p>
+      </Secao>
+      <Secao titulo="Foto de perfil">
+        <FotoDePerfil nome={conta.usuario?.nome || conta.nomeExibicao} />
+      </Secao>
+      <Secao titulo="Contato de emergência">
+        <ContatoDeEmergencia />
       </Secao>
       <Secao titulo="Avisos">
         <PreferenciasDeAviso />

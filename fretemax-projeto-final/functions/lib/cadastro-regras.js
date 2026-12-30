@@ -33,6 +33,17 @@ const FUNCOES_PRESTADOR = Object.freeze([
   'ajudante_geral', 'carga_descarga', 'conferente', 'separador', 'empilhadeira', 'motorista_auxiliar',
 ]);
 const TRANSPORTE_PRESTADOR = Object.freeze(['proprio', 'publico', 'fornecido_pela_empresa']);
+// UX-4c: como a pessoa se locomove, várias opções (como na PX). Opcional:
+// perfil antigo só tem `transporte`. Quando vem, o servidor deriva o
+// `transporte` (usado na candidatura e no contrato) a partir dela.
+const LOCOMOCAO_PRESTADOR = Object.freeze(['carro_proprio', 'moto_propria', 'bicicleta', 'transporte_publico', 'aplicativo', 'a_pe', 'so_transporte_da_empresa']);
+
+/** transporte antigo a partir da locomoção: só com a empresa > veículo próprio > o resto. */
+function transporteDaLocomocao(locomocao) {
+  if (locomocao.includes('so_transporte_da_empresa')) return 'fornecido_pela_empresa';
+  if (locomocao.includes('carro_proprio') || locomocao.includes('moto_propria')) return 'proprio';
+  return 'publico';
+}
 const ALIMENTACAO_PRESTADOR = Object.freeze(['propria', 'fornecida_pela_empresa', 'indiferente']);
 // FEED-2: preferências de turno e de duração (opcionais; perfil antigo = indiferente).
 const TURNO_PREFERIDO = Object.freeze(['diurno', 'noturno', 'indiferente']);
@@ -265,10 +276,18 @@ function validarPerfilPrestador(entrada) {
 
   const pref = entrada.preferencias;
   if (!pref || typeof pref !== 'object') falhar('Preferências obrigatórias.', 'preferencias');
-  if (!TRANSPORTE_PRESTADOR.includes(pref.transporte)) falhar('Preferência de transporte inválida.', 'preferencias.transporte');
+  let locomocao = null;
+  if (pref.locomocao !== undefined) {
+    if (!Array.isArray(pref.locomocao) || pref.locomocao.length === 0) falhar('Marque ao menos uma forma de locomoção.', 'preferencias.locomocao');
+    locomocao = [...new Set(pref.locomocao)];
+    if (locomocao.some(l => !LOCOMOCAO_PRESTADOR.includes(l))) falhar('Forma de locomoção não reconhecida.', 'preferencias.locomocao');
+    if (locomocao.includes('so_transporte_da_empresa') && locomocao.length > 1) falhar('"Só com transporte da empresa" não combina com outras opções.', 'preferencias.locomocao');
+  }
+  const transporte = locomocao ? transporteDaLocomocao(locomocao) : pref.transporte;
+  if (!TRANSPORTE_PRESTADOR.includes(transporte)) falhar('Preferência de transporte inválida.', 'preferencias.transporte');
   if (!ALIMENTACAO_PRESTADOR.includes(pref.alimentacao)) falhar('Preferência de alimentação inválida.', 'preferencias.alimentacao');
   for (const chave of Object.keys(pref)) {
-    if (!['transporte', 'alimentacao', 'turno', 'duracao', 'feriados'].includes(chave)) falhar(`Campo não permitido: preferencias.${chave}.`, 'preferencias');
+    if (!['transporte', 'locomocao', 'alimentacao', 'turno', 'duracao', 'feriados'].includes(chave)) falhar(`Campo não permitido: preferencias.${chave}.`, 'preferencias');
   }
   const turno = pref.turno ?? 'indiferente';
   if (!TURNO_PREFERIDO.includes(turno)) falhar('Preferência de turno inválida.', 'preferencias.turno');
@@ -291,7 +310,7 @@ function validarPerfilPrestador(entrada) {
     regiao: validarRegiao(entrada.regiao),
     raioKm,
     disponibilidade: validarDisponibilidade(entrada.disponibilidade),
-    preferencias: { transporte: pref.transporte, alimentacao: pref.alimentacao, turno, duracao, feriados: pref.feriados === true },
+    preferencias: { transporte, ...(locomocao ? { locomocao } : {}), alimentacao: pref.alimentacao, turno, duracao, feriados: pref.feriados === true },
     vinculo: vinculo.tipo === 'autonomo' ? { tipo: 'autonomo' } : { tipo: 'organizacao', organizacaoId: vinculo.organizacaoId },
     cpf,
   };
@@ -366,6 +385,8 @@ module.exports = {
   PAPEIS_DE_LIDERANCA,
   FUNCOES_PRESTADOR,
   TRANSPORTE_PRESTADOR,
+  LOCOMOCAO_PRESTADOR,
+  transporteDaLocomocao,
   ALIMENTACAO_PRESTADOR,
   TURNO_PREFERIDO,
   DURACAO_PREFERIDA,

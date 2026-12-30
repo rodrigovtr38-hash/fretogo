@@ -13,7 +13,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { app, db } from '../firebase';
 import { formatarDocumento } from '../lib/empresa';
-import { NOME_ALIMENTACAO, NOME_FUNCAO, NOME_TRANSPORTE } from '../lib/prestador';
+import { NOME_ALIMENTACAO, NOME_FUNCAO, NOME_LOCOMOCAO, NOME_TRANSPORTE } from '../lib/prestador';
 import { capacidadesDaOrganizacao, selosDasCapacidades } from '../lib/capacidades';
 import { NOME_CARROCERIA, NOME_CATEGORIA, NOME_COMPOSICAO } from '../lib/frota';
 import type { DecisaoNoHistorico, ServicosTorre, VerificacaoNaFila } from '../context/torreContexto';
@@ -101,6 +101,9 @@ async function descreverAlvo(alvo: { tipo: string; id: string; organizacaoId?: s
       { rotulo: 'Funções', valor: funcoes || '—' },
       { rotulo: 'Região', valor: prest.regiao ? `${prest.regiao.cidade}/${prest.regiao.uf} · até ${prest.raioKm} km` : '—' },
       { rotulo: 'Transporte', valor: (NOME_TRANSPORTE as Record<string, string>)[prest.preferencias?.transporte] || '—' },
+      ...(Array.isArray(prest.preferencias?.locomocao) && prest.preferencias.locomocao.length
+        ? [{ rotulo: 'Locomoção', valor: prest.preferencias.locomocao.map((l: string) => (NOME_LOCOMOCAO as Record<string, string>)[l] || l).join(', ') }]
+        : []),
       { rotulo: 'Alimentação', valor: (NOME_ALIMENTACAO as Record<string, string>)[prest.preferencias?.alimentacao] || '—' },
       { rotulo: 'Atuação', valor: prest.vinculo?.tipo === 'organizacao' ? 'Por empresa prestadora' : 'Autônomo' },
     ],

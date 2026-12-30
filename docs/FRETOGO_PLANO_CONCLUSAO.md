@@ -84,6 +84,7 @@ Legenda das colunas: **Telas/rotas**; **Servidor** (Cloud Functions e módulo); 
 | Limpeza segura dos fretes de teste | aba Dashboard | `limparFretesQA` | `auditoria_torre` | u, r, i, d | 2, 3 | P1 (regra sem `delete`) |
 | **Painel calculado no servidor (ADMIN-2)** | aba Dashboard | `painelTorre` | agregações + `painel_torre_cache` | u, r, i, d | 2, 3; índices compostos de produção a conferir; **escala para milhões não declarada** (seção 4C) | P1 + índices |
 | **Resumos diários da Torre (ADMIN-2b)** | aba Dashboard, "Desde o início" | `resumirTorreDiario`, `resumosTorre` | `torre_resumos`, `torre_resumos_controle` | u, r, i, medição | 2, 3; medido só no emulador | P1 + índices; medir na homologação |
+| **Perfil pessoal (UX-4c)** | `/conta`, `/perfil/prestador`, cartão do candidato | `salvarFotoPerfil`, `lerFotoPerfil`, `salvarContatoEmergencia`, `lerContatoEmergencia` | `perfis/{uid}/`, `contatos_emergencia`, `usuarios.foto` | u, r, i, demo | 2, 3 | P1 + Storage no projeto de homologação; decisão: empresa vê o contato? |
 | **Financeiro por mercado na Torre (ADMIN-2)** | aba Dashboard | `listarFinanceiro` | livro | u, i, d | 2, 3 | — |
 | Operação ao vivo (mapa) | aba Operação | originais | `fretes`, `motoristas_online` | d | 1 (código); ainda lê com `onSnapshot` em coleções inteiras | ADMIN-3 |
 | Papéis internos e auditoria visível | — | — | — | — | **5** | ADMIN-3 a ADMIN-6 |
