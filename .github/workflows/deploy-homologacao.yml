@@ -7,6 +7,9 @@
 # - Segredo FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO (conta de serviço DESSE
 #   projeto, nunca a de produção).
 # - Variável de repositório FIREBASE_PROJETO_HOMOLOGACAO com o id do projeto.
+# - Segredo APP_SECRET_HOMOLOGACAO (texto longo aleatório, diferente do de
+#   produção): as Functions assinam a cotação do frete com ele e recusam
+#   funcionar sem ele. Vai só para o arquivo .env do projeto, no runner.
 #
 # Recusa rodar contra o projeto de produção.
 name: Deploy homologação
@@ -44,6 +47,7 @@ jobs:
           if [ -z "$PROJETO" ]; then echo "Defina a variável FIREBASE_PROJETO_HOMOLOGACAO."; exit 1; fi
           if [ "$PROJETO" = "fretemax-4b257" ]; then echo "Este fluxo nunca publica em produção."; exit 1; fi
           if [ -z "${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO }}" ]; then echo "Defina o segredo FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO."; exit 1; fi
+          if [ -z "${{ secrets.APP_SECRET_HOMOLOGACAO }}" ]; then echo "Defina o segredo APP_SECRET_HOMOLOGACAO."; exit 1; fi
 
       - uses: actions/checkout@v4
 
@@ -64,6 +68,8 @@ jobs:
           umask 077
           printf '%s' '${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO }}' > "$RUNNER_TEMP/conta.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/conta.json"
+          # Variáveis das Functions só deste projeto (o Firebase lê functions/.env.<projeto> no deploy).
+          printf 'APP_SECRET=%s\n' '${{ secrets.APP_SECRET_HOMOLOGACAO }}' > "functions/.env.$PROJETO"
           ALVOS=""
           case "${{ inputs.alvo }}" in
             *functions*) ALVOS="functions" ;;
@@ -72,4 +78,4 @@ jobs:
             *firestore*) ALVOS="${ALVOS:+$ALVOS,}firestore:rules,firestore:indexes" ;;
           esac
           firebase deploy --only "$ALVOS" --project "$PROJETO" --non-interactive --force
-          rm -f "$RUNNER_TEMP/conta.json"
+          rm -f "$RUNNER_TEMP/conta.json" "functions/.env.$PROJETO"

@@ -117,7 +117,9 @@ Regras: a instalação é **opcional** e nunca bloqueia cadastro, login ou uso p
 | Dados | nunca copiar dados de produção | regra |
 
 ### Fluxo de publicação na homologação
-`.github/workflows/deploy-homologacao.yml`: só roda por botão, pede a palavra `HOMOLOGACAO` e recusa o projeto `fretemax-4b257`. Usa o segredo `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` e a variável `FIREBASE_PROJETO_HOMOLOGACAO`. O `deploy.yml` de produção não foi alterado.
+`.github/workflows/deploy-homologacao.yml`: só roda por botão, pede a palavra `HOMOLOGACAO` e recusa o projeto `fretemax-4b257`. Usa os segredos `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` e `APP_SECRET_HOMOLOGACAO` (as Functions assinam a cotação do frete com ele; diferente do de produção) e a variável `FIREBASE_PROJETO_HOMOLOGACAO`. O `deploy.yml` de produção não foi alterado.
+
+O GitHub só mostra o botão de um fluxo que esteja na `main`. Por isso o arquivo vai sozinho para a `main` num PR mínimo (ele não roda em push e não toca em produção). Ao rodar, escolhe-se a **branch** a publicar (por exemplo, a da última etapa): o código publicado é o dessa branch.
 
 ### Ordem para ligar a homologação
 1. Criar o projeto e o bucket; ligar o login Google; incluir os domínios dos previews.
