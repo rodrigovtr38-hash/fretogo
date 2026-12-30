@@ -9,10 +9,10 @@
 // =========================================================
 
 import { FormEvent, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 
 import { useConta } from '../context/contaContexto';
-import { opcoesDoInicio, separarGruposDoInicio, type AcaoInicio, type GrupoInicio } from '../lib/conta';
+import { deveEntrarAutomaticamente, entradaAutomatica, marcarEntradaFeita, opcoesDoInicio, separarGruposDoInicio, type AcaoInicio, type GrupoInicio } from '../lib/conta';
 import { Alerta, BotaoLink, Logo, Selo } from '../ui';
 import { TelaCarregando } from '../components/RotaProtegida';
 
@@ -147,11 +147,26 @@ function CartaoGrupo({ grupo, destaque }: { grupo: GrupoInicio; destaque: boolea
   );
 }
 
+function sessaoDoNavegador(): Storage | null {
+  try { return typeof window === 'undefined' ? null : window.sessionStorage; } catch { return null; }
+}
+
 export default function Inicio() {
   const { conta, sair } = useConta();
+  const [params] = useSearchParams();
+  // UX-4b: decidido uma vez, ao abrir a tela (a marca da sessão é gravada abaixo).
+  const [podeEntrarSozinho] = useState(() => deveEntrarAutomaticamente(sessaoDoNavegador(), params.has('escolher')));
 
   if (conta.estado === 'carregando') return <TelaCarregando />;
   if (conta.estado === 'sem_registro') return <CompletarCadastro />;
+
+  if (conta.estado === 'pronto') {
+    // Espera as permissões e as empresas antes de decidir (senão a lista de atividades vem incompleta).
+    if (podeEntrarSozinho && conta.carregandoDetalhes) return <TelaCarregando />;
+    marcarEntradaFeita(sessaoDoNavegador());
+    const destino = podeEntrarSozinho ? entradaAutomatica(conta) : null;
+    if (destino) return <Navigate to={destino} replace />;
+  }
 
   const { principais, outros } = separarGruposDoInicio(opcoesDoInicio(conta));
   const primeiroNome = (conta.nomeExibicao || '').split(' ')[0];

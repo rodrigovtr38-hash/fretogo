@@ -89,6 +89,8 @@ async function main() {
   await registrar('empresa-demo', 'Ana Empresa (demo)');
   await registrar('motorista-demo', 'Carla Motorista (demo)');
   await registrar('ajudante-demo', 'Diego Ajudante (demo)');
+  // UX-4b: a Torre também tem o cadastro básico; sem ele o /inicio pede "Complete seu cadastro".
+  await registrar('torre-demo', 'Torre Demo');
 
   passo('Empresa com as quatro capacidades, aprovada');
   const { organizacaoId } = await fns.criarOrganizacao.run({

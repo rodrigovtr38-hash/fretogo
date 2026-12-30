@@ -238,8 +238,16 @@ describe('regras da área da empresa', () => {
 // ---------------------------------------------------------
 describe('acesso à área da empresa', () => {
   it('do início, "Área da empresa" abre o painel', async () => {
-    abrir('/inicio');
+    // UX-4b: com ?escolher=1 o início mostra a escolha mesmo para quem tem uma atividade só.
+    abrir('/inicio?escolher=1');
     fireEvent.click(await screen.findByRole('link', { name: 'Área da empresa' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Transportes A' })).toBeTruthy();
+    expect(caminhoAtual).toBe('/empresa/org_a');
+  });
+
+  it('UX-4b: quem só tem a empresa abre o app e entra direto na área da empresa', async () => {
+    sessionStorage.clear();
+    abrir('/inicio');
     expect(await screen.findByRole('heading', { level: 1, name: 'Transportes A' })).toBeTruthy();
     expect(caminhoAtual).toBe('/empresa/org_a');
   });

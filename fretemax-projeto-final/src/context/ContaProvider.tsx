@@ -39,6 +39,9 @@ interface Leituras {
   organizacoesIds: string[];
   organizacoes: OrganizacaoResumo[];
   isAdmin: boolean;
+  /** UX-4b: claims já lidas e de qual lista de empresas veio `organizacoes` (null = ainda não leu). */
+  claimsLidas: boolean;
+  organizacoesDaChave: string | null;
 }
 
 const LEITURAS_INICIAIS: Leituras = {
@@ -48,6 +51,8 @@ const LEITURAS_INICIAIS: Leituras = {
   organizacoesIds: [],
   organizacoes: [],
   isAdmin: false,
+  claimsLidas: false,
+  organizacoesDaChave: null,
 };
 
 export function ContaProvider({ children }: { children: ReactNode }) {
@@ -96,7 +101,9 @@ export function ContaProvider({ children }: { children: ReactNode }) {
     );
 
     void lerClaims(user).then(claims => {
-      if (ativo) setLeituras(atual => ({ ...atual, isAdmin: isAdminUsuario(user, claims) }));
+      if (ativo) setLeituras(atual => ({ ...atual, isAdmin: isAdminUsuario(user, claims), claimsLidas: true }));
+    }, () => {
+      if (ativo) setLeituras(atual => ({ ...atual, claimsLidas: true }));
     });
 
     return () => {
@@ -110,7 +117,8 @@ export function ContaProvider({ children }: { children: ReactNode }) {
   const chaveOrganizacoes = leituras.organizacoesIds.join('|');
   useEffect(() => {
     if (!user || leituras.organizacoesIds.length === 0) {
-      setLeituras(atual => (atual.organizacoes.length ? { ...atual, organizacoes: [] } : atual));
+      setLeituras(atual => (atual.organizacoes.length || atual.organizacoesDaChave !== ''
+        ? { ...atual, organizacoes: [], organizacoesDaChave: '' } : atual));
       return undefined;
     }
     let ativo = true;
@@ -126,7 +134,7 @@ export function ContaProvider({ children }: { children: ReactNode }) {
         return null;
       }
     })).then(lista => {
-      if (ativo) setLeituras(atual => ({ ...atual, organizacoes: lista.filter((o): o is OrganizacaoResumo => o !== null) }));
+      if (ativo) setLeituras(atual => ({ ...atual, organizacoes: lista.filter((o): o is OrganizacaoResumo => o !== null), organizacoesDaChave: chaveOrganizacoes }));
     });
     return () => {
       ativo = false;
@@ -147,6 +155,7 @@ export function ContaProvider({ children }: { children: ReactNode }) {
       motorista: leituras.motorista ?? null,
       organizacoes: leituras.organizacoes,
       isAdmin: leituras.isAdmin,
+      carregandoDetalhes: !leituras.claimsLidas || leituras.organizacoesDaChave !== leituras.organizacoesIds.join('|'),
     };
     if (leituras.usuarioErro) return { ...base, estado: 'indisponivel' };
     if (leituras.usuario === undefined || leituras.motorista === undefined) return { ...base, estado: 'carregando' };
