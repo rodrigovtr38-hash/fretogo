@@ -58,6 +58,12 @@ export interface ServicosPrivacidade {
   lerContatoEmergencia?: () => Promise<ContatoEmergencia | null>;
   salvarContatoEmergencia?: (c: ContatoEmergencia) => Promise<void>;
   removerContatoEmergencia?: () => Promise<void>;
+  /**
+   * UX-4c: pede a permissão de aviso do navegador e registra este aparelho
+   * na conta (registrarDispositivo). Usado por quem não passa por /cliente
+   * nem /motorista (ajudante, motorista sem veículo, empresa).
+   */
+  ativarAvisosNoAparelho?: () => Promise<'ativado' | 'negado' | 'falhou'>;
 }
 
 const indisponivel = async (): Promise<never> => {

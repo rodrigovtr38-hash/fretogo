@@ -290,3 +290,5 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Exclusão de conta apaga a foto e o contato.
 - Locomoção do ajudante: `preferencias.locomocao` (várias opções, `LOCOMOCAO_PRESTADOR`; "Só se a empresa levar" é exclusiva). O servidor deriva o campo antigo `transporte` (usado por candidatura, contrato e Torre); perfil antigo sem `locomocao` continua válido.
 - Completude: foto e contato entram em `completudeDoPerfil`; só orientam, não mudam quem pode se candidatar.
+- PWA e avisos (UX-4c): instalação opcional oferecida em `/conta` (`src/pwa/instalacao.ts`; o `main.tsx` guarda o `beforeinstallprompt`; iPhone com passo a passo). "Ativar avisos neste aparelho" na `/conta` registra o aparelho com o perfil `cliente`, que é o perfil para onde o servidor manda os avisos de Serviços e da empresa. Nunca bloquear o uso por falta de instalação ou de permissão.
+- Homologação: `.github/workflows/deploy-homologacao.yml` (manual, recusa `fretemax-4b257`); lista do ambiente e matriz dos perfis em `docs/preparacao-homologacao.md`. Não mexer no `deploy.yml` para isso.

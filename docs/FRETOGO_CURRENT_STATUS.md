@@ -10,8 +10,10 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
 - Contato de emergência na conta, com consentimento escrito e versionado; só a pessoa e a Torre leem (Torre com motivo, auditado). A empresa não vê.
 - Completude do perfil do ajudante ganhou foto e contato. A exclusão de conta apaga os dois. Exports 94 → 98.
 - Testes: type-check ok, build ok, unitários 620, regras 87, funções 59, integração da UX-4c 8/8 (mais a exclusão e o cadastro), homologação pelas telas 43/43 (etapa nova: foto e contato com consentimento; a empresa vê a foto do candidato). Evidência em `docs/evidencias/ux-4c/`.
+- **Auditoria do PWA e dos avisos:** as áreas novas não ofereciam instalação nem orientação para iPhone; agora a `/conta` oferece as duas (opcional, sem bloquear nada). **Falha corrigida:** ajudante, motorista sem veículo e empresa nunca registravam o aparelho (só `/cliente` e `/motorista` faziam isso), então não recebiam push; agora "Ativar avisos neste aparelho" na `/conta`. WhatsApp: não há integração oficial (só um envio genérico para `WHATSAPP_API_URL` nos fretes agendados); o que falta está documentado, sem simular envio.
+- **Homologação preparada no código:** matriz dos cinco perfis, lista de variáveis por nome e fluxo `.github/workflows/deploy-homologacao.yml` (só por botão, recusa produção). Tudo em `docs/preparacao-homologacao.md`.
 - **Decisão pendente (produto e jurídico):** a empresa deve ver o contato de emergência durante um contrato confirmado? Hoje não vê.
-- **Próximo passo exato:** matriz de testes dos cinco perfis, auditoria do PWA e das notificações (WhatsApp) e preparação do ambiente de homologação (plano, seções 4B e 5).
+- **Próximo passo exato (depende do responsável):** criar o projeto Firebase de homologação e cadastrar o segredo, a variável do GitHub e as variáveis do Preview da Vercel (`docs/preparacao-homologacao.md`, seção 3). Em paralelo, no código: E5-3 (pagamento de teste) e o feed nacional de transportadores.
 
 ## 30/12/2026, ADMIN-2b
 

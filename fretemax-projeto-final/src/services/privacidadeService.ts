@@ -66,4 +66,14 @@ export const servicosPrivacidadeFirebase: ServicosPrivacidade = {
     await chamar('salvarContatoEmergencia', { contato: { nome: c.nome.trim(), telefone: c.telefone, relacao: c.relacao, consentimento: true } });
   },
   removerContatoEmergencia: async () => { await chamar('salvarContatoEmergencia', { remover: true }); },
+  async ativarAvisosNoAparelho() {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return 'falhou';
+    // Perfil 'cliente' do aparelho = todos os avisos que não são do transportador
+    // (o servidor manda os de Serviços e da empresa para esse perfil).
+    const { NotificationService } = await import('./notificationService');
+    const token = await NotificationService.solicitarPermissao(uid, 'cliente');
+    if (token) return 'ativado';
+    return typeof Notification !== 'undefined' && Notification.permission === 'denied' ? 'negado' : 'falhou';
+  },
 };

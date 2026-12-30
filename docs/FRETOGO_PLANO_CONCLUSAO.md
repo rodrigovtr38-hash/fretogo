@@ -134,10 +134,13 @@ Antes de cada grupo: atualizar a branch com a `main`, conferir o diff e o CI. De
 |---|---|---|
 | App apontar para outro projeto Firebase | **pronto**: `src/firebase.ts` lê `VITE_FB_*`; basta trocar as variáveis no ambiente **Preview** da Vercel | criar o projeto e cadastrar as variáveis do Preview na Vercel |
 | Regras e índices na homologação | prontos no repositório (`firestore.rules`, `firestore.indexes.json`) | autorizar a publicação no projeto de homologação |
-| Functions na homologação | o `deploy.yml` publica só em produção (`--project fretemax-4b257`); falta um fluxo manual para a homologação (proposta: `deploy-homologacao.yml`, só por botão, com segredo próprio) | criar a conta de serviço da homologação e o segredo no GitHub |
+| Functions na homologação | **pronto (UX-4c)**: `.github/workflows/deploy-homologacao.yml`, só por botão, pede `HOMOLOGACAO`, recusa o projeto de produção; publica Functions, regras e índices. O `deploy.yml` de produção não mudou | criar a conta de serviço da homologação, o segredo `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` e a variável `FIREBASE_PROJETO_HOMOLOGACAO` |
 | Login Google no preview | depende dos domínios autorizados do Firebase Authentication do projeto de homologação | incluir o domínio dos previews |
 | Mercado Pago de teste | `api/` lê as credenciais do ambiente | credencial **de teste** no Preview da Vercel |
 | Dados | só contas de teste, nunca cópia de produção | — |
+| Avisos (push) | `VITE_FIREBASE_VAPID_KEY` lido pelo app; desde a UX-4c, ajudante, motorista sem veículo e empresa ativam em `/conta` | chave VAPID do projeto de homologação no Preview |
+
+Lista completa (variáveis por nome, matriz dos cinco perfis, PWA, notificações e WhatsApp): `docs/preparacao-homologacao.md`.
 
 ### 4C. Escala da Torre: o que a ADMIN-2 resolve e o que falta medir
 - **Resolvido:** o painel não soma mais 500 fretes no navegador; cada número é uma agregação do Firestore (`count`/`sum`) sobre a coleção inteira, com cache de 5 minutos.
@@ -162,7 +165,7 @@ Antes de cada grupo: atualizar a branch com a `main`, conferir o diff e o CI. De
 
 Cadastro e aprovação dos profissionais; cadastro e publicação da empresa; feed correto por perfil; candidatura e seleção; contrato e assinatura; agenda e limite; GPS, foto, PIN e presença; conclusão e avaliação; documento fiscal; pagamento e repasse **em ambiente de teste**; Torre; notificações; rotas antigas e PWA; Android, iPhone e computador.
 
-No demo local (40 etapas automáticas pelas telas) já passam: cadastro e aprovação, publicação da empresa, feeds separados, candidatura e seleção, contrato e assinatura, agenda, presença com GPS simulado, foto e PIN, conclusão e avaliação, documento fiscal, Torre (filas, exclusão, limpeza, painel) e rotas antigas. Faltam: pagamento e repasse de teste (E5-3, E5-4), notificações e GPS/câmera em aparelho real, e repetir tudo no ambiente de homologação.
+No demo local (43 etapas automáticas pelas telas desde a UX-4c; matriz por perfil em `docs/preparacao-homologacao.md`) já passam: cadastro e aprovação, publicação da empresa, feeds separados, candidatura e seleção, contrato e assinatura, agenda, presença com GPS simulado, foto e PIN, conclusão e avaliação, documento fiscal, Torre (filas, exclusão, limpeza, painel) e rotas antigas. Faltam: pagamento e repasse de teste (E5-3, E5-4), notificações e GPS/câmera em aparelho real, e repetir tudo no ambiente de homologação.
 
 ## 7. Quando é a hora da infraestrutura real
 

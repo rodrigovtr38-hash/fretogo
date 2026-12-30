@@ -188,6 +188,48 @@ describe('/conta: contato de emergência', () => {
   });
 });
 
+describe('PWA: instalação opcional e avisos neste aparelho', () => {
+  it('regra de instalação por aparelho', async () => {
+    const { comoInstalar } = await import('../../src/pwa/instalacao');
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
+    const ANDROID = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126 Mobile Safari/537.36';
+    expect(comoInstalar({ userAgent: IPHONE, instalado: true, temPedido: false })).toBe('instalado');
+    expect(comoInstalar({ userAgent: ANDROID, instalado: false, temPedido: true })).toBe('botao');
+    expect(comoInstalar({ userAgent: IPHONE, instalado: false, temPedido: false })).toBe('iphone');
+    expect(comoInstalar({ userAgent: ANDROID, instalado: false, temPedido: false })).toBe('menu_navegador');
+  });
+
+  it('/conta oferece instalar (sem bloquear nada) e ativar avisos', async () => {
+    estado.privacidade.ativarAvisosNoAparelho = vi.fn().mockResolvedValue('ativado');
+    abrir('/conta');
+    const instalar = await screen.findByLabelText('Instalar o app');
+    expect(instalar.textContent).toMatch(/É opcional: tudo funciona pelo navegador/);
+    const avisos = screen.getByLabelText('Avisos neste aparelho');
+    // jsdom não tem Notification: a tela diz que este navegador não recebe avisos, sem quebrar.
+    expect(avisos.textContent).toMatch(/não recebe avisos/);
+  });
+
+  it('com permissão pendente, o botão ativa e registra o aparelho; bloqueado, explica como liberar', async () => {
+    const original = (globalThis as any).Notification;
+    const falso: any = { permission: 'default' };
+    (globalThis as any).Notification = falso;
+    try {
+      estado.privacidade.ativarAvisosNoAparelho = vi.fn(async () => { falso.permission = 'granted'; return 'ativado'; });
+      abrir('/conta');
+      fireEvent.click(await screen.findByRole('button', { name: 'Ativar avisos neste aparelho' }));
+      expect(await screen.findByText('Avisos ativados neste aparelho.')).toBeTruthy();
+      expect(estado.privacidade.ativarAvisosNoAparelho).toHaveBeenCalledTimes(1);
+      cleanup();
+      falso.permission = 'denied';
+      abrir('/conta');
+      expect(await screen.findByText(/bloqueados neste navegador/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Ativar avisos neste aparelho' })).toBeNull();
+    } finally {
+      (globalThis as any).Notification = original;
+    }
+  });
+});
+
 describe('cartão do candidato', () => {
   it('pede a foto com a vaga; sem foto ou com erro, mostra as iniciais', async () => {
     const lerFoto = vi.fn().mockResolvedValueOnce({ dataUrl: 'data:image/jpeg;base64,RlRP' }).mockRejectedValueOnce(new Error('permission-denied'));

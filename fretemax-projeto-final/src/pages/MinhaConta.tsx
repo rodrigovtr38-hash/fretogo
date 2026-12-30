@@ -20,6 +20,7 @@ import {
   type ContatoEmergencia, type RelacaoEmergencia,
 } from '../lib/perfilPessoal';
 import type { FotoPerfil } from '../context/privacidadeContexto';
+import { comoInstalar, estaInstalado, ouvirPedidoDeInstalacao, pedirInstalacao, temPedidoDeInstalacao } from '../pwa/instalacao';
 
 const NOME_ESTADO: Record<PedidoDeExclusao['status'], string> = {
   pendente: 'Em análise pela Torre',
@@ -398,6 +399,84 @@ function ContatoDeEmergencia() {
   );
 }
 
+// ---------------------------------------------------------
+// UX-4c: app e avisos neste aparelho (opcionais; nada aqui bloqueia o uso)
+// ---------------------------------------------------------
+type SituacaoAvisos = 'ativado' | 'negado' | 'pendente' | 'sem_suporte';
+const situacaoAvisos = (): SituacaoAvisos => {
+  if (typeof Notification === 'undefined') return 'sem_suporte';
+  if (Notification.permission === 'granted') return 'ativado';
+  if (Notification.permission === 'denied') return 'negado';
+  return 'pendente';
+};
+
+function AppEAvisos() {
+  const servicos = useServicosPrivacidade();
+  const [, atualizar] = useState(0);
+  const [avisos, setAvisos] = useState<SituacaoAvisos>(situacaoAvisos);
+  const [mensagem, setMensagem] = useState<{ tom: 'ok' | 'erro' | 'atencao'; texto: string } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => ouvirPedidoDeInstalacao(() => atualizar(n => n + 1)), []);
+
+  const instalar = comoInstalar({ userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '', instalado: estaInstalado(), temPedido: temPedidoDeInstalacao() });
+  const ehIphone = instalar === 'iphone' || (instalar === 'instalado' && /iphone|ipad|ipod/i.test(typeof navigator !== 'undefined' ? navigator.userAgent : ''));
+
+  async function aoInstalar() {
+    const r = await pedirInstalacao();
+    if (r === 'aceito') setMensagem({ tom: 'ok', texto: 'App instalado. Ele abre direto na sua área.' });
+    atualizar(n => n + 1);
+  }
+
+  async function aoAtivarAvisos() {
+    if (!servicos.ativarAvisosNoAparelho) return;
+    setOcupado(true); setMensagem(null);
+    try {
+      const r = await servicos.ativarAvisosNoAparelho();
+      setAvisos(situacaoAvisos());
+      if (r === 'ativado') setMensagem({ tom: 'ok', texto: 'Avisos ativados neste aparelho.' });
+      else if (r === 'negado') setMensagem({ tom: 'atencao', texto: 'O navegador bloqueou os avisos. Libere nas configurações do site e tente de novo.' });
+      else setMensagem({ tom: 'erro', texto: 'Não foi possível ativar os avisos neste aparelho agora.' });
+    } catch {
+      setMensagem({ tom: 'erro', texto: 'Não foi possível ativar os avisos neste aparelho agora.' });
+    } finally { setOcupado(false); }
+  }
+
+  return (
+    <div className="mt-3 flex flex-col gap-4">
+      <div className="flex flex-col gap-2" aria-label="Instalar o app">
+        <p className="font-semibold text-tinta">Instalar o app</p>
+        <p className="text-sm text-slate-700">É opcional: tudo funciona pelo navegador. Instalado, o FRETOGO abre como aplicativo, direto na sua área, um só app para todas as suas atividades.</p>
+        {instalar === 'instalado' && <p className="text-sm font-semibold text-emerald-800">O app já está instalado neste aparelho.</p>}
+        {instalar === 'botao' && <button type="button" onClick={() => void aoInstalar()} className={`${estiloBotao.principal} self-start`}>Instalar o app</button>}
+        {instalar === 'iphone' && (
+          <ol className="list-decimal pl-5 text-sm text-slate-700" aria-label="Como instalar no iPhone">
+            <li>Abra este site no Safari.</li>
+            <li>Toque em Compartilhar (o quadrado com a seta para cima).</li>
+            <li>Escolha "Adicionar à Tela de Início" e confirme.</li>
+          </ol>
+        )}
+        {instalar === 'menu_navegador' && (
+          <p className="text-sm text-slate-700">No Android, abra o menu do Chrome (⋮) e toque em "Instalar app" ou "Adicionar à tela inicial". No computador, use o ícone de instalar na barra de endereço.</p>
+        )}
+      </div>
+      <div className="flex flex-col gap-2" aria-label="Avisos neste aparelho">
+        <p className="font-semibold text-tinta">Avisos neste aparelho</p>
+        <p className="text-sm text-slate-700">Seleção, contrato para assinar e lembretes do dia chegam como notificação. O navegador pede a sua permissão.</p>
+        {ehIphone && <p className="text-xs text-slate-600">No iPhone, os avisos só chegam com o app instalado (iOS 16.4 ou mais novo).</p>}
+        {avisos === 'ativado' && <p className="text-sm font-semibold text-emerald-800">Avisos permitidos neste navegador.</p>}
+        {avisos === 'negado' && <p className="text-sm text-slate-700">Os avisos estão bloqueados neste navegador. Libere nas configurações do site.</p>}
+        {avisos === 'sem_suporte' && <p className="text-sm text-slate-700">Este navegador não recebe avisos.</p>}
+        {avisos !== 'sem_suporte' && avisos !== 'negado' && servicos.ativarAvisosNoAparelho && (
+          <button type="button" disabled={ocupado} onClick={() => void aoAtivarAvisos()} className={`${estiloBotao.secundario} self-start`}>
+            {avisos === 'ativado' ? 'Registrar este aparelho de novo' : 'Ativar avisos neste aparelho'}
+          </button>
+        )}
+      </div>
+      {mensagem && <Aviso tom={mensagem.tom}>{mensagem.texto}</Aviso>}
+    </div>
+  );
+}
+
 export default function MinhaConta() {
   const { conta } = useConta();
   return (
@@ -414,6 +493,9 @@ export default function MinhaConta() {
       </Secao>
       <Secao titulo="Contato de emergência">
         <ContatoDeEmergencia />
+      </Secao>
+      <Secao titulo="App e avisos neste aparelho">
+        <AppEAvisos />
       </Secao>
       <Secao titulo="Avisos">
         <PreferenciasDeAviso />
