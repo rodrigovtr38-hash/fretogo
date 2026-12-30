@@ -133,7 +133,7 @@ Antes de cada grupo: atualizar a branch com a `main`, conferir o diff e o CI. De
 | Item | Situação no código | Depende do responsável |
 |---|---|---|
 | App apontar para outro projeto Firebase | **pronto**: `src/firebase.ts` lê `VITE_FB_*`; basta trocar as variáveis no ambiente **Preview** da Vercel | criar o projeto e cadastrar as variáveis do Preview na Vercel |
-| Regras e índices na homologação | prontos no repositório (`firestore.rules`, `firestore.indexes.json`) | autorizar a publicação no projeto de homologação |
+| Regras e índices na homologação | regras prontas (`firestore.rules`). Índices: até a UX-4c ficavam só no painel; agora `firestore.indexes.json` traz os dois que o código exige (watchdog e fretes agendados). O `firebase.json` **não** declara o arquivo, então produção não muda; o fluxo de homologação o declara numa cópia temporária. Outros índices compostos aparecem no log, com o link para criar | rodar o fluxo de homologação |
 | Functions na homologação | **pronto (UX-4c)**: `.github/workflows/deploy-homologacao.yml`, só por botão, pede `HOMOLOGACAO`, recusa o projeto de produção; publica Functions, regras e índices. O `deploy.yml` de produção não mudou | criar a conta de serviço da homologação, o segredo `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` e a variável `FIREBASE_PROJETO_HOMOLOGACAO` |
 | Login Google no preview | depende dos domínios autorizados do Firebase Authentication do projeto de homologação | incluir o domínio dos previews |
 | Mercado Pago de teste | `api/` lê as credenciais do ambiente | credencial **de teste** no Preview da Vercel |

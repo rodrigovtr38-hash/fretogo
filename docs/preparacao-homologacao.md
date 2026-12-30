@@ -109,7 +109,7 @@ Regras: a instalação é **opcional** e nunca bloqueia cadastro, login ou uso p
 | Variáveis do app no **Preview** da Vercel | `VITE_FB_API_KEY`, `VITE_FB_AUTH_DOMAIN`, `VITE_FB_PROJECT_ID`, `VITE_FB_STORAGE_BUCKET`, `VITE_FB_MESSAGING_SENDER_ID`, `VITE_FB_APP_ID`, `VITE_FIREBASE_VAPID_KEY`, `VITE_GOOGLE_MAPS_API_KEY` | código pronto; **cadastrar** com os valores do projeto de homologação, só no ambiente Preview |
 | `api/` (Vercel) no Preview | `FIREBASE_ADMIN_CREDENTIAL` (da homologação), `MERCADO_PAGO_ACCESS_TOKEN` (**de teste**), `MERCADO_PAGO_WEBHOOK_SECRET`, `PUBLIC_APP_URL`/`APP_BASE_URL` | **cadastrar** |
 | Authentication | provedor Google ligado; domínios autorizados com o domínio dos previews da Vercel | **configurar** |
-| Firestore | regras e índices do repositório | publicar pelo fluxo `deploy-homologacao.yml` |
+| Firestore | regras do repositório e `firestore.indexes.json` (os dois índices compostos conhecidos; em produção os índices continuam só no painel) | publicar pelo fluxo `deploy-homologacao.yml`; índice que faltar aparece no log com o link para criar |
 | Storage | o app não usa o Storage pelo navegador para documentos e fotos (tudo pelo Admin SDK); regra padrão negando tudo basta | criar o bucket |
 | Cloud Functions | 98 exports; `APP_SECRET` e, se for usar, `GEMINI_API_KEY` e `GOOGLE_MAPS_API_KEY` no ambiente das Functions da homologação | publicar pelo fluxo `deploy-homologacao.yml` |
 | Mercado Pago | credencial e usuários **de teste**; webhook apontando para o preview | **criar** (responsável) |

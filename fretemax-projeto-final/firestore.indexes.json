@@ -1,0 +1,22 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "fretes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "dispatchStatus", "order": "ASCENDING" },
+        { "fieldPath": "ofertaExpiraEm", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "fretes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "dataAgendada", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

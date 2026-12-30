@@ -77,5 +77,8 @@ jobs:
           case "${{ inputs.alvo }}" in
             *firestore*) ALVOS="${ALVOS:+$ALVOS,}firestore:rules,firestore:indexes" ;;
           esac
-          firebase deploy --only "$ALVOS" --project "$PROJETO" --non-interactive --force
-          rm -f "$RUNNER_TEMP/conta.json" "functions/.env.$PROJETO"
+          # O firebase.json não declara índices (em produção eles ficam no painel). Aqui uma cópia
+          # temporária declara firestore.indexes.json, só para a homologação; o arquivo do repositório não muda.
+          node -e "const c=require('./firebase.json'); c.firestore={...c.firestore, indexes:'firestore.indexes.json'}; require('fs').writeFileSync('firebase.homologacao.tmp.json', JSON.stringify(c))"
+          firebase deploy --config firebase.homologacao.tmp.json --only "$ALVOS" --project "$PROJETO" --non-interactive --force
+          rm -f "$RUNNER_TEMP/conta.json" "functions/.env.$PROJETO" firebase.homologacao.tmp.json
