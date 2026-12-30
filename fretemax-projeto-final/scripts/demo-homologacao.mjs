@@ -48,9 +48,11 @@ async function sessao(perfil) {
   await pagina.goto(`${BASE}/entrar?voltar=/inicio`);
   await pagina.locator('section[aria-labelledby="titulo-demo"] button')
     .filter({ has: pagina.locator('span.font-bold', { hasText: new RegExp(`^${ROTULOS[perfil]}$`) }) }).click();
-  await pagina.waitForURL((url) => url.pathname === '/inicio', { timeout: 30000 });
+  // UX-4b: depois do login, a conta com uma só atividade entra direto no ambiente dela.
+  await pagina.waitForURL((url) => url.pathname !== '/entrar', { timeout: 30000 });
+  await pagina.waitForFunction(() => location.pathname !== '/inicio' || document.querySelector('h1'), null, { timeout: 30000 });
   await pagina.waitForTimeout(1500);
-  sessoes[perfil] = { pagina, erros, contexto };
+  sessoes[perfil] = { pagina, erros, contexto, entrada: new URL(pagina.url()).pathname };
   return sessoes[perfil];
 }
 
@@ -103,6 +105,17 @@ await etapa('empresa', 'Painel da empresa abre com as três contratações e a f
   await ir(p, 'ORG');
   for (const t of ['Publicar oportunidade', 'Contratar motorista', 'Solicitar ajudantes', 'Contratos', 'Minha frota']) await esperarTexto(p, t);
   return org;
+});
+
+await etapa('empresa', 'Entrada automática: cada perfil cai no próprio ambiente logo depois do login (UX-4b)', async () => {
+  const esperado = { empresa: org, ajudante: '/vagas/ajudante', motorista: '/vagas/motorista', transportador: '/motorista', torre: '/admin' };
+  const visto = [];
+  for (const [perfil, destino] of Object.entries(esperado)) {
+    const { entrada } = await sessao(perfil);
+    if (entrada !== destino) throw new Error(`${perfil}: esperado ${destino}, entrou em ${entrada}`);
+    visto.push(`${perfil} → ${entrada}`);
+  }
+  return visto.join('; ');
 });
 
 await etapa('empresa', 'Publica serviço para ajudantes (formulário completo, cidade localizada)', async (p) => {

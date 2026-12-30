@@ -96,7 +96,7 @@ Legenda das colunas: **Telas/rotas**; **Servidor** (Cloud Functions e módulo); 
 | SEO, Open Graph, `robots.txt`, `sitemap.xml` | `seo.ts`, `index.html` | 2 (#50) | G1-público |
 | Páginas no padrão PX: `/servicos/ajudantes`, `/servicos/motoristas`, `/fretes/motoristas` no mesmo formato, `/sobre`, menu por público, cartões de entrada com ilustração própria (UX-4a) | `conteudoProfissionais.ts`, `PaginaProfissional.tsx`, `CartaoPerfil.tsx` | 2 (UX-4a) | G1-público depois de G5 |
 | `robots.txt` deixava de fora a página pública `/empresas` (bloqueio `/empresa` pegava as duas); corrigido com `/empresa$` e `/empresa/` (UX-4a) | `public/robots.txt`, `seo.ts` | 2 (UX-4a) | — |
-| Entrada automática depois do login (uma atividade vai direto; várias escolhem) | `/inicio` | **5** | UX-4b |
+| Entrada automática depois do login (uma atividade vai direto; várias escolhem; só na primeira abertura da sessão) | `/inicio`, `entradaAutomatica` | 2, 3 (UX-4b) | G1-público depois de G5 |
 | PWA única (manifesto `fretogo-app-v2`, `sw.js`) | `src/pwa` | 1 (#7 na main) | aparelho real |
 | Domínio único com rotas por público | — | decidido: **sem subdomínios** (um login, um PWA, um endereço no Google) | — |
 

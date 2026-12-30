@@ -32,7 +32,9 @@ for (const perfil of PERFIS) {
   await pagina.goto(`${BASE}/entrar?voltar=/inicio`);
   const rotulo = { empresa: 'Empresa', transportador: 'Transportador com veículo', 'motorista-sem-veiculo': 'Motorista sem veículo', ajudante: 'Ajudante', torre: 'Torre de Controle' }[perfil.nome];
   await pagina.locator('section[aria-labelledby="titulo-demo"] button').filter({ has: pagina.locator('span.font-bold', { hasText: new RegExp(`^${rotulo}$`) }) }).click();
-  await pagina.waitForURL((url) => url.pathname === '/inicio', { timeout: 30000 });
+  // UX-4b: depois do login, a conta com uma só atividade entra direto no ambiente dela.
+  await pagina.waitForURL((url) => url.pathname !== '/entrar', { timeout: 30000 });
+  await pagina.waitForFunction(() => location.pathname !== '/inicio' || document.querySelector('h1'), null, { timeout: 30000 });
   await pagina.waitForTimeout(2000);
   let org = null;
   let n = 0;

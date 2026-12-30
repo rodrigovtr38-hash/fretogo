@@ -59,6 +59,12 @@ export interface ResumoConta {
   motorista: MotoristaResumo | null;
   organizacoes: OrganizacaoResumo[];
   isAdmin: boolean;
+  /**
+   * UX-4b: true enquanto as permissões (claims) ou as empresas ainda estão
+   * chegando, mesmo com a conta 'pronto'. A entrada automática espera, para
+   * não decidir com a lista de atividades incompleta. Ausente = completo.
+   */
+  carregandoDetalhes?: boolean;
 }
 
 export const CONTA_ANONIMA: ResumoConta = Object.freeze({
@@ -325,6 +331,42 @@ export function separarGruposDoInicio(grupos: GrupoInicio[]): { principais: Grup
   const principais = comAcoes.filter(g => !GRUPOS_SECUNDARIOS.has(g.id));
   if (principais.length === 0) return { principais: comAcoes, outros: [] };
   return { principais, outros: comAcoes.filter(g => GRUPOS_SECUNDARIOS.has(g.id)) };
+}
+
+/**
+ * Etapa UX-4b: entrada automática. Ao abrir o app (o /inicio, que também é o
+ * start_url do PWA), a conta com UMA só atividade vai direto para o ambiente
+ * dela; com várias, a pessoa escolhe. A atividade é cada grupo principal das
+ * opções do /inicio (mesma regra, sem cópia): transportador, ajudante,
+ * motorista sem veículo, motorista de frota, cada empresa e a Torre.
+ * A empresa vai para a área da empresa (não direto para "Publicar frete").
+ */
+export function entradaAutomatica(conta: ResumoConta): string | null {
+  if (conta.estado !== 'pronto' || conta.carregandoDetalhes) return null;
+  const atividades = opcoesDoInicio(conta).filter(g => !GRUPOS_SECUNDARIOS.has(g.id) && g.acoes.length > 0);
+  if (atividades.length !== 1) return null;
+  const [grupo] = atividades;
+  if (grupo.id.startsWith('empresa:')) return `/empresa/${grupo.id.slice('empresa:'.length)}`;
+  // Cadastro em análise também entra: a tela da atividade mostra a situação.
+  return grupo.acoes.find(a => a.destino)?.destino ?? null;
+}
+
+/**
+ * A entrada automática acontece só na primeira abertura de cada sessão do
+ * navegador: depois, o "Início" do menu mostra a escolha, para a pessoa não
+ * ficar presa num ambiente. /inicio?escolher=1 sempre mostra a escolha.
+ * Guarda só uma marca na sessionStorage (nenhum dado pessoal).
+ */
+export const CHAVE_ENTRADA_AUTOMATICA = 'fretogo_entrada_automatica';
+type ArmazenamentoSimples = Pick<Storage, 'getItem' | 'setItem'>;
+
+export function deveEntrarAutomaticamente(armazenamento: ArmazenamentoSimples | null, escolher: boolean): boolean {
+  if (escolher || !armazenamento) return false;
+  try { return armazenamento.getItem(CHAVE_ENTRADA_AUTOMATICA) !== '1'; } catch { return false; }
+}
+
+export function marcarEntradaFeita(armazenamento: ArmazenamentoSimples | null): void {
+  try { armazenamento?.setItem(CHAVE_ENTRADA_AUTOMATICA, '1'); } catch { /* navegação privada: segue sem marca */ }
 }
 
 export function rotuloPapel(papel: string): string {
