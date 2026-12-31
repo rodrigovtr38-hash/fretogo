@@ -350,3 +350,39 @@ describe('travas: linha de comando', () => {
     expect(rodar(['publicadas', pub, cod], {}).status).toBe(0);
   });
 });
+
+describe('deploy.yml (produção): só publica quando mudam as Functions', () => {
+  const producao = fs.readFileSync(path.join(RAIZ, '.github/workflows/deploy.yml'), 'utf8');
+  const on = producao.slice(producao.indexOf('\non:'), producao.indexOf('\njobs:'));
+  const caminhos = [...on.matchAll(/^\s+- '([^']+)'\s*$/gm)].map(m => m[1]);
+
+  it('roda só em push na main, filtrado por caminho', () => {
+    expect(on).toMatch(/push:\s*\n\s*branches:\s*\n\s*- main/);
+    expect(on).toContain('paths:');
+    expect(on).not.toContain('paths-ignore');
+    expect(caminhos).toEqual(['fretemax-projeto-final/functions/**', 'fretemax-projeto-final/firebase.json']);
+  });
+
+  it('arquivos só de homologação, CI, app ou documentação não disparam a publicação', () => {
+    const naoDisparam = [
+      '.github/workflows/deploy-homologacao.yml', '.github/workflows/ci.yml', '.github/workflows/deploy.yml',
+      '.github/scripts/homologacao.mjs', 'fretemax-projeto-final/firestore.indexes.json',
+      'fretemax-projeto-final/firestore.rules', 'fretemax-projeto-final/tests/unit/workflow-homologacao.test.ts',
+      'fretemax-projeto-final/src/main.tsx', 'docs/preparacao-homologacao.md', 'CLAUDE.md',
+    ];
+    const casa = (arq: string) => caminhos.some(c => c.endsWith('/**') ? arq.startsWith(c.slice(0, -2)) : arq === c);
+    for (const arq of naoDisparam) expect(casa(arq), arq).toBe(false);
+    expect(casa('fretemax-projeto-final/functions/index.js')).toBe(true);
+    expect(casa('fretemax-projeto-final/functions/package.json')).toBe(true);
+    expect(casa('fretemax-projeto-final/firebase.json')).toBe(true);
+  });
+
+  it('o fluxo de homologação nunca usa o segredo nem o projeto de produção', () => {
+    expect(texto).not.toContain('secrets.FIREBASE_SERVICE_ACCOUNT }}');
+    expect(texto).not.toMatch(/--project\s+fretemax-4b257/);
+  });
+
+  it('a homologação usa uma versão fixa do firebase-tools da linha 16 (a da produção)', () => {
+    expect(texto).toMatch(/npm install -g firebase-tools@16\.\d+\.\d+ /);
+  });
+});
