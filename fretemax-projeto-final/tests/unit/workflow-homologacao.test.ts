@@ -198,6 +198,17 @@ describe('fluxo deploy-homologacao.yml: acesso federado', () => {
   });
 });
 
+describe('rotas pela Routes API só na homologação', () => {
+  it('o fluxo de homologação grava MAPS_ROTAS=routes no .env temporário do projeto', () => {
+    const texto = fs.readFileSync(FLUXO, 'utf8');
+    expect(texto).toContain('echo "MAPS_ROTAS=routes" >> "$APP/functions/.env.$PROJETO"');
+  });
+  it('o deploy de produção nunca liga a Routes API', () => {
+    const producao = fs.readFileSync(path.join(RAIZ, '.github/workflows/deploy.yml'), 'utf8');
+    expect(producao).not.toContain('MAPS_ROTAS');
+  });
+});
+
 describe('listagem das Functions do código', () => {
   it('carrega o index.js sem a credencial (o firebase-admin 12 recusa a federada)', () => {
     const texto = fs.readFileSync(FLUXO, 'utf8');
