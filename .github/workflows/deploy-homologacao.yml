@@ -148,14 +148,18 @@ jobs:
           fi
           if [[ "$ALVO" == *functions* ]]; then
             node "$TRAVA" appsecret "$APP/functions/.env.$PROJETO"
+            # Projeto novo: distância pela Routes API (as legadas Directions e Distance
+            # Matrix não ligam em projeto criado depois de 01/03/2025). Produção não recebe.
+            echo "MAPS_ROTAS=routes" >> "$APP/functions/.env.$PROJETO"
           fi
 
       - name: Conferir que nenhuma Function será apagada
         if: contains(inputs.alvo, 'functions')
         working-directory: app/fretemax-projeto-final
         run: |
-          # Functions do código da branch (carrega o index.js sem chamar nada).
-          node -e "process.env.GCLOUD_PROJECT=process.env.PROJETO; process.env.FIREBASE_CONFIG=JSON.stringify({projectId:process.env.PROJETO}); const f=require('./functions/index.js'); process.stdout.write(JSON.stringify(Object.keys(f).sort()))" > "$RUNNER_TEMP/fg-codigo.json"
+          # Functions do código da branch (carrega o index.js sem chamar nada). Sem a credencial:
+          # a listagem não usa o Google, e o firebase-admin 12 recusa a credencial federada.
+          env -u GOOGLE_APPLICATION_CREDENTIALS node -e "process.env.GCLOUD_PROJECT=process.env.PROJETO; process.env.FIREBASE_CONFIG=JSON.stringify({projectId:process.env.PROJETO}); const f=require('./functions/index.js'); process.stdout.write(JSON.stringify(Object.keys(f).sort()))" > "$RUNNER_TEMP/fg-codigo.json"
           # Functions publicadas no projeto (projeto novo: lista vazia).
           if ! firebase functions:list --json --project "$PROJETO" > "$RUNNER_TEMP/fg-publicadas.json" 2>/dev/null; then
             echo "::warning::Não foi possível listar as Functions publicadas (projeto novo?). O deploy segue sem forçar e recusa apagar qualquer Function."

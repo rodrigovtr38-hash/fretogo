@@ -198,6 +198,26 @@ describe('fluxo deploy-homologacao.yml: acesso federado', () => {
   });
 });
 
+describe('rotas pela Routes API só na homologação', () => {
+  it('o fluxo de homologação grava MAPS_ROTAS=routes no .env temporário do projeto', () => {
+    const texto = fs.readFileSync(FLUXO, 'utf8');
+    expect(texto).toContain('echo "MAPS_ROTAS=routes" >> "$APP/functions/.env.$PROJETO"');
+  });
+  it('o deploy de produção nunca liga a Routes API', () => {
+    const producao = fs.readFileSync(path.join(RAIZ, '.github/workflows/deploy.yml'), 'utf8');
+    expect(producao).not.toContain('MAPS_ROTAS');
+  });
+});
+
+describe('listagem das Functions do código', () => {
+  it('carrega o index.js sem a credencial (o firebase-admin 12 recusa a federada)', () => {
+    const texto = fs.readFileSync(FLUXO, 'utf8');
+    const linha = texto.split('\n').find(l => l.includes("require('./functions/index.js')"));
+    expect(linha).toBeDefined();
+    expect(linha!.trim().startsWith('env -u GOOGLE_APPLICATION_CREDENTIALS node -e')).toBe(true);
+  });
+});
+
 describe('travas: chave do Maps da homologação', () => {
   const CHAVE_MAPS = 'AIza' + 'B'.repeat(35);
   it('é opcional e, quando vem, precisa ter o formato de chave do Google', () => {
