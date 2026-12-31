@@ -42,7 +42,7 @@ const rodar = (args: string[], extra: Record<string, string> = {}) => {
   return { ...r, chamadas: fs.readFileSync(registro, 'utf8').trim().split('\n') };
 };
 const MUDA = /\b(create|create-oidc|enable|add-iam-policy-binding)\b/;
-const PERIGOSO = /\b(delete|remove-iam-policy-binding|set-iam-policy|disable|undelete|keys create|update)\b/;
+const PERIGOSO = /\b(delete|remove-iam-policy-binding|set-iam-policy|disable|undelete|service-accounts keys create|update)\b/;
 
 describe('homologacao-gcloud.sh', () => {
   it('sem --aplicar: confere tudo e não faz nenhuma alteração', () => {
@@ -100,5 +100,30 @@ describe('homologacao-gcloud.sh', () => {
     expect(r.chamadas.filter(c => /service-accounts create |pools create |create-oidc/.test(c))).toEqual([]);
     const usuario = r.chamadas.filter(c => c.includes('roles/iam.serviceAccountUser')).map(c => c.split(' ')[3]).sort();
     expect(usuario).toEqual(['1019790136177-compute@developer.gserviceaccount.com', 'fretogo-homologacao@appspot.gserviceaccount.com']);
+  });
+
+  it('--chaves-maps: simula sem mudar nada e, ao aplicar, cria duas chaves restritas sem apagar nada', () => {
+    let r = rodar(['--chaves-maps']);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('Simulação: nada foi alterado');
+    expect(r.chamadas.filter(c => MUDA.test(c))).toEqual([]);
+    fs.writeFileSync(registro, '');
+    r = rodar(['--chaves-maps', '--aplicar']);
+    expect(r.status).toBe(0);
+    const criadas = r.chamadas.filter(c => c.startsWith('services api-keys create'));
+    expect(criadas).toHaveLength(2);
+    const navegador = criadas.find(c => c.includes('navegador'))!;
+    expect(navegador).toContain('--allowed-referrers=https://fretogo-git-claude-homologacao-rodrigovtr38-9391s-projects.vercel.app/*');
+    const servidor = criadas.find(c => c.includes('servidor'))!;
+    expect(servidor).not.toContain('maps-backend');
+    expect(servidor).not.toContain('places-backend');
+    for (const c of r.chamadas) expect(c).not.toMatch(PERIGOSO);
+    expect(r.chamadas.some(c => c.includes('get-key-string'))).toBe(false);
+  });
+
+  it('recusa opção desconhecida', () => {
+    const r = rodar(['--apagar']);
+    expect(r.status).toBe(1);
+    expect(r.chamadas.filter(c => c)).toEqual([]);
   });
 });
