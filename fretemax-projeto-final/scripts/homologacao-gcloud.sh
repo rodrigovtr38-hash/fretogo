@@ -7,6 +7,7 @@
 #   bash homologacao-gcloud.sh            # só confere e mostra o que falta (não muda nada)
 #   bash homologacao-gcloud.sh --aplicar  # cria o que falta (não apaga nem troca nada)
 #   bash homologacao-gcloud.sh --chaves-maps [--aplicar]  # só as chaves do Google Maps
+#   bash homologacao-gcloud.sh --torre-teste [--aplicar]  # admin só na conta fictícia torre-hml@exemplo.test
 #
 # O que faz com --aplicar:
 #   1. Liga as APIs que a publicação usa (a conta de publicação não pode ligar API).
@@ -35,10 +36,12 @@ CONTA_API="vercel-api-homologacao@${PROJETO}.iam.gserviceaccount.com"
 
 APLICAR=0
 MAPS=0
+TORRE=0
 for arg in "$@"; do
   case "$arg" in
     --aplicar) APLICAR=1;;
     --chaves-maps) MAPS=1;;
+    --torre-teste) TORRE=1;;
     *) echo "Opção desconhecida: $arg"; exit 1;;
   esac
 done
@@ -53,6 +56,27 @@ FALTA=0
 ok()    { echo "  [ok]    $*"; }
 falta() { echo "  [falta] $*"; FALTA=1; }
 fazer() { if [[ $APLICAR -eq 1 ]]; then "$@" >/dev/null; echo "          feito."; fi; }
+
+if [[ $TORRE -eq 1 ]]; then
+  # Permissão da Torre só para a conta fictícia de testes, só neste projeto.
+  CONTA_TORRE="torre-hml@exemplo.test"
+  IDT="https://identitytoolkit.googleapis.com/v1/projects/${PROJETO}"
+  TOKEN=$(gcloud auth print-access-token)
+  CAB=(-H "Authorization: Bearer ${TOKEN}" -H "x-goog-user-project: ${PROJETO}" -H "Content-Type: application/json")
+  echo "== Torre de teste em $PROJETO ($NUMERO)"
+  CONTA=$(curl -s "${CAB[@]}" -X POST "${IDT}/accounts:lookup" -d "{\"email\":[\"${CONTA_TORRE}\"]}")
+  UID_TORRE=$(python3 -c 'import json,sys; u=json.load(sys.stdin).get("users") or [{}]; print(u[0].get("localId",""))' <<<"$CONTA")
+  if [[ -z "$UID_TORRE" ]]; then echo "A conta ${CONTA_TORRE} não existe neste projeto. Nada foi alterado."; exit 1; fi
+  ATUAIS=$(python3 -c 'import json,sys; u=json.load(sys.stdin)["users"][0]; print(u.get("customAttributes","{}"))' <<<"$CONTA")
+  echo "  conta: ${CONTA_TORRE} (uid ${UID_TORRE}); permissões atuais: ${ATUAIS}"
+  if grep -q '"admin": *true' <<<"$ATUAIS"; then ok "já tem admin"; exit 0; fi
+  falta "admin na conta de teste"
+  if [[ $APLICAR -eq 0 ]]; then echo; echo "Simulação: nada foi alterado. Para aplicar: bash homologacao-gcloud.sh --torre-teste --aplicar"; exit 0; fi
+  curl -s -o /dev/null -w "  resposta: HTTP %{http_code}\n" "${CAB[@]}" -X POST "${IDT}/accounts:update" \
+    -d "{\"localId\":\"${UID_TORRE}\",\"customAttributes\":\"{\\\"admin\\\":true}\"}"
+  echo "Feito. A Torre de teste entra de novo no aplicativo para a permissão valer."
+  exit 0
+fi
 
 if [[ $MAPS -eq 1 ]]; then
   echo "== Google Maps da homologação ($PROJETO, $NUMERO)"
