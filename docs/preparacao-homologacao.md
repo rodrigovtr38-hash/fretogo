@@ -147,7 +147,7 @@ Estado lido em 31/12/2026: 14 variáveis; 13 valem para Preview e Production jun
 
 Depois, no painel (Settings, Environment Variables, Preview, branch `claude/homologacao`), o responsável troca o bloqueio de `FIREBASE_ADMIN_CREDENTIAL` (chave da conta de execução da `api/`) e de `MERCADO_PAGO_ACCESS_TOKEN` (token **de teste**). `MERCADO_PAGO_WEBHOOK_SECRET` (de teste) entra quando o webhook de teste existir.
 
-Simulação (31/12/2026): 14 existentes, nenhuma alterada; 13 a criar na branch; faltam os 4 valores do console. O script confere no fim que nada existente mudou (id, ambientes, data) e que toda variável geral de Preview tem a sua versão na branch.
+**Aplicado em 31/12/2026 (modo `--so-bloqueio`):** as 5 variáveis de bloqueio foram criadas só no Preview da branch `claude/homologacao` (tipo criptografado). Conferência independente, comparando com uma fotografia de antes (ids, ambientes e datas, sem valores): as 14 existentes ficaram intactas e Production continua com as mesmas 14. Faltam as 8 de configuração web, que esperam `apiKey`, `appId` e a VAPID pública (o bucket já é conhecido: `fretogo-homologacao.firebasestorage.app`). Ao trocar o bloqueio de `FIREBASE_ADMIN_CREDENTIAL` e `MERCADO_PAGO_ACCESS_TOKEN` no painel, marcar como sensível. O script confere no fim que nada existente mudou (id, ambientes, data) e que toda variável geral de Preview tem a sua versão na branch.
 
 Limites conhecidos:
 - os **outros previews** (das branches das etapas) continuam com a configuração de produção, como hoje. Para eles, a separação geral fica para o painel, pelo responsável, refazendo cada variável com o valor que só ele tem;

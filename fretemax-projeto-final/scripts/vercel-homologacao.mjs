@@ -32,6 +32,8 @@ const PROJETO_FIREBASE = 'fretogo-homologacao';
 const NUMERO_PROJETO = '1019790136177';
 const PRODUCAO = 'fretemax-4b257';
 const APLICAR = process.argv.includes('--aplicar');
+// Só os bloqueios (sem a configuração web): a branch para de herdar segredos de produção.
+const SO_BLOQUEIO = process.argv.includes('--so-bloqueio');
 export const BRANCH_HOMOLOGACAO = 'claude/homologacao';
 export const BLOQUEIO = 'BLOQUEADO-ATE-CADASTRO-DA-HOMOLOGACAO';
 const TOKEN = process.env.VERCEL_TOKEN || 'injetado-pelo-proxy';
@@ -43,7 +45,8 @@ export function configuracaoPreview(env) {
     VITE_FB_AUTH_DOMAIN: `${PROJETO_FIREBASE}.firebaseapp.com`,
     VITE_FB_PROJECT_ID: PROJETO_FIREBASE,
     VITE_FIREBASE_PROJECT_ID: PROJETO_FIREBASE,
-    VITE_FB_STORAGE_BUCKET: env.HML_VITE_FB_STORAGE_BUCKET,
+    // Informado pelo responsável em 31/12/2026; pode ser trocado por HML_VITE_FB_STORAGE_BUCKET.
+    VITE_FB_STORAGE_BUCKET: env.HML_VITE_FB_STORAGE_BUCKET || `${PROJETO_FIREBASE}.firebasestorage.app`,
     VITE_FB_MESSAGING_SENDER_ID: NUMERO_PROJETO,
     VITE_FB_APP_ID: env.HML_VITE_FB_APP_ID,
     VITE_FIREBASE_VAPID_KEY: env.HML_VITE_FIREBASE_VAPID_KEY,
@@ -79,7 +82,7 @@ export function planoDaBranch(envs, valores, branch = BRANCH_HOMOLOGACAO) {
 }
 
 /** Conferência: nada que existia mudou, e toda variável geral de Preview está coberta na branch. */
-export function conferir(antes, depois, branch = BRANCH_HOMOLOGACAO) {
+export function conferir(antes, depois, branch = BRANCH_HOMOLOGACAO, chaves = null) {
   const erros = [];
   for (const a of antes) {
     const d = depois.find(x => x.id === a.id);
@@ -87,7 +90,7 @@ export function conferir(antes, depois, branch = BRANCH_HOMOLOGACAO) {
     if ((d.target || []).slice().sort().join() !== (a.target || []).slice().sort().join() || (d.updatedAt && a.updatedAt && d.updatedAt !== a.updatedAt)) erros.push(`${a.key} foi alterada`);
   }
   const daBranch = new Set(depois.filter(e => e.gitBranch === branch).map(e => e.key));
-  for (const e of geraisDePreview(depois)) if (!daBranch.has(e.key)) erros.push(`${e.key} sem versão na branch`);
+  for (const e of geraisDePreview(depois)) if ((!chaves || chaves.includes(e.key)) && !daBranch.has(e.key)) erros.push(`${e.key} sem versão na branch`);
   return erros;
 }
 
@@ -109,7 +112,10 @@ async function principal() {
   console.log(`Projeto Vercel: ${projeto.name} (raiz ${projeto.rootDirectory}, produção na branch ${projeto.link?.productionBranch})`);
   const { envs } = await chamar('GET', `/v10/projects/${projeto.id}/env`);
   const { valores, problemas } = configuracaoPreview(process.env);
-  const { criar, jaTem } = planoDaBranch(envs, valores);
+  const plano = planoDaBranch(envs, valores);
+  const criar = SO_BLOQUEIO ? plano.criar.filter(c => c.origem === 'bloqueio') : plano.criar;
+  const { jaTem } = plano;
+  if (SO_BLOQUEIO) console.log('\nModo só bloqueio: a configuração web entra depois, com os valores do console.');
 
   console.log(`\nVariáveis existentes: ${envs.length}. Nenhuma será alterada.`);
   console.log(`\nCriar só em Preview, branch ${BRANCH_HOMOLOGACAO}: ${criar.length}`);
@@ -122,14 +128,14 @@ async function principal() {
     for (const p of problemas) console.log(`   - ${p}`);
   }
   if (!APLICAR) { console.log('\nSimulação: nada foi alterado. Use --aplicar para executar.'); return; }
-  if (problemas.length) { console.log('\nRecusado: corrija os valores acima antes de aplicar.'); process.exitCode = 1; return; }
+  if (problemas.length && !SO_BLOQUEIO) { console.log('\nRecusado: corrija os valores acima antes de aplicar.'); process.exitCode = 1; return; }
 
   for (const c of criar) {
     await chamar('POST', `/v10/projects/${projeto.id}/env`, { key: c.key, value: c.value, type: 'encrypted', target: ['preview'], gitBranch: BRANCH_HOMOLOGACAO });
     console.log(`   ok: ${c.key}`);
   }
   const depois = (await chamar('GET', `/v10/projects/${projeto.id}/env`)).envs;
-  const erros = conferir(envs, depois);
+  const erros = conferir(envs, depois, BRANCH_HOMOLOGACAO, SO_BLOQUEIO ? criar.map(c => c.key) : null);
   if (erros.length) { console.log(`ERRO na conferência: ${erros.join('; ')}`); process.exitCode = 1; return; }
   console.log('\nConferido: nenhuma variável existente mudou e a branch não herda segredo de produção. Abra um preview novo da branch.');
 }

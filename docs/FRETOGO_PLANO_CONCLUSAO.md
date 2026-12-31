@@ -27,6 +27,8 @@ Teste verde **não é** homologação: os itens 2 e 3 ainda precisam passar pelo
 
 ## 3. Matriz única
 
+> **Desde 31/12/2026 a matriz viva está em `FRETOGO_ESPECIFICACAO_MESTRE.md`** (seis estados: implementado, só em branch, emulador, infraestrutura real, a desenvolver, aguardando decisão). A tabela abaixo fica como histórico de 29/12 e não é mais atualizada. O projeto de homologação `fretogo-homologacao` já existe; nada foi publicado nele.
+
 Legenda das colunas: **Telas/rotas**; **Servidor** (Cloud Functions e módulo); **Dados** (coleções); **Testes** (unitários `u`, regras `r`, integração `i`, demo `d`); **Situação** (seção 2); **Depende de**.
 
 ### 3.1 Conta, cadastro e entrada

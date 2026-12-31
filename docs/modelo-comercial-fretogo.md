@@ -50,7 +50,7 @@ Por que a taxa "por fora" (e não descontada, como hoje): é o que o mercado de 
 |---|---|---|---|
 | M1/M3 Frete | Valor do transportador (sem pedágio) | **Regressiva por faixa**: 12% até R$ 1.000; 8% de R$ 1.000 a R$ 5.000; 5% de R$ 5.000 a R$ 20.000; 3% acima. Mínimo R$ 20. | 15% sobre R$ 20.000 (R$ 3.000) não é competitivo; a regressiva dá ~5,9% |
 | M2 Motorista sem veículo | Soma das diárias/viagens | 15% padrão; 10% promocional de lançamento | Alinhado à decisão CD1/CD2 de Serviços (`decisoes-comerciais.md`) |
-| Serviços (ajudantes) | Soma das diárias | 15% padrão; 10% promocional (**já decidido como proposta**: CD1/CD2) | — |
+| Serviços (ajudantes) | Soma das diárias | 15% padrão; 10% promocional (proposta CD1/CD2; cobrança desligada no código) | — |
 | M3 cadastro de frota | — | **Sem taxa** | Não há contratação |
 
 Simulações completas em `modelo-financeiro.md`.

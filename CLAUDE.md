@@ -2,6 +2,7 @@
 
 ## Retomar o trabalho (ler primeiro)
 1. Ler `docs/FRETOGO_PLANO_CONCLUSAO.md` (estado real, matriz única, grupos de integração e fases até o lançamento), `docs/FRETOGO_PLANO_UNICO.md` (estado real, modalidades, modelo comercial, ordem dos PRs e publicação) e `docs/FRETOGO_CURRENT_STATUS.md` (último passo concluído, pendências do responsável e o **próximo passo exato**).
+1b. **Estado de cada funcionalidade e o que é proposta ou decisão:** `docs/FRETOGO_ESPECIFICACAO_MESTRE.md` (fonte única; substitui a matriz do plano de conclusão). Atualizar ao mudar o estado de um item.
 2. Ler `docs/FRETOGO_MASTER_PLAN.md` (fases E0 a E7, pontos de aprovação) e, conforme a tarefa, `FRETOGO_PRODUCT_MAP.md`, `FRETOGO_SCREEN_MAP.md`, `FRETOGO_DATA_ARCHITECTURE.md`, `FRETOGO_INTEGRATIONS.md`, `FRETOGO_COMMERCIAL_MODEL.md`, `FRETOGO_TEST_PLAN.md`.
 3. Conferir no GitHub os PRs abertos, a base de cada um e o CI (`gh api repos/rodrigovtr38-hash/fretogo/pulls?state=open`). Nunca depender só do histórico da conversa.
 4. Ao terminar cada etapa: atualizar `FRETOGO_CURRENT_STATUS.md` (feito, arquivos, testes, decisões, pendências, próximo passo) e `FRETOGO_CHANGELOG.md`.
