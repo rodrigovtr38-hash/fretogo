@@ -126,4 +126,49 @@ describe('homologacao-gcloud.sh', () => {
     expect(r.status).toBe(1);
     expect(r.chamadas.filter(c => c)).toEqual([]);
   });
+
+  describe('--torre-teste', () => {
+    // curl falso: registra a chamada e responde ao lookup conforme CONTA_FALSA.
+    const CURL = `#!/usr/bin/env bash
+echo "curl $*" >> "$REGISTRO"
+case "$*" in
+  *accounts:lookup*) echo "$CONTA_FALSA";;
+  *accounts:update*) echo 200;;
+esac
+exit 0
+`;
+    const conta = (attrs?: string) => JSON.stringify({ users: [{ localId: 'uidTorreTeste', email: 'torre-hml@exemplo.test', ...(attrs ? { customAttributes: attrs } : {}) }] });
+    beforeEach(() => fs.writeFileSync(path.join(dir, 'curl'), CURL, { mode: 0o755 }));
+    const atualizacoes = (c: string[]) => c.filter(x => x.includes('accounts:update'));
+
+    it('simula sem alterar nada e procura só a conta fictícia', () => {
+      const r = rodar(['--torre-teste'], { CONTA_FALSA: conta() });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('Simulação: nada foi alterado');
+      expect(atualizacoes(r.chamadas)).toEqual([]);
+      const lookup = r.chamadas.find(x => x.includes('accounts:lookup'))!;
+      expect(lookup).toContain('projects/fretogo-homologacao/');
+      expect(lookup).toContain('torre-hml@exemplo.test');
+    });
+
+    it('--aplicar: dá admin só a essa conta, só na homologação', () => {
+      const r = rodar(['--torre-teste', '--aplicar'], { CONTA_FALSA: conta() });
+      expect(r.status).toBe(0);
+      const up = atualizacoes(r.chamadas);
+      expect(up).toHaveLength(1);
+      expect(up[0]).toContain('projects/fretogo-homologacao/accounts:update');
+      expect(up[0]).toContain('"localId":"uidTorreTeste"');
+      expect(up[0]).toContain('{\\"admin\\":true}');
+      expect(up[0]).not.toContain('fretemax-4b257');
+    });
+
+    it('não repete quando já tem admin e para quando a conta não existe', () => {
+      let r = rodar(['--torre-teste', '--aplicar'], { CONTA_FALSA: conta('{"admin": true}') });
+      expect(r.status).toBe(0);
+      expect(atualizacoes(r.chamadas)).toEqual([]);
+      r = rodar(['--torre-teste', '--aplicar'], { CONTA_FALSA: '{}' });
+      expect(r.status).toBe(1);
+      expect(atualizacoes(r.chamadas)).toEqual([]);
+    });
+  });
 });
