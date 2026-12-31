@@ -2,6 +2,20 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, testes reais e domínio
+- **Functions da homologação respondem:** `painelTorre` sem login devolve 401 "Entre na conta para continuar." (autenticação exigida).
+- **Preview:** fechado pela proteção da Vercel (login na Vercel). Ainda não existe acesso para automação no projeto. Criar um depende da autorização do responsável, e a proteção não foi desligada.
+- **Contas de teste:** o login por e-mail está desligado em `fretogo-homologacao` (`OPERATION_NOT_ALLOWED`). Nenhuma conta foi criada. O Google não pode ser automatizado, então os ciclos dos cinco perfis esperam o responsável ligar o e-mail (só na homologação).
+- **Domínio:** `fretogo.com.br` e `www` estão verificados no projeto `fretogo`, com SSL válido e HSTS; o `sw.js` não fica em cache.
+  - O apex redireciona com 307 (temporário); recomenda-se 308, no painel da Vercel.
+  - **A troca para a versão nova não mexe no DNS da Hostinger**: é a cadeia de PRs chegando à `main`, com o "Instant Rollback" da Vercel como retorno.
+- **BLOQUEADO até ação do responsável:**
+  1. login por e-mail na homologação;
+  2. acesso de automação ao preview;
+  3. chave da `api/`;
+  4. chaves do Maps;
+  5. merge do PR #62.
+
 ## Última atualização: 31/12/2026, primeira publicação real da homologação
 - **PR #61 integrado** na `main` (merge `a4b8a69`).
   - Nenhum "Deploy Cloud Functions" rodou: o último continua sendo o do 8e691db.
