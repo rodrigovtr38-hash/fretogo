@@ -2,6 +2,12 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, configuração web do Preview (parcial)
+- Recebidos do responsável: chave VAPID pública e bucket. Ambos passaram na validação do script (formato e projeto).
+- Sem acesso autenticado ao Firebase nesta sessão (API de apps web: HTTP 401). O `apiKey` e o `appId` do app "FRETOGO Homologacao Web" precisam ser informados pelo responsável. Nada foi adivinhado.
+- As 8 variáveis de configuração **não** foram criadas ainda: o script só cria o conjunto completo, para o preview nunca misturar a configuração de produção com a de homologação.
+- **Próximo passo exato:** com `apiKey` e `appId`, rodar `scripts/vercel-homologacao.mjs --aplicar`, gerar preview novo da `claude/homologacao` e conferir no pacote publicado que o `projectId` é `fretogo-homologacao`.
+
 ## Última atualização: 31/12/2026, especificação mestre e bloqueio do Preview
 - Feito:
   - `docs/FRETOGO_ESPECIFICACAO_MESTRE.md`: fonte única do produto e do estado de cada item, com seis estados (implementado, só em branch, emulador, infraestrutura real, a desenvolver, aguardando decisão). Nenhum item está em infraestrutura real.
