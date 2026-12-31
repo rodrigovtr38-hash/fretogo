@@ -8,9 +8,9 @@ Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pe
   - Auth: projeto certo e domínio do preview autorizado.
   - Firestore e Storage existem (403, contra 404 do controle) e negam acesso até as regras serem publicadas.
   - Installations: o par de chaves é válido.
-- Pendente: conferir o preview novo, gerado por este push.
+- Preview novo conferido: deploy de preview da `claude/homologacao` (commit `937f927`), READY, criado depois das variáveis. O build reproduzido com as mesmas variáveis tem a homologação e nenhuma referência à produção (detalhe em `preparacao-homologacao.md`, seção 3).
 - Mesmo depois disso, o preview não funciona de ponta a ponta enquanto Functions e regras não forem publicadas na homologação.
-- **Próximo passo exato:** conferir o preview. Depois, o responsável cria as duas contas de serviço, cadastra os 2 segredos e a variável do GitHub e autoriza o merge do #61; então "Deploy homologação" na `claude/homologacao` (`functions,firestore`).
+- **Próximo passo exato:** o responsável cria as duas contas de serviço, cadastra os 2 segredos e a variável do GitHub e autoriza o merge do #61; então "Deploy homologação" na `claude/homologacao` (`functions,firestore`).
 
 ## Última atualização: 31/12/2026, configuração web do Preview (parcial)
 - Recebidos do responsável: chave VAPID pública e bucket. Ambos passaram na validação do script (formato e projeto).

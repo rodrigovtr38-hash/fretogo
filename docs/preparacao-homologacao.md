@@ -158,7 +158,10 @@ Testes diretos nos serviços do Google com a chave pública (sem credencial):
 | Firebase Installations | 200, token recebido | `apiKey` e `appId` formam um par válido (o navegador usa isso antes de pedir o token de push) |
 | Push (token FCM com a VAPID) | não testável sem navegador com permissão | fica para o aparelho real |
 
-Preview novo da branch: a conferir no código publicado (projeto da homologação presente, produção ausente). Ao trocar o bloqueio de `FIREBASE_ADMIN_CREDENTIAL` e `MERCADO_PAGO_ACCESS_TOKEN` no painel, marcar como sensível. O script confere no fim que nada existente mudou (id, ambientes, data) e que toda variável geral de Preview tem a sua versão na branch.
+Preview conferido (31/12/2026): deploy `dpl_8PcmM9qGLNjyHqceb29LTpyZvnuS` (commit `937f927`), preview da branch `claude/homologacao`, estado READY, criado depois das 13 variáveis da branch.
+- A Vercel não entrega pela API os arquivos de deploy vindo do GitHub, e o preview pede login da Vercel (esta sessão também não alcança o endereço). Por isso o pacote foi conferido reproduzindo o build com as mesmas 8 variáveis: `fretogo-homologacao` e o `appId` da homologação em 3 arquivos; `fretemax-4b257` em **nenhum**.
+- O código não tem configuração de produção fixa: `src/firebase.ts` lê só as variáveis `VITE_FB_*`; a única menção a `fretemax-4b257` em `src/` é um comentário.
+- Confirmação final na tela: abrir o preview logado na Vercel; em Entrar, o login Google deve abrir com o domínio `fretogo-homologacao.firebaseapp.com`. Ao trocar o bloqueio de `FIREBASE_ADMIN_CREDENTIAL` e `MERCADO_PAGO_ACCESS_TOKEN` no painel, marcar como sensível. O script confere no fim que nada existente mudou (id, ambientes, data) e que toda variável geral de Preview tem a sua versão na branch.
 
 Limites conhecidos:
 - os **outros previews** (das branches das etapas) continuam com a configuração de produção, como hoje. Para eles, a separação geral fica para o painel, pelo responsável, refazendo cada variável com o valor que só ele tem;
