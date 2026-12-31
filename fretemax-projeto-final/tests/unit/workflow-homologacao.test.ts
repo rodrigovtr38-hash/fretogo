@@ -103,7 +103,8 @@ describe('fluxo deploy-homologacao.yml: segredos e entradas', () => {
 
   it('cada segredo aparece uma vez só, como variável de ambiente do passo das credenciais', () => {
     const usos = [...texto.matchAll(/\$\{\{\s*secrets\.(\w+)\s*\}\}/g)].map(m => m[1]);
-    expect(usos.sort()).toEqual(['APP_SECRET_HOMOLOGACAO', 'FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO']);
+    expect(usos.sort()).toEqual(['APP_SECRET_HOMOLOGACAO', 'FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO', 'GOOGLE_MAPS_API_KEY_HOMOLOGACAO']);
+    expect(texto).toContain('MAPS_H: ${{ secrets.GOOGLE_MAPS_API_KEY_HOMOLOGACAO }}');
     const passo = texto.slice(texto.indexOf('- name: Credenciais temporárias'), texto.indexOf('- name: Conferir que nenhuma Function'));
     expect(passo).toContain('CONTA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO }}');
     expect(passo).toContain('APP_SECRET_H: ${{ secrets.APP_SECRET_HOMOLOGACAO }}');
@@ -112,7 +113,7 @@ describe('fluxo deploy-homologacao.yml: segredos e entradas', () => {
 
   it('nenhum comando imprime as variáveis secretas', () => {
     for (const r of runs) {
-      expect(r).not.toMatch(/\b(echo|printf|cat)\b[^\n]*\$(\{)?(CONTA_JSON|APP_SECRET_H)\b/);
+      expect(r).not.toMatch(/\b(echo|printf|cat)\b[^\n]*\$(\{)?(CONTA_JSON|APP_SECRET_H|MAPS_H)\b/);
       expect(r).not.toMatch(/set -x|--debug/);
     }
   });
@@ -194,6 +195,39 @@ describe('fluxo deploy-homologacao.yml: acesso federado', () => {
   it('a limpeza final apaga também a credencial em uso', () => {
     const passo = texto.slice(texto.indexOf('- name: Apagar arquivos temporários (sempre)'));
     expect(passo).toContain('rm -f "$GOOGLE_APPLICATION_CREDENTIALS"');
+  });
+});
+
+describe('travas: chave do Maps da homologação', () => {
+  const CHAVE_MAPS = 'AIza' + 'B'.repeat(35);
+  it('é opcional e, quando vem, precisa ter o formato de chave do Google', () => {
+    expect(t.conferirChaveMaps(undefined)).toBeNull();
+    expect(t.conferirChaveMaps('')).toBeNull();
+    expect(t.conferirChaveMaps(CHAVE_MAPS)).toBe(CHAVE_MAPS);
+    expect(() => t.conferirChaveMaps('chave-errada')).toThrow(/formato/);
+    expect(() => t.conferirChaveMaps(CHAVE_MAPS + '\nAPP_SECRET=x')).toThrow(/formato/);
+  });
+
+  it('linha de comando: grava no .env só com ela; sem ela, só o APP_SECRET; nunca imprime', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fg-maps-'));
+    try {
+      const rodar = (env: Record<string, string>) =>
+        spawnSync(process.execPath, [TRAVA, 'appsecret', path.join(dir, '.env')], { env: { PATH: process.env.PATH ?? '', ...env }, encoding: 'utf8' });
+      const segredo = 'x'.repeat(40);
+      let r = rodar({ APP_SECRET_H: segredo, MAPS_H: CHAVE_MAPS });
+      expect(r.status).toBe(0);
+      expect(fs.readFileSync(path.join(dir, '.env'), 'utf8')).toBe(`APP_SECRET=${segredo}\nGOOGLE_MAPS_API_KEY=${CHAVE_MAPS}\n`);
+      expect(r.stdout + r.stderr).not.toContain(CHAVE_MAPS);
+      r = rodar({ APP_SECRET_H: segredo });
+      expect(r.status).toBe(0);
+      expect(fs.readFileSync(path.join(dir, '.env'), 'utf8')).toBe(`APP_SECRET=${segredo}\n`);
+      expect(r.stdout).toContain('cotação de frete fica indisponível');
+      r = rodar({ APP_SECRET_H: segredo, MAPS_H: 'ruim' });
+      expect(r.status).toBe(1);
+      expect(r.stdout + r.stderr).not.toContain('ruim');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
