@@ -115,6 +115,34 @@ Defeitos encontrados no roteiro, corrigidos e repetidos (o servidor estava certo
 2. **Recusas pelo motivo errado:** três recusas passavam por falta de contrato. Agora a recusa só conta com a mensagem esperada (distância, PIN incorreto, entrada repetida).
 3. **Segunda rodada:** a agenda recusa, corretamente, uma vaga que choca com contrato confirmado. O roteiro confere essa recusa, cancela a vaga e tenta datas livres.
 
+## Fase B, segunda rodada (2026-12-31 23:51 UTC): 51 aprovadas, 0 reprovadas, 1 bloqueada
+Novidade: o **motorista sem veículo** completou o ciclo inteiro numa vaga de hoje com diária de R$ 200,00. Contrato, assinaturas, ponto de chegada, PIN, entrada com foto, GPS e PIN, saída, conclusão, avaliações e extrato.
+
+| Verificação | Situação | Evidência |
+|---|---|---|
+| conta motorista | aprovado | já existia; login por e-mail ok |
+| motorista sem veículo não se candidata a vaga de ajudante | aprovado | FAILED_PRECONDITION: Faça o cadastro de prestador para encontrar serviços. |
+| empresa publica vaga de motorista (2026-12-31) | aprovado | ok |
+| ajudante não se candidata a vaga de motorista | aprovado | FAILED_PRECONDITION: Faça o cadastro de motorista para dirigir veículo de empresa. |
+| candidatura (CNH E aprovada) | aprovado | ok |
+| empresa seleciona | aprovado | ok |
+| contrato em PDF gerado | aprovado | versão 1 |
+| empresa assina | aprovado | ok |
+| motorista assina (contrato confirmado) | aprovado | ok |
+| empresa marca o ponto de chegada | aprovado | ok |
+| empresa gera o PIN do dia | aprovado | ok |
+| motorista: entrada sem foto é recusada | aprovado | INVALID_ARGUMENT: Tire a foto de chegada no local para registrar a entrada. |
+| motorista: conclusão antes da saída é recusada | aprovado | FAILED_PRECONDITION: Ainda não há nenhum dia com entrada e saída. Se o serviço não aconteceu, cancele a vaga. |
+| entrada com foto, GPS e PIN | aprovado | ok |
+| saída com GPS | aprovado | ok |
+| empresa conclui | aprovado | ok |
+| empresa avalia o motorista | aprovado | ok |
+| motorista avalia a empresa | aprovado | ok |
+| extrato do motorista sem veículo (profissional) | aprovado | {"success":true,"papel":"profissional","origemDiaria":"contrato","status":"concluida","extrato":{"disponivel":true,"diariaCentavos":20000,"diasPrevistos":1,"diasCompletos":1,"previstoProfissionalCenta… |
+| extrato do motorista sem veículo (empresa) | aprovado | {"success":true,"papel":"empresa","origemDiaria":"contrato","status":"concluida","extrato":{"disponivel":true,"diariaCentavos":20000,"diasPrevistos":1,"diasCompletos":1,"previstoProfissionalCentavos":… |
+
+Extrato do motorista: ele vê R$ 200,00. A empresa vê a taxa proposta de 15% (R$ 30,00), total de R$ 230,00, e `sem_cobranca`. As Functions foram publicadas com a cotação já preparada para a Routes API (run 53057352061: 98 de 98, nenhuma apagada). A cotação segue bloqueada **só** pela falta da chave do servidor.
+
 ## Ainda não testado em ambiente real
 - **Telas no preview:** fechadas pela proteção da Vercel; é preciso um link "Share" de 24 h, gerado pelo responsável.
 - **Celular:** Android e iPhone.

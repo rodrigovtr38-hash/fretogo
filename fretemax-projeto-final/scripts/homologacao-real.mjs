@@ -357,11 +357,15 @@ async function faseB(pasta) {
   const vagaMotorista = (ini) => ({
     titulo: `Motorista de carreta (homologação ${hoje})`, descricao: 'Carga seca, rota fictícia.',
     veiculo: { categoria: 'carreta', composicao: 'cavalo_semirreboque', pbtKg: 45000 }, cidade: 'Guarulhos', uf: 'SP',
-    inicio: daquiA(ini), fim: daquiA(ini + 1), horario: { inicio: '06:00', fim: '18:00' }, quantidade: 1, experienciaMinimaAnos: 2,
+    // Primeira tentativa: hoje, dia inteiro (a presença só é aceita no dia do trabalho).
+    inicio: ini === 0 ? hoje : daquiA(ini), fim: ini === 0 ? hoje : daquiA(ini + 1),
+    horario: ini === 0 ? { inicio: '00:00', fim: '23:59' } : { inicio: '06:00', fim: '18:00' },
+    quantidade: 1, experienciaMinimaAnos: 2, valorDiaria: 200,
     endereco: 'Rua do CD Fictício, 100, Guarulhos', contato: 'Portaria (11) 0000-0000',
   });
   let vagaM = null;
-  for (let tentativa = 0, ini = 5; tentativa < 8 && !vagaM; tentativa++, ini += 3) {
+  let vagaMHoje = false;
+  for (let tentativa = 0, ini = 0; tentativa < 8 && !vagaM; tentativa++, ini += 3) {
     const vm = await chamar('publicarVagaMotorista', { organizacaoId, vaga: vagaMotorista(ini) }, c.empresa);
     if (!esperarSucesso(rel, 'Motorista sem veículo', `empresa publica vaga de motorista (${daquiA(ini)})`, vm)) break;
     const id = vm.resultado.vagaId;
@@ -373,7 +377,7 @@ async function faseB(pasta) {
       continue;
     }
     esperarSucesso(rel, 'Motorista sem veículo', 'candidatura (CNH E aprovada)', cand);
-    if (cand.ok) vagaM = id;
+    if (cand.ok) { vagaM = id; vagaMHoje = ini === 0; }
   }
   if (vagaM) {
     esperarSucesso(rel, 'Motorista sem veículo', 'empresa seleciona', await chamar('decidirCandidaturaMotorista', { vagaId: vagaM, uid: c.motorista.uid, decisao: 'selecionar' }, c.empresa));
@@ -384,8 +388,25 @@ async function faseB(pasta) {
       esperarRecusa(rel, 'Segurança', 'profissional não assina antes da empresa', await chamar('assinarContratoDigital', { vagaId: vagaM, versao, hash, aceite: true }, c.motorista), ['FAILED_PRECONDITION']);
       esperarSucesso(rel, 'Motorista sem veículo', 'empresa assina', await chamar('assinarContratoDigital', { vagaId: vagaM, uid: c.motorista.uid, versao, hash, aceite: true }, c.empresa));
       esperarSucesso(rel, 'Motorista sem veículo', 'motorista assina (contrato confirmado)', await chamar('assinarContratoDigital', { vagaId: vagaM, versao, hash, aceite: true }, c.motorista));
+      if (vagaMHoje) {
+        // Mesmo ciclo de presença do ajudante, agora pelo motorista sem veículo.
+        esperarSucesso(rel, 'Motorista sem veículo', 'empresa marca o ponto de chegada', await chamar('definirPontoChegada', { vagaId: vagaM, ponto: { ...LOCAL, origem: 'endereco' } }, c.empresa));
+        const pinM = await chamar('gerarPinPresenca', { vagaId: vagaM, uid: c.motorista.uid }, c.empresa);
+        esperarSucesso(rel, 'Motorista sem veículo', 'empresa gera o PIN do dia', pinM);
+        esperarRecusa(rel, 'Segurança', 'motorista: entrada sem foto é recusada', await chamar('registrarPresenca', { vagaId: vagaM, tipo: 'entrada', posicao: { ...LOCAL, precisao: 10 }, pin: pinM.resultado?.pin }, c.motorista), ['FAILED_PRECONDITION', 'INVALID_ARGUMENT'], /foto/i);
+        esperarRecusa(rel, 'Segurança', 'motorista: conclusão antes da saída é recusada', await chamar('concluirContratacao', { vagaId: vagaM, uid: c.motorista.uid }, c.empresa), ['FAILED_PRECONDITION']);
+        esperarSucesso(rel, 'Motorista sem veículo', 'entrada com foto, GPS e PIN', await chamar('registrarPresenca', { vagaId: vagaM, tipo: 'entrada', posicao: { ...LOCAL, precisao: 10 }, foto: FOTO, pin: pinM.resultado?.pin }, c.motorista));
+        esperarSucesso(rel, 'Motorista sem veículo', 'saída com GPS', await chamar('registrarPresenca', { vagaId: vagaM, tipo: 'saida', posicao: { ...LOCAL, precisao: 10 } }, c.motorista));
+        esperarSucesso(rel, 'Motorista sem veículo', 'empresa conclui', await chamar('concluirContratacao', { vagaId: vagaM, uid: c.motorista.uid }, c.empresa));
+        esperarSucesso(rel, 'Motorista sem veículo', 'empresa avalia o motorista', await chamar('avaliarContratacao', { vagaId: vagaM, uid: c.motorista.uid, nota: 5 }, c.empresa));
+        esperarSucesso(rel, 'Motorista sem veículo', 'motorista avalia a empresa', await chamar('avaliarContratacao', { vagaId: vagaM, nota: 4 }, c.motorista));
+      } else {
+        rel.registrar('Motorista sem veículo', 'presença e conclusão', 'bloqueado', 'só a data de hoje permite registrar presença; a vaga de hoje chocou com a agenda');
+      }
       const ext = await chamar('lerExtratoContrato', { vagaId: vagaM }, c.motorista);
-      esperarSucesso(rel, 'Financeiro', 'extrato do motorista sem veículo', ext, ext.ok ? JSON.stringify(ext.resultado?.extrato || {}).slice(0, 140) : '');
+      esperarSucesso(rel, 'Financeiro', 'extrato do motorista sem veículo (profissional)', ext, ext.ok ? JSON.stringify(ext.resultado || {}) : '');
+      const extE = await chamar('lerExtratoContrato', { vagaId: vagaM, uid: c.motorista.uid }, c.empresa);
+      esperarSucesso(rel, 'Financeiro', 'extrato do motorista sem veículo (empresa)', extE, extE.ok ? JSON.stringify(extE.resultado || {}) : '');
     }
   }
 

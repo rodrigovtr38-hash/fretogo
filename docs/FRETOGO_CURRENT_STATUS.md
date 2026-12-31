@@ -2,6 +2,18 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, Maps no servidor e motorista sem veículo completo
+- **Maps no servidor migrado para a Routes API**, só na homologação (`MAPS_ROTAS=routes`). A produção continua no caminho antigo, sem mudança.
+  - A mesma rota dá a mesma cotação assinada pelos dois caminhos (11 testes, controle negativo).
+  - O `--chaves-maps` pede só APIs atuais. Detalhe: `docs/preparacao-homologacao.md`.
+- Functions republicadas na homologação: 98 de 98, nenhuma apagada.
+- **Motorista sem veículo, ciclo inteiro no ambiente real:** presença, conclusão, avaliações e extrato (R$ 200,00; taxa proposta só para a empresa). Fase B: 51 aprovadas, 0 reprovadas, 1 bloqueada.
+- **Fretes continua bloqueado por três coisas:**
+  1. a chave do servidor;
+  2. a `api/pagamento` da Vercel (o frete só vai aos motoristas depois do pagamento, até no simulado da QA);
+  3. o acesso ao preview.
+- **Navegador ainda legado** (autocompletar e desenho da rota do `/cliente`): próxima etapa, depois da chave.
+
 ## Última atualização: 31/12/2026, homologação real (fase B)
 - O responsável deu `admin` à conta fictícia da Torre, só na homologação.
 - **Fase B: 47 aprovadas, 0 reprovadas, 1 bloqueada** (Fretes, pelo Maps). Detalhe em `docs/homologacao-real.md`.

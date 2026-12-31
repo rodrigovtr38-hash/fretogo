@@ -148,17 +148,33 @@ O script confere o número do projeto (`1019790136177`) e recusa qualquer outro;
 | 53042009310 | `functions,firestore` | parou antes de publicar: o `firebase-admin` 12 recusa a credencial federada na listagem do código |
 | 53042246501 | `functions,firestore` | 98 de 98 Functions criadas, nenhuma apagada, conferência final ok |
 
-### Google Maps na homologação (achado de 31/12/2026)
-- O que o código usa:
-  - **servidor** (cotação de frete): Distance Matrix e Directions, mais Geocoding;
-  - **navegador**: Maps JS, Autocomplete do Places (`/cliente`), Directions (mapa do cliente) e Geocoder (cidade do cadastro, endereço do contrato).
-- Sem `GOOGLE_MAPS_API_KEY`, a cotação falha fechada. Ou seja, **o ciclo de Fretes não passa da publicação** na homologação. Serviços não depende do Maps no servidor.
-- Directions, Distance Matrix e Places (antigo) são **legados desde 01/03/2025**. Projetos que já os usavam continuam; projeto novo normalmente só liga depois de um formulário do Google ([página oficial](https://developers.google.com/maps/legacy)). A alternativa definitiva é migrar para o Routes API e o Places (New). Isso muda o caminho do preço do frete em produção, então fica para uma etapa própria, com aprovação.
-- Preparado:
-  - segredo opcional `GOOGLE_MAPS_API_KEY_HOMOLOGACAO` no fluxo (vai só para o `.env` temporário das Functions);
-  - `--so-maps` no script da Vercel (cria só `VITE_GOOGLE_MAPS_KEY` na branch);
-  - `--chaves-maps` no script do Cloud Shell (liga as APIs, tenta as legadas e cria as duas chaves restritas).
-- Produção: o `deploy.yml` não entrega `GOOGLE_MAPS_API_KEY`, `APP_SECRET` nem `GEMINI_API_KEY` às Functions, e não há `.env` no repositório. De onde a produção tira esses valores **não foi conferido** (sem acesso ao projeto).
+### Google Maps na homologação (revisto em 31/12/2026)
+**Servidor: migrado** (`functions/lib/rotas.js`):
+- A cotação (`calcularRotaB2B`) e a distância (`getDistance`) aceitam dois caminhos com a mesma saída:
+  - **legado**: Directions e Distance Matrix, o que a produção usa hoje e continua usando, sem nenhuma mudança;
+  - **Routes API**: `computeRoutes` e `computeRouteMatrix`, ligado só com `MAPS_ROTAS=routes`.
+- A homologação grava `MAPS_ROTAS=routes` no `.env` temporário. Um teste garante que o `deploy.yml` de produção nunca liga a variável.
+- **Preço sem mudança:** o preço sai só da distância em km (`calcularReferenciaFretoGo`).
+  - Os testes `tests/unit/rotas-maps.test.ts` mostram a **mesma cotação assinada** pelos dois caminhos: uma entrega, três entregas com paradas otimizadas, recusa sem rota e chave recusada.
+  - Controle negativo: com a soma das pernas estragada, 4 dos 11 testes falham.
+- `getCoords` continua no Geocoding, que é uma API atual.
+
+**Chaves pedidas pelo `--chaves-maps`** (só APIs atuais, nenhuma legada):
+
+| Chave | Nome | APIs permitidas | Restrição de uso | Destino |
+|---|---|---|---|---|
+| Servidor | `FRETOGO homologação - servidor` | `routes.googleapis.com`, `geocoding-backend.googleapis.com` | nenhuma por endereço (as Functions não têm IP fixo); só essas duas APIs | segredo do GitHub `GOOGLE_MAPS_API_KEY_HOMOLOGACAO` |
+| Navegador | `FRETOGO homologação - navegador` | `maps-backend.googleapis.com` (Maps JavaScript), `geocoding-backend.googleapis.com` | só `https://fretogo-git-claude-homologacao-rodrigovtr38-9391s-projects.vercel.app/*` | `VITE_GOOGLE_MAPS_KEY` no Preview da branch `claude/homologacao` (`vercel-homologacao.mjs --so-maps`) |
+
+**Navegador: ainda não migrado.** O `/cliente` usa duas peças legadas:
+- o autocompletar de endereço (`places.Autocomplete`, em `Cliente.tsx`);
+- o desenho da rota (`DirectionsService`, em `MapaCliente.tsx`).
+
+Em projeto novo as duas ficam indisponíveis. O mapa e o `Geocoder` funcionam; a cotação não depende delas, porque é feita no servidor. A troca por Places (New) e pelo desenho da rota do servidor é a próxima etapa, testada no preview com a chave já criada. Sem ela, a chave do navegador não recebe Places nem Routes.
+
+**Ciclo de Fretes:** além do Maps, depende da `api/pagamento` da Vercel. O frete nasce "aguardando pagamento" e só vai para os motoristas depois da confirmação, inclusive no pagamento simulado da QA. Hoje essa rota está bloqueada na homologação, pela credencial da `api/` e pela proteção do preview.
+
+Produção: o `deploy.yml` não entrega `GOOGLE_MAPS_API_KEY`, `APP_SECRET` nem `GEMINI_API_KEY` às Functions, e não há `.env` no repositório. De onde a produção tira esses valores **não foi conferido** (sem acesso ao projeto).
 
 ### Credencial da `api/` na Vercel
 - Sem chave seria possível pela federação da Vercel (OIDC) com o Google, mas exige mudar a inicialização do `firebase-admin` na `api/`, que atende o Mercado Pago em produção. Fica como proposta.
