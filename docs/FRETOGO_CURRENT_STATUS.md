@@ -2,6 +2,19 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, homologação real (fase A)
+- O responsável ligou o login por e-mail em `fretogo-homologacao`.
+  - Contas fictícias criadas: `torre`, `empresa`, `transportador`, `motorista` e `ajudante`, todas `-hml@exemplo.test`.
+  - A senha fica fora do repositório.
+- **Fase A** (`scripts/homologacao-real.mjs`, resultado em `docs/homologacao-real.md`): **30 aprovadas, 0 reprovadas, 2 bloqueadas** (Maps e Torre).
+  - **Autenticação:** login, senha errada recusada, recuperação de senha.
+  - **Cadastro:** cadastro único dos cinco; empresa com as quatro capacidades; CNPJ repetido recusado.
+  - **Profissionais e documentos:** documentos no Storage privado e pedidos à Torre; perfil do ajudante; CNH do motorista sem veículo; cadastro do transportador pendente, sem conseguir se aprovar sozinho.
+  - **Feed:** do ajudante pelas regras; sem filtro de atividade, recusado.
+  - **Recusas de permissão:** painel da Torre e vaga de outra empresa.
+- **Fase B pronta:** roda assim que a conta fictícia da Torre tiver `admin`, por `bash homologacao-gcloud.sh --torre-teste --aplicar`, só na homologação.
+- **Preview:** o responsável pediu um link "Share" de 24 h, só do deployment. Não há integração MCP da Vercel nesta sessão e a API do projeto não oferece esse link. Ele é gerado no painel, pelo responsável. Nada da proteção foi mudado.
+
 ## Última atualização: 31/12/2026, testes reais e domínio
 - **Functions da homologação respondem:** `painelTorre` sem login devolve 401 "Entre na conta para continuar." (autenticação exigida).
 - **Preview:** fechado pela proteção da Vercel (login na Vercel). Ainda não existe acesso para automação no projeto. Criar um depende da autorização do responsável, e a proteção não foi desligada.
