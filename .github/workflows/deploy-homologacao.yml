@@ -148,6 +148,9 @@ jobs:
           fi
           if [[ "$ALVO" == *functions* ]]; then
             node "$TRAVA" appsecret "$APP/functions/.env.$PROJETO"
+            # Projeto novo: distância pela Routes API (as legadas Directions e Distance
+            # Matrix não ligam em projeto criado depois de 01/03/2025). Produção não recebe.
+            echo "MAPS_ROTAS=routes" >> "$APP/functions/.env.$PROJETO"
           fi
 
       - name: Conferir que nenhuma Function será apagada
