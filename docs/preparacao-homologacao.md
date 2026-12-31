@@ -141,6 +141,25 @@ bash homologacao-gcloud.sh --aplicar  # cria o que falta (não apaga nada)
 ```
 O script confere o número do projeto (`1019790136177`) e recusa qualquer outro; mostra faturamento, região do Storage e quantos alertas de orçamento existem; liga as APIs da publicação; cria a conta de publicação, a federação e a conta da `api/`; não cria chave da conta de publicação; no fim imprime os 3 valores das variáveis do GitHub. Se a conta `fretogo-homologacao@appspot.gserviceaccount.com` não existir, ele avisa e mostra `gcloud app create --region=southamerica-east1` (cria o App Engine sem instância e sem custo, só para nascer a conta que executa as Functions v1); não roda sozinho. Testado com um `gcloud` simulado (`tests/unit/homologacao-gcloud.test.ts`, 6): a simulação não altera nada e `--aplicar` nunca apaga, troca política ou cria chave.
 
+### Passo a passo no Cloud Shell, com o resultado esperado
+Estado em 31/12/2026: o script **ainda não foi executado** (nenhuma conta, federação ou API criada por ele). Esta sessão não tem acesso ao Google Cloud nem às variáveis do GitHub: cada resultado abaixo é conferido pelo que o responsável vê na tela.
+
+| Passo | Onde e o quê | Resultado esperado |
+|---|---|---|
+| 1 | console.cloud.google.com → seletor de projeto no alto → **FRETOGO Homologacao** (id `fretogo-homologacao`). Conferir o id, não só o nome. | o nome do projeto aparece no alto |
+| 2 | botão **Ativar o Cloud Shell** (`>_`, no alto à direita). Na primeira vez, aceitar os termos. | terminal abre embaixo, já logado |
+| 3 | `curl -sO https://raw.githubusercontent.com/rodrigovtr38-hash/fretogo/claude/homologacao/fretemax-projeto-final/scripts/homologacao-gcloud.sh` | nenhuma mensagem (arquivo baixado) |
+| 4 | `bash homologacao-gcloud.sh` (**simulação**) | primeira linha `== Projeto fretogo-homologacao (1019790136177)`; depois faturamento `True`, região do Storage, alertas de orçamento, e linhas `[ok]` / `[falta]`; última linha `Simulação: nada foi alterado.` |
+| 5 | conferir o destino | o número na primeira linha é **1019790136177**. Qualquer outro projeto faz o script parar com `Recusado: o número do projeto não confere.` sem mudar nada. Nenhuma linha cita `fretemax` |
+| 6 | `bash homologacao-gcloud.sh --aplicar` (**criação**) | cada `[falta]` seguido de `feito.`; o Google também escreve "Created service account", "Updated IAM policy" e "Operation finished" |
+| 7 | se aparecer `[falta] fretogo-homologacao@appspot... não existe`: `gcloud app create --region=southamerica-east1` | "Success! The app is now created." (sem instância e sem custo). A região do App Engine não muda depois: é a mesma do Firestore |
+| 8 | rodar `bash homologacao-gcloud.sh --aplicar` **de novo** | tudo `[ok]`. Recomendado porque contas recém-criadas podem levar alguns segundos para valer, e a segunda execução completa o que faltou. Ela nunca duplica nem apaga |
+| 9 | copiar o bloco final `== Cadastrar no GitHub` | 3 linhas: `FIREBASE_WIF_PROVIDER`, `FIREBASE_CONTA_DEPLOY_HOMOLOGACAO`, `FIREBASE_PROJETO_HOMOLOGACAO` |
+
+O que o script **nunca** faz: apagar, desligar ou trocar a política de qualquer recurso; criar chave da conta de publicação; tocar outro projeto. Todos os comandos que mudam algo citam o projeto `fretogo-homologacao` ou uma conta `@fretogo-homologacao.iam.gserviceaccount.com`, e o projeto padrão do terminal é trocado para a homologação logo no começo.
+
+Se um passo falhar: copiar só a mensagem de erro (sem chaves) para o chat. Rodar de novo é seguro.
+
 ### GitHub (Settings, Secrets and variables, Actions; responsável)
 | Nome | Tipo | Valor | Situação |
 |---|---|---|---|
@@ -149,9 +168,10 @@ O script confere o número do projeto (`1019790136177`) e recusa qualquer outro;
 | `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` | segredo | só se não usar a federação: JSON da conta de **publicação** | dispensado com a federação |
 | `APP_SECRET_HOMOLOGACAO` | segredo | texto aleatório de 32+ caracteres, diferente do de produção (por exemplo, `openssl rand -base64 48` no seu computador) | falta |
 | `FIREBASE_PROJETO_HOMOLOGACAO` | variável | `fretogo-homologacao` | falta |
+| `APP_SECRET_HOMOLOGACAO` (aba Secrets) | já listado acima | gerar no Cloud Shell: `openssl rand -base64 48`, copiar e colar direto no GitHub (nunca no chat) | falta |
 | Ambiente `homologacao` | Settings → Environments | criar com esse nome (o GitHub cria sozinho na primeira execução); recomendado: revisor obrigatório | recomendado |
 
-O proxy desta sessão não acessa segredos, variáveis, ambientes nem o disparo de fluxos do GitHub (resposta 403): não consigo conferir esses itens; o cadastro e o clique são do responsável.
+O proxy desta sessão não acessa segredos, variáveis, ambientes nem o disparo de fluxos do GitHub (403, reconferido em 31/12/2026). A conferência das variáveis acontece na primeira execução do fluxo: o passo "Escolher o acesso ao Google Cloud" mostra "Acesso por federação (sem chave guardada)" ou para com a mensagem fixa do que falta (variável ausente, só uma das duas, formato inválido, conta de outro projeto). Recomendação: na primeira vez, publicar só `firestore` (regras e índices, mais rápido) para validar o acesso; depois `functions,firestore`.
 
 ### Vercel (projeto `fretogo`)
 Estado lido em 31/12/2026: 14 variáveis; 13 valem para Preview e Production juntas (todas do tipo **sensível**: o valor não pode ser lido de volta) e `VITE_GOOGLE_MAPS_KEY` só em Production. Nenhuma variável presa a branch. Previews protegidos (`all_except_custom_domains`); sem "bypass para automação".

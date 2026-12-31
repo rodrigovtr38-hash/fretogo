@@ -2,6 +2,23 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, roteiro do Cloud Shell (script ainda não executado)
+- O script `scripts/homologacao-gcloud.sh` **não foi executado** ainda. Nada existe no Google Cloud por causa dele.
+- Passo a passo com o resultado esperado de cada etapa: `preparacao-homologacao.md`, seção 3 ("Passo a passo no Cloud Shell").
+- O que o responsável roda no Cloud Shell, em ordem:
+  1. simulação;
+  2. conferir o número `1019790136177`;
+  3. `--aplicar`;
+  4. `gcloud app create`, se o script pedir;
+  5. `--aplicar` de novo.
+- Variáveis do GitHub: esta sessão não consegue lê-las (403). A prova vem do primeiro passo do fluxo.
+- **Falta antes do merge do #61:**
+  1. Script executado, com tudo `[ok]` na segunda rodada.
+  2. Três variáveis e o segredo `APP_SECRET_HOMOLOGACAO` cadastrados no GitHub.
+  3. Autorização do merge.
+- O #61 está com CI e Vercel verdes e pode ser mesclado em qualquer ordem em relação a esses passos, porque não publica nada sozinho. Mas sem as variáveis, a primeira execução do fluxo para no passo de acesso.
+- **Próximo passo exato:** o responsável roda a simulação e cola aqui as linhas `[falta]` (não há nada secreto nelas).
+
 ## Última atualização: 31/12/2026, acesso sem chave e roteiro do Cloud Shell
 - Acessos desta sessão:
   - GitHub: lê PRs e CI; **não** cadastra segredo nem dispara fluxo (403).
