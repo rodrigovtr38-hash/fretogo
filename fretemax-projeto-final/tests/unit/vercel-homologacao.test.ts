@@ -71,4 +71,14 @@ describe('vercel-homologacao: configuração do Preview', () => {
     expect(conferir(antes, depois, BRANCH_HOMOLOGACAO, ['FIREBASE_ADMIN_CREDENTIAL'])).toEqual([]);
     expect(conferir(antes, depois).join()).toMatch(/VITE_FB_API_KEY sem versão/);
   });
+
+  it('chave do Maps do navegador: modo próprio, formato conferido, só na branch', async () => {
+    const m = await import('../../scripts/vercel-homologacao.mjs');
+    expect(m.configuracaoMaps({}).problemas).toHaveLength(1);
+    expect(m.configuracaoMaps({ HML_VITE_GOOGLE_MAPS_KEY: 'x' }).problemas).toHaveLength(1);
+    const ok = m.configuracaoMaps({ HML_VITE_GOOGLE_MAPS_KEY: 'AIza' + 'C'.repeat(35) });
+    expect(ok.problemas).toEqual([]);
+    const plano = m.planoDaBranch([{ id: '1', key: 'VITE_GOOGLE_MAPS_KEY', target: ['production'] }], ok.valores);
+    expect(plano.criar.filter((c: { origem: string }) => c.origem === 'config').map((c: { key: string }) => c.key)).toEqual(['VITE_GOOGLE_MAPS_KEY']);
+  });
 });
