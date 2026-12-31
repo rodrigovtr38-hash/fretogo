@@ -93,8 +93,10 @@ jobs:
           node "$TRAVA" projeto
           node "$TRAVA" indices "$APP"
 
-      - name: Firebase CLI (mesma versão dos testes)
-        run: npm install -g firebase-tools@15.40.0 --no-audit --no-fund
+      - name: Firebase CLI (mesma linha de versão da produção)
+        # O deploy.yml de produção instala a versão mais nova (16.x desde 16/12/2026).
+        # Aqui ela fica fixa; atualizar de propósito, conferindo as mensagens usadas abaixo.
+        run: npm install -g firebase-tools@16.0.1 --no-audit --no-fund
 
       - name: Dependências das Functions
         if: contains(inputs.alvo, 'functions')

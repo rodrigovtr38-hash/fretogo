@@ -3,6 +3,13 @@ on:
   push:
     branches:
       - main
+    # Só publica quando muda algo que vai para as Functions. Mudanças só de
+    # homologação, CI, documentação, app (Vercel) ou deste arquivo não disparam
+    # deploy em produção. Para publicar uma mudança deste arquivo, ela precisa
+    # vir junto com uma mudança em functions/ ou no firebase.json.
+    paths:
+      - 'fretemax-projeto-final/functions/**'
+      - 'fretemax-projeto-final/firebase.json'
 jobs:
   deploy:
     runs-on: ubuntu-latest
