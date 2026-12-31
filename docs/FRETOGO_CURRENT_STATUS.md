@@ -2,6 +2,20 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, homologação real (fase B)
+- O responsável deu `admin` à conta fictícia da Torre, só na homologação.
+- **Fase B: 47 aprovadas, 0 reprovadas, 1 bloqueada** (Fretes, pelo Maps). Detalhe em `docs/homologacao-real.md`.
+  - **Ajudante, ciclo inteiro no ambiente real:** a Torre aprova pela fila; vaga; candidatura; seleção; contrato em PDF v1; empresa e ajudante assinam; ponto de chegada; PIN; entrada com foto, GPS e PIN; saída; conclusão; avaliações dos dois lados; extrato.
+  - **Motorista sem veículo:** vaga, candidatura com CNH E aprovada, seleção, contrato e assinaturas; o choque de agenda é recusado.
+  - **Transportador:** aprovado pela Torre.
+  - **Recusas com o motivo certo:** chegada a 11,2 km; PIN incorreto; entrada repetida; saída sem entrada; versão de contrato errada; profissional assinando antes da empresa; empresa decidindo verificação; profissional no feed da outra modalidade.
+  - **Extrato:** o profissional vê só R$ 150,00. A empresa vê a taxa proposta de 15% (R$ 22,50) com `sem_cobranca`. Nada cobra.
+- **Bloqueios restantes:**
+  1. Maps, para o ciclo de Fretes;
+  2. link "Share" do preview, para as telas;
+  3. chave da `api/` (Mercado Pago de teste);
+  4. aparelhos reais.
+
 ## Última atualização: 31/12/2026, homologação real (fase A)
 - O responsável ligou o login por e-mail em `fretogo-homologacao`.
   - Contas fictícias criadas: `torre`, `empresa`, `transportador`, `motorista` e `ajudante`, todas `-hml@exemplo.test`.

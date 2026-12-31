@@ -64,6 +64,7 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | Maps e auditoria pré-publicação | segredo opcional `GOOGLE_MAPS_API_KEY_HOMOLOGACAO`; `--so-maps` (Vercel) e `--chaves-maps` (Cloud Shell); build da `main` com e sem o #61 idêntico byte a byte |
 | Primeira publicação da homologação | #61 integrado sem deploy de Functions em produção; regras, índices e 98 Functions publicados em `fretogo-homologacao` pela federação; listagem corrigida (PR #62) |
 | Homologação real, fase A | `scripts/homologacao-real.mjs` (30 aprovadas, 2 bloqueadas) e `--torre-teste` no script do Cloud Shell |
+| Homologação real, fase B | 47 aprovadas, 0 reprovadas; ciclo completo do ajudante no ambiente real; 3 ajustes no roteiro (o servidor estava certo) |
 | #59 | ADMIN-2b: resumos diários da Torre ("Desde o início" = resumos dos dias com mais de 35 dias + janela ao vivo; conferência semanal; reconstrução auditada; medição no emulador). Exports 92 → 94 | aberto |
 | E4-0 | Ambiente de demonstração local (emuladores + dados fictícios + tour visual) e correção da tela de carregamento infinita do `/motorista` | aberto |
 | UX-3 | Áreas logadas no novo padrão: casca com menu inferior por atividade, tema claro da marca nas telas novas, FTI só nas rotas antigas, `/inicio` com prioridade e feeds do ajudante e do motorista sem veículo com abas, filtros e detalhe (X1 a X4) | aberto |
