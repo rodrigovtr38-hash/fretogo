@@ -198,6 +198,15 @@ describe('fluxo deploy-homologacao.yml: acesso federado', () => {
   });
 });
 
+describe('listagem das Functions do código', () => {
+  it('carrega o index.js sem a credencial (o firebase-admin 12 recusa a federada)', () => {
+    const texto = fs.readFileSync(FLUXO, 'utf8');
+    const linha = texto.split('\n').find(l => l.includes("require('./functions/index.js')"));
+    expect(linha).toBeDefined();
+    expect(linha!.trim().startsWith('env -u GOOGLE_APPLICATION_CREDENTIALS node -e')).toBe(true);
+  });
+});
+
 describe('travas: chave do Maps da homologação', () => {
   const CHAVE_MAPS = 'AIza' + 'B'.repeat(35);
   it('é opcional e, quando vem, precisa ter o formato de chave do Google', () => {
