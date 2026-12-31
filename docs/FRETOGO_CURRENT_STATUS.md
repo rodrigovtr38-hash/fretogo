@@ -2,6 +2,16 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, Preview da homologação: variáveis criadas
+- Feito: as 8 variáveis de configuração web foram criadas só no Preview da branch `claude/homologacao` (os 5 bloqueios já estavam lá). As 19 anteriores ficaram intactas e Production continua com 14 (conferência por fotografia de ids, ambientes e datas).
+- Testado com a chave pública:
+  - Auth: projeto certo e domínio do preview autorizado.
+  - Firestore e Storage existem (403, contra 404 do controle) e negam acesso até as regras serem publicadas.
+  - Installations: o par de chaves é válido.
+- Pendente: conferir o preview novo, gerado por este push.
+- Mesmo depois disso, o preview não funciona de ponta a ponta enquanto Functions e regras não forem publicadas na homologação.
+- **Próximo passo exato:** conferir o preview. Depois, o responsável cria as duas contas de serviço, cadastra os 2 segredos e a variável do GitHub e autoriza o merge do #61; então "Deploy homologação" na `claude/homologacao` (`functions,firestore`).
+
 ## Última atualização: 31/12/2026, configuração web do Preview (parcial)
 - Recebidos do responsável: chave VAPID pública e bucket. Ambos passaram na validação do script (formato e projeto).
 - Sem acesso autenticado ao Firebase nesta sessão (API de apps web: HTTP 401). O `apiKey` e o `appId` do app "FRETOGO Homologacao Web" precisam ser informados pelo responsável. Nada foi adivinhado.
