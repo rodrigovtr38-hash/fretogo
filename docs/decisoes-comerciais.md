@@ -1,6 +1,8 @@
 # FRETOGO — Decisões comerciais iniciais
 
-> Status: **registradas para parametrização futura. Nada aqui está implementado.**
+> **Correção (31/12/2026):** CD1 a CD4 são **propostas para parametrizar**, não decisões ativadas (instrução do responsável: "parametrizar, sem implementar ainda"). A política de Serviços mora em `POLITICAS_SERVICOS` (`functions/lib/financeiro-servicos.js`, `servicos-v1`, `status: 'proposta'`, cobrança e promoção desligadas); os caminhos `config/policies/*` abaixo nunca foram criados. Estado atual: `FRETOGO_ESPECIFICACAO_MESTRE.md`, seção 5.
+>
+> Status original: registradas para parametrização futura.
 > Origem: aprovação do responsável pelo produto (19/12/2026), após a definição da arquitetura.
 > Os valores devem morar em configuração versionada (`config/policies/*`, `config/plans`),
 > editável pelo Admin, nunca fixos no código.

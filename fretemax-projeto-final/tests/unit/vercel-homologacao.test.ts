@@ -22,7 +22,8 @@ describe('vercel-homologacao: configuração do Preview', () => {
   });
 
   it('recusa valores de outro projeto ou fora do formato', () => {
-    expect(configuracaoPreview({}).problemas).toHaveLength(4);
+    expect(configuracaoPreview({}).problemas).toHaveLength(3);
+    expect(configuracaoPreview({}).valores.VITE_FB_STORAGE_BUCKET).toBe('fretogo-homologacao.firebasestorage.app');
     expect(configuracaoPreview({ ...OK, HML_VITE_FB_APP_ID: '1:999:web:abc' }).problemas.join()).toMatch(/APP_ID/);
     expect(configuracaoPreview({ ...OK, HML_VITE_FB_STORAGE_BUCKET: 'fretemax-4b257.appspot.com' }).problemas.length).toBeGreaterThan(0);
     expect(configuracaoPreview({ ...OK, HML_VITE_FB_API_KEY: 'chave' }).problemas.join()).toMatch(/API_KEY/);
@@ -59,5 +60,15 @@ describe('vercel-homologacao: configuração do Preview', () => {
     expect(conferir(antes, ok)).toEqual([]);
     expect(conferir(antes, [{ ...antes[0], target: ['production'] }, ok[1]]).join()).toMatch(/foi alterada/);
     expect(conferir(antes, [ok[1]]).join()).toMatch(/sumiu/);
+  });
+
+  it('no modo só bloqueio, a conferência olha só as chaves bloqueadas', () => {
+    const antes = [
+      { id: '1', key: 'VITE_FB_API_KEY', target: ['preview', 'production'] },
+      { id: '2', key: 'FIREBASE_ADMIN_CREDENTIAL', target: ['production', 'preview'] },
+    ];
+    const depois = [...antes, { id: '9', key: 'FIREBASE_ADMIN_CREDENTIAL', target: ['preview'], gitBranch: BRANCH_HOMOLOGACAO }];
+    expect(conferir(antes, depois, BRANCH_HOMOLOGACAO, ['FIREBASE_ADMIN_CREDENTIAL'])).toEqual([]);
+    expect(conferir(antes, depois).join()).toMatch(/VITE_FB_API_KEY sem versão/);
   });
 });

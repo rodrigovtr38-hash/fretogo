@@ -2,6 +2,18 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, especificação mestre e bloqueio do Preview
+- Feito:
+  - `docs/FRETOGO_ESPECIFICACAO_MESTRE.md`: fonte única do produto e do estado de cada item, com seis estados (implementado, só em branch, emulador, infraestrutura real, a desenvolver, aguardando decisão). Nenhum item está em infraestrutura real.
+  - Fretes de hoje explicados pelo código: tarifa no pagamento antecipado, conexão no aceite, sem negociação no app.
+  - Comercial: o que está em vigor e o que é proposta; divergências corrigidas em `decisoes-comerciais.md`, `modelo-comercial-fretogo.md` e `FRETOGO_PLANO_CONCLUSAO.md` (a matriz antiga virou histórico).
+  - Vercel: 5 variáveis de bloqueio criadas só no Preview da `claude/homologacao`. A branch não herda mais a credencial do Firebase de produção nem os tokens do Mercado Pago. As 14 existentes ficaram intactas (conferência independente).
+- Não veio na mensagem: `apiKey`, `appId` e VAPID pública. As 8 variáveis de configuração web esperam esses valores; o bucket já está fixo no script.
+- **Próximo passo exato:**
+  1. Com os 3 valores, rodo `scripts/vercel-homologacao.mjs --aplicar`.
+  2. Com os segredos do GitHub cadastrados e o merge do #61 autorizado, mesclo, confiro que o deploy de produção não rodou e acompanho "Deploy homologação" na `claude/homologacao`.
+  3. Depois, a validação dos cinco perfis no preview.
+
 ## Última atualização: 31/12/2026, auditoria do ambiente real de homologação
 - Acessos desta sessão: GitHub (PRs e CI: sim; segredos, variáveis e disparo de fluxos: **não**, 403); Vercel (leitura e variáveis do projeto `fretogo`: sim); Google Cloud e Firebase: **não** (nenhuma credencial).
 - Feito pelo responsável (informado): Blaze, Firestore em `southamerica-east1`, Storage, app web, login Google, domínio do preview autorizado, FCM v1, chave VAPID.
