@@ -256,6 +256,21 @@ describe('travas: índices, exclusões e publicação', () => {
     expect(campos).toEqual(['status,dispatchStatus,ofertaExpiraEm', 'status,dataAgendada']);
   });
 
+  it('recusa Functions em Node abaixo de 22 (o 20 foi desativado)', () => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'fg-node-'));
+    expect(t.conferirRuntime('firestore', d)).toEqual({ necessario: false });
+    expect(() => t.conferirRuntime('functions', d)).toThrow(/package.json/);
+    fs.mkdirSync(path.join(d, 'functions'));
+    const gravar = (engines: unknown) => fs.writeFileSync(path.join(d, 'functions/package.json'), JSON.stringify({ engines }));
+    gravar({ node: '20' });
+    expect(() => t.conferirRuntime('functions,firestore', d)).toThrow(/Node 20.*22/);
+    gravar({});
+    expect(() => t.conferirRuntime('functions', d)).toThrow(/engines.node/);
+    gravar({ node: '22' });
+    expect(t.conferirRuntime('functions', d)).toEqual({ necessario: true, versao: 22 });
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+
   it('o firebase.json desta branch continua sem declarar índices (produção não muda)', () => {
     const c = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../firebase.json'), 'utf8'));
     expect(c.firestore).toEqual({ rules: 'firestore.rules' });
