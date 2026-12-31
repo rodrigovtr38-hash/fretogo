@@ -129,6 +129,7 @@ Teste verde nunca é REAL.
 | Preview da `claude/homologacao`: segredos de produção bloqueados | **feito na Vercel em 31/12** (5 variáveis só nessa branch; nenhuma existente alterada) | — |
 | Preview da `claude/homologacao`: configuração web da homologação | **variáveis criadas na Vercel em 31/12** (8, só nessa branch); chave conferida no Auth do projeto `1019790136177`; Installations aceita o par `apiKey`/`appId`; preview `937f927` pronto, criado depois das variáveis, e pacote reproduzido sem nenhuma referência à produção | abrir logado e testar o login |
 | Acesso do GitHub ao Google Cloud (publicação da homologação) | BR + testes (federação sem chave, chave JSON como alternativa; script do Cloud Shell testado com `gcloud` simulado) | rodar o script, cadastrar as variáveis, merge do #61 |
+| Primeira publicação da homologação (regras, índices e 98 Functions em `fretogo-homologacao`) | HML-PUBLICADO (31/12/2026, execuções 53041853696 e 53042246501) | ciclos dos perfis ainda não executados no ambiente real |
 | Google Maps na homologação (cotação de frete no servidor; mapa, Places e rota no navegador) | DEV (segredo opcional, `--so-maps`, `--chaves-maps`) | chaves do projeto de homologação; Directions, Distance Matrix e Places legados exigem o formulário do Google; migração para Routes API é etapa própria |
 | Credencial da `api/` (homologação, só `roles/datastore.user`) e token de teste do Mercado Pago | DEV | responsável cria e troca o bloqueio no painel |
 | Bypass para automação do preview | DEV + DEC | responsável gera na Vercel |

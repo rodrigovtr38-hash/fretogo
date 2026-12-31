@@ -2,6 +2,23 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, primeira publicação real da homologação
+- **PR #61 integrado** na `main` (merge `a4b8a69`).
+  - Nenhum "Deploy Cloud Functions" rodou: o último continua sendo o do 8e691db.
+  - A Vercel publicou a produção `dpl_8AUbXYQ3NsxNCHxHhmnDcuK5vsgf`, com a saída idêntica.
+  - www.fretogo.com.br responde, com o manifesto `fretogo-app-v2` e `start_url` `/inicio`.
+- **Firestore publicado** em `fretogo-homologacao`, pela federação, sem chave (execução 53041853696): regras compiladas e publicadas, índices publicados. Leitura sem login é recusada (`PERMISSION_DENIED` em `fretes`, `usuarios` e `vagas`).
+- **Functions publicadas** (execução 53042246501): 98 de 98 criadas, nenhuma apagada, trava final ok.
+  - A primeira tentativa (53042009310) parou na listagem do código: o `firebase-admin` 12 recusa a credencial federada.
+  - Corrigido no fluxo, sem tocar no `index.js`. Para a `main`: PR #62, aguardando autorização.
+- O que isso prova: as contas, as permissões e a federação que o responsável criou funcionam.
+- Ainda falta para os ciclos reais:
+  - chave da `api/` na Vercel (bloqueio);
+  - chaves do Maps (cotação de frete);
+  - um login testável por automação;
+  - a Torre de teste;
+  - acesso desta sessão ao preview e às Functions.
+
 ## Última atualização: 31/12/2026, auditoria antes da primeira publicação
 - Acessos desta sessão:
   - GitHub: lê PRs e CI; não lê nem cadastra variáveis e não dispara fluxo (403).

@@ -141,6 +141,13 @@ bash homologacao-gcloud.sh --aplicar  # cria o que falta (não apaga nada)
 ```
 O script confere o número do projeto (`1019790136177`) e recusa qualquer outro; mostra faturamento, região do Storage e quantos alertas de orçamento existem; liga as APIs da publicação; cria a conta de publicação, a federação e a conta da `api/`; não cria chave da conta de publicação; no fim imprime os 3 valores das variáveis do GitHub. Se a conta `fretogo-homologacao@appspot.gserviceaccount.com` não existir, ele avisa e mostra `gcloud app create --region=southamerica-east1` (cria o App Engine sem instância e sem custo, só para nascer a conta que executa as Functions v1); não roda sozinho. Testado com um `gcloud` simulado (`tests/unit/homologacao-gcloud.test.ts`, 6): a simulação não altera nada e `--aplicar` nunca apaga, troca política ou cria chave.
 
+### Primeira publicação (31/12/2026)
+| Execução | Alvo | Resultado |
+|---|---|---|
+| 53041853696 | `firestore` | regras e índices publicados em `fretogo-homologacao`, pela federação |
+| 53042009310 | `functions,firestore` | parou antes de publicar: o `firebase-admin` 12 recusa a credencial federada na listagem do código |
+| 53042246501 | `functions,firestore` | 98 de 98 Functions criadas, nenhuma apagada, conferência final ok |
+
 ### Google Maps na homologação (achado de 31/12/2026)
 - O que o código usa:
   - **servidor** (cotação de frete): Distance Matrix e Directions, mais Geocoding;
