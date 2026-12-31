@@ -12,6 +12,7 @@ const {
 const { isAdminAuth } = require('./lib/autorizacao');
 const fretesOrganizacao = require('./lib/fretes-organizacao');
 const cadastroRegras = require('./lib/cadastro-regras');
+const rotas = require('./lib/rotas');
 admin.initializeApp();
 
 const db = admin.firestore();
@@ -504,18 +505,34 @@ exports.getDistance = functions.runWith(runtimeOpts).https.onCall(async (data, c
   const destinationsParam = parseAndValidateCoord(destination);
 
   const key = getGoogleMapsKey();
-  const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${originsParam}&destinations=${destinationsParam}&key=${key}`;
 
   try {
-    const res = await axios.get(url, { timeout: 5000 });
-    const element = res.data?.rows?.[0]?.elements?.[0];
-    if (res.data?.status !== 'OK' || !element || element.status !== 'OK') {
-      const googleStatus = element?.status || res.data?.status || 'STATUS_DESCONHECIDO';
-      console.error('[GETDISTANCE] Rota recusada:', googleStatus);
-      throw new functions.https.HttpsError('failed-precondition', 'Não foi possível calcular uma rota rodoviária válida.');
+    let distanceInMeters;
+    if (rotas.fornecedorDeRotas() === 'routes') {
+      const pedido = rotas.pedidoMatriz(origin, destination);
+      const res = await axios.post(pedido.url, pedido.corpo, {
+        timeout: 5000,
+        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': pedido.mascara },
+      });
+      try {
+        distanceInMeters = rotas.lerMatriz(res.data);
+      } catch (e) {
+        if (!(e instanceof rotas.SemRota)) throw e;
+        console.error('[GETDISTANCE] Rota recusada (Routes API):', e.message);
+        throw new functions.https.HttpsError('failed-precondition', 'Não foi possível calcular uma rota rodoviária válida.');
+      }
+    } else {
+      const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${originsParam}&destinations=${destinationsParam}&key=${key}`;
+      const res = await axios.get(url, { timeout: 5000 });
+      const element = res.data?.rows?.[0]?.elements?.[0];
+      if (res.data?.status !== 'OK' || !element || element.status !== 'OK') {
+        const googleStatus = element?.status || res.data?.status || 'STATUS_DESCONHECIDO';
+        console.error('[GETDISTANCE] Rota recusada:', googleStatus);
+        throw new functions.https.HttpsError('failed-precondition', 'Não foi possível calcular uma rota rodoviária válida.');
+      }
+      distanceInMeters = Number(element.distance?.value);
     }
 
-    const distanceInMeters = Number(element.distance?.value);
     if (!Number.isFinite(distanceInMeters) || distanceInMeters < 0) {
       throw new functions.https.HttpsError('data-loss', 'O serviço de mapas retornou uma distância inválida.');
     }
@@ -543,55 +560,54 @@ exports.calcularRotaB2B = functions.runWith(runtimeOpts).https.onCall(async (dat
 
   try {
     const key = getGoogleMapsKey();
-    const originStr = `${origem.lat},${origem.lng}`;
-    const destStr = `${entregas[entregas.length - 1].lat},${entregas[entregas.length - 1].lng}`;
-    
-    let waypoints = '';
-    if (entregas.length > 1) {
-      const wpArray = entregas.slice(0, -1).map(wp => `${wp.lat},${wp.lng}`);
-      waypoints = `optimize:true|` + wpArray.join('|');
-    }
-    
-    let url = `https://maps.googleapis.com/maps/api/directions/json?origin=${originStr}&destination=${destStr}&key=${key}`;
-    if (waypoints) {
-      url += `&waypoints=${waypoints}`;
+    let distanceMeters;
+    let waypointOrder;
+
+    if (rotas.fornecedorDeRotas() === 'routes') {
+      // Routes API (projetos novos; ligada só por MAPS_ROTAS=routes, hoje só na homologação).
+      const pedido = rotas.pedidoRoutes(origem, entregas);
+      const res = await axios.post(pedido.url, pedido.corpo, {
+        timeout: 10000,
+        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': pedido.mascara },
+      });
+      try {
+        ({ distanciaMetros: distanceMeters, ordemParadas: waypointOrder } = rotas.lerRoutes(res.data));
+      } catch (e) {
+        if (!(e instanceof rotas.SemRota)) throw e;
+        console.error('[DIAGNÓSTICO CALCULAR ROTA B2B] Routes API sem rota:', JSON.stringify({ httpStatus: res.status, motivo: e.message, timestamp: new Date().toISOString() }));
+        throw new functions.https.HttpsError('failed-precondition', 'Não foi possível traçar uma rota rodoviária para os pontos selecionados.');
+      }
+    } else {
+      const url = rotas.urlDirections(origem, entregas, key);
+      const res = await axios.get(url, { timeout: 10000 });
+
+      // --- INÍCIO DA INJEÇÃO DIAGNÓSTICA DE SUCESSO FALSO ---
+      const googleStatus = res.data?.status ?? null;
+      const googleErrorMessage = res.data?.error_message ?? null;
+      const routesLength = Array.isArray(res.data?.routes) ? res.data.routes.length : 0;
+
+      if (googleStatus !== 'OK' || routesLength === 0) {
+        const safeDiagnostic = {
+          httpStatus: res.status,
+          googleStatus: googleStatus,
+          googleErrorMessage: googleErrorMessage,
+          routesLength: routesLength,
+          geocodedWaypoints: res.data?.geocoded_waypoints ? res.data.geocoded_waypoints.map(wp => wp.geocoder_status) : null,
+          availableTravelModes: res.data?.available_travel_modes ?? null,
+          timestamp: new Date().toISOString()
+        };
+        console.error('[DIAGNÓSTICO CALCULAR ROTA B2B] Anomalia detectada na resposta real do Google Directions API:', JSON.stringify(safeDiagnostic));
+      }
+      // --- FIM DA INJEÇÃO DIAGNÓSTICA ---
+
+      if (!Array.isArray(res.data?.routes) || res.data.routes.length === 0) {
+        throw new functions.https.HttpsError('failed-precondition', 'Não foi possível traçar uma rota rodoviária para os pontos selecionados.');
+      }
+      ({ distanciaMetros: distanceMeters, ordemParadas: waypointOrder } = rotas.lerDirections(res.data));
     }
 
-    const res = await axios.get(url, { timeout: 10000 });
-    
-    // --- INÍCIO DA INJEÇÃO DIAGNÓSTICA DE SUCESSO FALSO ---
-    const googleStatus = res.data?.status ?? null;
-    const googleErrorMessage = res.data?.error_message ?? null;
-    const routesLength = Array.isArray(res.data?.routes) ? res.data.routes.length : 0;
-
-    if (googleStatus !== 'OK' || routesLength === 0) {
-      const safeDiagnostic = {
-        httpStatus: res.status,
-        googleStatus: googleStatus,
-        googleErrorMessage: googleErrorMessage,
-        routesLength: routesLength,
-        geocodedWaypoints: res.data?.geocoded_waypoints ? res.data.geocoded_waypoints.map(wp => wp.geocoder_status) : null,
-        availableTravelModes: res.data?.available_travel_modes ?? null,
-        timestamp: new Date().toISOString()
-      };
-      console.error('[DIAGNÓSTICO CALCULAR ROTA B2B] Anomalia detectada na resposta real do Google Directions API:', JSON.stringify(safeDiagnostic));
-    }
-    // --- FIM DA INJEÇÃO DIAGNÓSTICA ---
-
-    const routes = res.data?.routes;
-    if (!routes || routes.length === 0) {
-      throw new functions.https.HttpsError('failed-precondition', 'Não foi possível traçar uma rota rodoviária para os pontos selecionados.');
-    }
-    
-    const route = routes[0];
-    let distanceMeters = 0;
-    route.legs.forEach(leg => {
-      distanceMeters += leg.distance.value;
-    });
-    
     const distanceKm = distanceMeters / 1000;
 
-    const waypointOrder = route.waypoint_order || [];
     let optimizedEntregas = [];
 
     if (entregas.length > 1 && waypointOrder.length > 0) {

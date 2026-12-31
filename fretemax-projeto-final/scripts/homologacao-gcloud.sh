@@ -79,43 +79,34 @@ if [[ $TORRE -eq 1 ]]; then
 fi
 
 if [[ $MAPS -eq 1 ]]; then
+  # Só APIs atuais (nenhuma legada):
+  #   servidor  (Functions): Routes API (cotação e distância) e Geocoding (getCoords);
+  #   navegador (preview):   Maps JavaScript (mapa) e Geocoding (endereço digitado, cidade, contrato).
+  # Places (New) entra quando o autocompletar do /cliente migrar (etapa própria).
   echo "== Google Maps da homologação ($PROJETO, $NUMERO)"
   LIGADAS=$(gcloud services list --enabled --format='value(config.name)')
-  for api in apikeys.googleapis.com maps-backend.googleapis.com geocoding-backend.googleapis.com; do
+  for api in apikeys.googleapis.com routes.googleapis.com geocoding-backend.googleapis.com maps-backend.googleapis.com; do
     if grep -qx "$api" <<<"$LIGADAS"; then ok "$api"; else falta "$api"; fazer gcloud services enable "$api"; fi
-  done
-  # Legados desde 01/03/2025: projeto novo normalmente só liga depois do formulário do Google.
-  for api in distance-matrix-backend.googleapis.com directions-backend.googleapis.com places-backend.googleapis.com; do
-    if grep -qx "$api" <<<"$LIGADAS"; then ok "$api (legado)"; continue; fi
-    falta "$api (legado)"
-    if [[ $APLICAR -eq 1 ]]; then
-      if gcloud services enable "$api" >/dev/null 2>&1; then echo "          feito."; else
-        echo "          O Google recusou (API legada em projeto novo). Peça a liberação no formulário indicado em"
-        echo "          https://developers.google.com/maps/legacy e rode este modo de novo."
-      fi
-    fi
   done
   CHAVES=$(gcloud services api-keys list --format='value(displayName)' 2>/dev/null || true)
   if grep -qx "FRETOGO homologação - servidor" <<<"$CHAVES"; then ok "chave do servidor"; else
-    falta "chave do servidor (só Geocoding, Directions e Distance Matrix)"
+    falta "chave do servidor (só Routes API e Geocoding)"
     fazer gcloud services api-keys create --display-name="FRETOGO homologação - servidor" \
-      --api-target=service=geocoding-backend.googleapis.com --api-target=service=directions-backend.googleapis.com \
-      --api-target=service=distance-matrix-backend.googleapis.com
+      --api-target=service=routes.googleapis.com --api-target=service=geocoding-backend.googleapis.com
   fi
   if grep -qx "FRETOGO homologação - navegador" <<<"$CHAVES"; then ok "chave do navegador"; else
-    falta "chave do navegador (só o domínio do preview)"
+    falta "chave do navegador (só o domínio do preview; Maps JavaScript e Geocoding)"
     fazer gcloud services api-keys create --display-name="FRETOGO homologação - navegador" \
       --allowed-referrers="https://${DOMINIO_PREVIEW}/*" \
-      --api-target=service=maps-backend.googleapis.com --api-target=service=places-backend.googleapis.com \
-      --api-target=service=geocoding-backend.googleapis.com --api-target=service=directions-backend.googleapis.com
+      --api-target=service=maps-backend.googleapis.com --api-target=service=geocoding-backend.googleapis.com
   fi
   echo
   if [[ $APLICAR -eq 0 ]]; then echo "Simulação: nada foi alterado. Para criar: bash homologacao-gcloud.sh --chaves-maps --aplicar"; exit 0; fi
   echo "== Para ver cada chave (copie só para o destino indicado):"
   echo "  gcloud services api-keys list --format='table(displayName,name)'"
   echo "  gcloud services api-keys get-key-string <name da chave>"
-  echo "  servidor  → GitHub, aba Secrets: GOOGLE_MAPS_API_KEY_HOMOLOGACAO (não colar no chat)"
-  echo "  navegador → pode colar no chat (ela vai dentro do site e só funciona no domínio do preview)"
+  echo "  servidor  → GitHub, Settings > Secrets and variables > Actions: GOOGLE_MAPS_API_KEY_HOMOLOGACAO (não colar no chat)"
+  echo "  navegador → pode colar no chat: vai dentro do site e só funciona no domínio do preview"
   exit 0
 fi
 
