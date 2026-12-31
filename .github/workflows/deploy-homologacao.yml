@@ -14,8 +14,13 @@
 # - Arquivos temporários são apagados num passo que roda mesmo se o deploy falhar.
 #
 # Pré-requisitos (responsável):
-# - Segredo FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO: JSON da conta de serviço DO
-#   PROJETO DE HOMOLOGAÇÃO (o project_id é conferido).
+# - Acesso ao Google Cloud, um dos dois:
+#   a) Preferido, sem chave guardada (Workload Identity Federation): variáveis
+#      FIREBASE_WIF_PROVIDER (projects/<número>/locations/global/workloadIdentityPools/<pool>/providers/<provedor>)
+#      e FIREBASE_CONTA_DEPLOY_HOMOLOGACAO (e-mail da conta de publicação do projeto).
+#   b) Alternativa: segredo FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO com o JSON da
+#      conta de serviço DO PROJETO DE HOMOLOGAÇÃO (o project_id é conferido).
+#   Nos dois casos a conta firebase-adminsdk é recusada.
 # - Segredo APP_SECRET_HOMOLOGACAO: texto aleatório de 32+ caracteres,
 #   diferente do de produção (as Functions assinam a cotação do frete com ele).
 # - Variável FIREBASE_PROJETO_HOMOLOGACAO: id do projeto de homologação.
@@ -62,11 +67,17 @@ jobs:
     runs-on: ubuntu-latest
     environment: homologacao
     timeout-minutes: 40
+    permissions:
+      contents: read
+      # Só para a autenticação federada (token OIDC do GitHub); não dá escrita no repositório.
+      id-token: write
     env:
       PROJETO: ${{ vars.FIREBASE_PROJETO_HOMOLOGACAO }}
       ALVO: ${{ inputs.alvo }}
       CONFIRMACAO: ${{ inputs.confirmacao }}
       PERMITIR_EXCLUSAO: ${{ inputs.permitir_exclusao }}
+      PROVEDOR: ${{ vars.FIREBASE_WIF_PROVIDER }}
+      CONTA_DEPLOY: ${{ vars.FIREBASE_CONTA_DEPLOY_HOMOLOGACAO }}
       TRAVA: ${{ github.workspace }}/_controle/.github/scripts/homologacao.mjs
       APP: ${{ github.workspace }}/app/fretemax-projeto-final
     steps:
@@ -93,6 +104,20 @@ jobs:
           node "$TRAVA" projeto
           node "$TRAVA" indices "$APP"
 
+      - name: Escolher o acesso ao Google Cloud
+        id: acesso
+        run: node "$TRAVA" acesso
+
+      - name: Autenticação federada (sem chave guardada)
+        id: federada
+        if: steps.acesso.outputs.metodo == 'federacao'
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_CONTA_DEPLOY_HOMOLOGACAO }}
+          create_credentials_file: true
+          export_environment_variables: false
+
       - name: Firebase CLI (mesma linha de versão da produção)
         # O deploy.yml de produção instala a versão mais nova (16.x desde 16/12/2026).
         # Aqui ela fica fixa; atualizar de propósito, conferindo as mensagens usadas abaixo.
@@ -105,19 +130,25 @@ jobs:
 
       - name: Credenciais temporárias (conferidas, sem imprimir)
         env:
+          METODO: ${{ steps.acesso.outputs.metodo }}
+          ARQ_FEDERADA: ${{ steps.federada.outputs.credentials_file_path }}
           CONTA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO }}
           APP_SECRET_H: ${{ secrets.APP_SECRET_HOMOLOGACAO }}
         run: |
           umask 077
-          node "$TRAVA" credencial "$RUNNER_TEMP/fg-conta.json"
+          if [[ "$METODO" == "federacao" ]]; then
+            node "$TRAVA" federada "$ARQ_FEDERADA"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$ARQ_FEDERADA" >> "$GITHUB_ENV"
+          else
+            node "$TRAVA" credencial "$RUNNER_TEMP/fg-conta.json"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/fg-conta.json" >> "$GITHUB_ENV"
+          fi
           if [[ "$ALVO" == *functions* ]]; then
             node "$TRAVA" appsecret "$APP/functions/.env.$PROJETO"
           fi
 
       - name: Conferir que nenhuma Function será apagada
         if: contains(inputs.alvo, 'functions')
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/fg-conta.json
         working-directory: app/fretemax-projeto-final
         run: |
           # Functions do código da branch (carrega o index.js sem chamar nada).
@@ -130,8 +161,6 @@ jobs:
           node "$TRAVA" exclusoes "$RUNNER_TEMP/fg-publicadas.json" "$RUNNER_TEMP/fg-codigo.json"
 
       - name: Publicar
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/fg-conta.json
         working-directory: app/fretemax-projeto-final
         run: |
           # O firebase.json não declara índices (em produção eles ficam no painel). Uma cópia
@@ -166,8 +195,6 @@ jobs:
 
       - name: Conferir que todas as Functions do código foram publicadas
         if: contains(inputs.alvo, 'functions')
-        env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/fg-conta.json
         working-directory: app/fretemax-projeto-final
         run: |
           firebase functions:list --json --project "$PROJETO" > "$RUNNER_TEMP/fg-publicadas.json"
@@ -179,4 +206,6 @@ jobs:
           rm -f "$RUNNER_TEMP/fg-conta.json" "$RUNNER_TEMP/fg-codigo.json" "$RUNNER_TEMP/fg-publicadas.json" "$RUNNER_TEMP/fg-deploy.log" \
                 "$APP/firebase.homologacao.tmp.json"
           if [[ -n "$PROJETO" ]]; then rm -f "$APP/functions/.env.$PROJETO"; fi
+          # Arquivo da federação (a action também o apaga no passo final dela).
+          if [[ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]]; then rm -f "$GOOGLE_APPLICATION_CREDENTIALS"; fi
           echo "Temporários apagados."

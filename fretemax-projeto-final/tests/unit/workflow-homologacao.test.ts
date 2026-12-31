@@ -73,6 +73,14 @@ describe('fluxo deploy-homologacao.yml: gatilho e permissões', () => {
     expect(texto).toMatch(/concurrency:\s*\n\s*group: deploy-homologacao\s*\n\s*cancel-in-progress: false/);
   });
 
+  it('o job só ganha id-token (federação); nenhuma permissão de escrita no repositório', () => {
+    const job = texto.slice(texto.indexOf('\njobs:'));
+    const bloco = job.slice(job.indexOf('    permissions:'), job.indexOf('    env:'));
+    const itens = [...bloco.matchAll(/^\s{6}([\w-]+):\s*(\w+)/gm)].map(m => `${m[1]}=${m[2]}`);
+    expect(itens.sort()).toEqual(['contents=read', 'id-token=write']);
+    expect(texto).not.toMatch(/:\s*write-all|contents:\s*write/);
+  });
+
   it('actions fixadas por commit (SHA), não por etiqueta móvel', () => {
     const usos = [...texto.matchAll(/uses:\s*(\S+)/g)].map(m => m[1]);
     expect(usos.length).toBeGreaterThan(0);
@@ -160,6 +168,103 @@ describe('fluxo deploy-homologacao.yml: publicação', () => {
     expect(texto).toContain("writeFileSync('firebase.homologacao.tmp.json'");
     expect(texto).toContain('--config firebase.homologacao.tmp.json');
     expect(texto).not.toMatch(/writeFileSync\('firebase\.json'/);
+  });
+});
+
+describe('fluxo deploy-homologacao.yml: acesso federado', () => {
+  it('a autenticação federada só roda quando a trava escolhe federação, pela action oficial', () => {
+    const passo = texto.slice(texto.indexOf('- name: Autenticação federada'), texto.indexOf('- name: Firebase CLI'));
+    expect(passo).toContain("if: steps.acesso.outputs.metodo == 'federacao'");
+    expect(passo).toMatch(/uses: google-github-actions\/auth@[0-9a-f]{40} # v2\./);
+    expect(passo).toContain('workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}');
+    expect(passo).toContain('service_account: ${{ vars.FIREBASE_CONTA_DEPLOY_HOMOLOGACAO }}');
+    expect(passo).toContain('export_environment_variables: false');
+    expect(texto.indexOf('node "$TRAVA" acesso')).toBeLessThan(texto.indexOf('- name: Autenticação federada'));
+    expect(texto.indexOf('node "$TRAVA" acesso')).toBeGreaterThan(texto.indexOf('node "$TRAVA" projeto'));
+  });
+
+  it('o arquivo federado é conferido antes de virar a credencial dos passos seguintes', () => {
+    const passo = texto.slice(texto.indexOf('- name: Credenciais temporárias'), texto.indexOf('- name: Conferir que nenhuma Function'));
+    expect(passo.indexOf('node "$TRAVA" federada')).toBeLessThan(passo.indexOf('GOOGLE_APPLICATION_CREDENTIALS=$ARQ_FEDERADA'));
+    expect(passo.indexOf('node "$TRAVA" credencial')).toBeLessThan(passo.indexOf('GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/fg-conta.json'));
+    // Nenhum passo aponta direto para um arquivo de credencial.
+    expect(texto).not.toMatch(/GOOGLE_APPLICATION_CREDENTIALS:\s*\$\{\{/);
+  });
+
+  it('a limpeza final apaga também a credencial em uso', () => {
+    const passo = texto.slice(texto.indexOf('- name: Apagar arquivos temporários (sempre)'));
+    expect(passo).toContain('rm -f "$GOOGLE_APPLICATION_CREDENTIALS"');
+  });
+});
+
+describe('travas: acesso federado', () => {
+  const PROV = 'projects/1019790136177/locations/global/workloadIdentityPools/github/providers/fretogo';
+  const CONTA = `deploy-homologacao@${PROJETO}.iam.gserviceaccount.com`;
+  const federada = (extra: Record<string, unknown> = {}) => JSON.stringify({
+    type: 'external_account',
+    audience: `//iam.googleapis.com/${PROV}`,
+    subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
+    token_url: 'https://sts.googleapis.com/v1/token',
+    service_account_impersonation_url: `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${CONTA}:generateAccessToken`,
+    credential_source: { url: 'https://exemplo.test/token', headers: { Authorization: 'Bearer tokensecretodogithub' } },
+    ...extra,
+  });
+
+  it('nenhuma variável = chave JSON; as duas = federação; só uma = erro', () => {
+    expect(t.escolherAcesso('', '', PROJETO)).toBe('chave');
+    expect(t.escolherAcesso(undefined, undefined, PROJETO)).toBe('chave');
+    expect(t.escolherAcesso(PROV, CONTA, PROJETO)).toBe('federacao');
+    expect(() => t.escolherAcesso(PROV, '', PROJETO)).toThrow(/incompleta/);
+    expect(() => t.escolherAcesso('', CONTA, PROJETO)).toThrow(/incompleta/);
+  });
+
+  it('recusa provedor malformado e conta de outro projeto, de produção ou do Admin SDK', () => {
+    expect(() => t.escolherAcesso('projects/x/locations/global/workloadIdentityPools/a/providers/b', CONTA, PROJETO)).toThrow(/formato/);
+    expect(() => t.escolherAcesso(PROV, 'deploy@outro-projeto.iam.gserviceaccount.com', PROJETO)).toThrow(/deste projeto/);
+    expect(() => t.escolherAcesso(PROV, 'deploy@fretemax-4b257.iam.gserviceaccount.com', PROJETO)).toThrow(/deste projeto/);
+    expect(() => t.escolherAcesso(PROV, `firebase-adminsdk-ab12c@${PROJETO}.iam.gserviceaccount.com`, PROJETO)).toThrow(/firebase-adminsdk/);
+    expect(() => t.escolherAcesso(PROV, CONTA, 'fretemax-4b257')).toThrow(/produção/);
+  });
+
+  it('a chave JSON da firebase-adminsdk também é recusada', () => {
+    expect(() => t.conferirCredencial(credencial({ client_email: `firebase-adminsdk-ab12c@${PROJETO}.iam.gserviceaccount.com` }), PROJETO)).toThrow(/firebase-adminsdk/);
+  });
+
+  it('confere o arquivo federado: tipo, provedor, conta e ausência de chave', () => {
+    expect(t.conferirFederada(federada(), PROV, CONTA, PROJETO).type).toBe('external_account');
+    expect(() => t.conferirFederada(federada({ type: 'service_account' }), PROV, CONTA, PROJETO)).toThrow(/federada/);
+    expect(() => t.conferirFederada(federada({ audience: '//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/x/providers/y' }), PROV, CONTA, PROJETO)).toThrow(/outro provedor/);
+    expect(() => t.conferirFederada(federada({ service_account_impersonation_url: 'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/outra@fretemax-4b257.iam.gserviceaccount.com:generateAccessToken' }), PROV, CONTA, PROJETO)).toThrow(/conta de publicação/);
+    expect(() => t.conferirFederada(federada({ private_key: '-----BEGIN PRIVATE KEY-----' }), PROV, CONTA, PROJETO)).toThrow(/chave privada/);
+    expect(() => t.conferirFederada('{', PROV, CONTA, PROJETO)).toThrow(/JSON/);
+  });
+
+  it('linha de comando: grava o método na saída do passo e nunca imprime o token', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fg-wif-'));
+    try {
+      const saida = path.join(dir, 'saida');
+      const rodar = (args: string[], env: Record<string, string>) =>
+        spawnSync(process.execPath, [TRAVA, ...args], { env: { PATH: process.env.PATH ?? '', ...env }, encoding: 'utf8' });
+      let r = rodar(['acesso'], { PROJETO, PROVEDOR: PROV, CONTA_DEPLOY: CONTA, GITHUB_OUTPUT: saida });
+      expect(r.status).toBe(0);
+      expect(fs.readFileSync(saida, 'utf8')).toBe('metodo=federacao\n');
+      r = rodar(['acesso'], { PROJETO, GITHUB_OUTPUT: saida });
+      expect(r.status).toBe(0);
+      expect(fs.readFileSync(saida, 'utf8')).toBe('metodo=federacao\nmetodo=chave\n');
+      const arq = path.join(dir, 'cred.json');
+      fs.writeFileSync(arq, federada());
+      r = rodar(['federada', arq], { PROJETO, PROVEDOR: PROV, CONTA_DEPLOY: CONTA });
+      expect(r.status).toBe(0);
+      expect(r.stdout + r.stderr).not.toContain('tokensecretodogithub');
+      fs.writeFileSync(arq, federada({ audience: 'x' }));
+      r = rodar(['federada', arq], { PROJETO, PROVEDOR: PROV, CONTA_DEPLOY: CONTA });
+      expect(r.status).toBe(1);
+      expect(r.stdout + r.stderr).not.toContain('tokensecretodogithub');
+      r = rodar(['federada', path.join(dir, 'nao-existe.json')], { PROJETO, PROVEDOR: PROV, CONTA_DEPLOY: CONTA });
+      expect(r.status).toBe(1);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

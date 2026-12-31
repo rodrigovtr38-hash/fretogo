@@ -4,7 +4,7 @@
 // separado), para uma branch escolhida no botão não conseguir afrouxar as
 // travas. Nunca imprime segredo: só mensagens fixas.
 // Testes: fretemax-projeto-final/tests/unit/workflow-homologacao.test.ts.
-// Uso: node homologacao.mjs <projeto|credencial|appsecret|indices|exclusoes|publicadas> [args]
+// Uso: node homologacao.mjs <projeto|acesso|federada|credencial|appsecret|indices|exclusoes|publicadas> [args]
 // =========================================================
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +32,48 @@ export function validarConfirmacao(confirmacao, alvo) {
   return alvo;
 }
 
+// Provedor do Workload Identity Federation (formato do Google Cloud).
+const FORMATO_PROVEDOR = /^projects\/(\d{6,20})\/locations\/global\/workloadIdentityPools\/([a-z][a-z0-9-]{2,30}[a-z0-9])\/providers\/([a-z][a-z0-9-]{2,30}[a-z0-9])$/;
+
+/** A conta de publicação é do projeto e nunca a do Admin SDK. */
+export function conferirContaDeploy(email, projeto) {
+  validarProjeto(projeto);
+  if (typeof email !== 'string' || !email) falhar('Conta de publicação ausente.');
+  const m = email.match(/^([a-z][a-z0-9-]{4,28}[a-z0-9])@([a-z0-9-]+)\.iam\.gserviceaccount\.com$/);
+  if (!m) falhar('Conta de publicação em formato inválido.');
+  if (m[2] !== projeto) falhar('A conta de publicação não é deste projeto.');
+  if (m[1].startsWith('firebase-adminsdk')) falhar('Use uma conta só de publicação, não a firebase-adminsdk.');
+  return email;
+}
+
+/**
+ * Escolhe o acesso: federação (sem chave guardada) quando as duas variáveis
+ * existem; chave JSON quando nenhuma existe; metade configurada é erro.
+ */
+export function escolherAcesso(provedor, conta, projeto) {
+  validarProjeto(projeto);
+  const temProvedor = typeof provedor === 'string' && provedor.length > 0;
+  const temConta = typeof conta === 'string' && conta.length > 0;
+  if (!temProvedor && !temConta) return 'chave';
+  if (!temProvedor || !temConta) falhar('Federação incompleta: defina FIREBASE_WIF_PROVIDER e FIREBASE_CONTA_DEPLOY_HOMOLOGACAO juntas.');
+  if (!FORMATO_PROVEDOR.test(provedor)) falhar('FIREBASE_WIF_PROVIDER em formato inválido.');
+  conferirContaDeploy(conta, projeto);
+  return 'federacao';
+}
+
+/** Confere o arquivo gerado pela autenticação federada, sem devolver valores. */
+export function conferirFederada(textoJson, provedor, conta, projeto) {
+  if (escolherAcesso(provedor, conta, projeto) !== 'federacao') falhar('Federação não configurada.');
+  let c;
+  try { c = JSON.parse(textoJson); } catch { falhar('O arquivo da federação não é um JSON válido.'); }
+  if (!c || c.type !== 'external_account') falhar('O arquivo não é de credencial federada.');
+  if (c.audience !== `//iam.googleapis.com/${provedor}`) falhar('A credencial federada é de outro provedor.');
+  const url = `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${conta}:generateAccessToken`;
+  if (c.service_account_impersonation_url !== url) falhar('A credencial federada não usa a conta de publicação deste projeto.');
+  if (c.private_key) falhar('A credencial federada não pode ter chave privada.');
+  return c;
+}
+
 /** Confere a conta de serviço sem devolver nenhum valor secreto. */
 export function conferirCredencial(textoJson, projeto) {
   validarProjeto(projeto);
@@ -43,6 +85,7 @@ export function conferirCredencial(textoJson, projeto) {
   if (PROJETOS_PROIBIDOS.includes(c.project_id)) falhar('A credencial é do projeto de produção.');
   if (c.project_id !== projeto) falhar('A credencial é de outro projeto (project_id diferente da variável).');
   if (typeof c.client_email !== 'string' || !c.client_email.endsWith(`@${projeto}.iam.gserviceaccount.com`)) falhar('O e-mail da conta de serviço não é deste projeto.');
+  if (c.client_email.startsWith('firebase-adminsdk')) falhar('Use uma conta só de publicação, não a firebase-adminsdk.');
   return c;
 }
 
@@ -120,6 +163,19 @@ function principal(argv, env) {
       validarConfirmacao(env.CONFIRMACAO, env.ALVO);
       validarProjeto(env.PROJETO);
       return 'Projeto e confirmação conferidos.';
+    case 'acesso': {
+      const metodo = escolherAcesso(env.PROVEDOR, env.CONTA_DEPLOY, env.PROJETO);
+      if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, `metodo=${metodo}\n`);
+      return metodo === 'federacao'
+        ? 'Acesso por federação (sem chave guardada).'
+        : 'Acesso por chave JSON (FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO).';
+    }
+    case 'federada': {
+      const arquivo = args[0];
+      if (!arquivo || !fs.existsSync(arquivo)) falhar('Arquivo da credencial federada não encontrado.');
+      conferirFederada(fs.readFileSync(arquivo, 'utf8'), env.PROVEDOR, env.CONTA_DEPLOY, env.PROJETO);
+      return 'Credencial federada conferida (provedor e conta deste projeto).';
+    }
     case 'credencial': {
       const destino = args[0];
       if (!destino) falhar('Informe o arquivo de destino.');
