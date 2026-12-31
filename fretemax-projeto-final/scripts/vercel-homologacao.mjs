@@ -34,6 +34,7 @@ const PRODUCAO = 'fretemax-4b257';
 const APLICAR = process.argv.includes('--aplicar');
 // Só os bloqueios (sem a configuração web): a branch para de herdar segredos de produção.
 const SO_BLOQUEIO = process.argv.includes('--so-bloqueio');
+const SO_MAPS = process.argv.includes('--so-maps');
 export const BRANCH_HOMOLOGACAO = 'claude/homologacao';
 export const BLOQUEIO = 'BLOQUEADO-ATE-CADASTRO-DA-HOMOLOGACAO';
 const TOKEN = process.env.VERCEL_TOKEN || 'injetado-pelo-proxy';
@@ -58,6 +59,17 @@ export function configuracaoPreview(env) {
   if (!/^[A-Za-z0-9_-]{80,100}$/.test(v.VITE_FIREBASE_VAPID_KEY || '')) problemas.push('HML_VITE_FIREBASE_VAPID_KEY ausente ou fora do formato.');
   if (Object.values(v).some(x => typeof x === 'string' && x.includes(PRODUCAO))) problemas.push('Algum valor aponta para o projeto de produção.');
   return { valores: v, problemas };
+}
+
+/**
+ * Chave do Maps do navegador, da homologação (opcional, modo --so-maps). Em
+ * produção ela é VITE_GOOGLE_MAPS_KEY só de Production; o preview da branch
+ * não recebe nada sem este passo. Deve ser restrita no Google ao domínio do preview.
+ */
+export function configuracaoMaps(env) {
+  const chave = env.HML_VITE_GOOGLE_MAPS_KEY;
+  const problemas = /^AIza[0-9A-Za-z_-]{35}$/.test(chave || '') ? [] : ['HML_VITE_GOOGLE_MAPS_KEY ausente ou fora do formato (AIza...).'];
+  return { valores: { VITE_GOOGLE_MAPS_KEY: chave }, problemas };
 }
 
 /** Variáveis gerais de Preview (sem branch): a branch de homologação as herda se não tiver a sua. */
@@ -111,9 +123,9 @@ async function principal() {
   const projeto = await chamar('GET', `/v9/projects/${encodeURIComponent(PROJETO_VERCEL)}`);
   console.log(`Projeto Vercel: ${projeto.name} (raiz ${projeto.rootDirectory}, produção na branch ${projeto.link?.productionBranch})`);
   const { envs } = await chamar('GET', `/v10/projects/${projeto.id}/env`);
-  const { valores, problemas } = configuracaoPreview(process.env);
+  const { valores, problemas } = SO_MAPS ? configuracaoMaps(process.env) : configuracaoPreview(process.env);
   const plano = planoDaBranch(envs, valores);
-  const criar = SO_BLOQUEIO ? plano.criar.filter(c => c.origem === 'bloqueio') : plano.criar;
+  const criar = SO_BLOQUEIO ? plano.criar.filter(c => c.origem === 'bloqueio') : SO_MAPS ? plano.criar.filter(c => c.origem === 'config') : plano.criar;
   const { jaTem } = plano;
   if (SO_BLOQUEIO) console.log('\nModo só bloqueio: a configuração web entra depois, com os valores do console.');
 
@@ -135,7 +147,7 @@ async function principal() {
     console.log(`   ok: ${c.key}`);
   }
   const depois = (await chamar('GET', `/v10/projects/${projeto.id}/env`)).envs;
-  const erros = conferir(envs, depois, BRANCH_HOMOLOGACAO, SO_BLOQUEIO ? criar.map(c => c.key) : null);
+  const erros = conferir(envs, depois, BRANCH_HOMOLOGACAO, SO_BLOQUEIO || SO_MAPS ? criar.map(c => c.key) : null);
   if (erros.length) { console.log(`ERRO na conferência: ${erros.join('; ')}`); process.exitCode = 1; return; }
   console.log('\nConferido: nenhuma variável existente mudou e a branch não herda segredo de produção. Abra um preview novo da branch.');
 }
