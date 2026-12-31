@@ -141,6 +141,29 @@ bash homologacao-gcloud.sh --aplicar  # cria o que falta (não apaga nada)
 ```
 O script confere o número do projeto (`1019790136177`) e recusa qualquer outro; mostra faturamento, região do Storage e quantos alertas de orçamento existem; liga as APIs da publicação; cria a conta de publicação, a federação e a conta da `api/`; não cria chave da conta de publicação; no fim imprime os 3 valores das variáveis do GitHub. Se a conta `fretogo-homologacao@appspot.gserviceaccount.com` não existir, ele avisa e mostra `gcloud app create --region=southamerica-east1` (cria o App Engine sem instância e sem custo, só para nascer a conta que executa as Functions v1); não roda sozinho. Testado com um `gcloud` simulado (`tests/unit/homologacao-gcloud.test.ts`, 6): a simulação não altera nada e `--aplicar` nunca apaga, troca política ou cria chave.
 
+### Google Maps na homologação (achado de 31/12/2026)
+- O que o código usa:
+  - **servidor** (cotação de frete): Distance Matrix e Directions, mais Geocoding;
+  - **navegador**: Maps JS, Autocomplete do Places (`/cliente`), Directions (mapa do cliente) e Geocoder (cidade do cadastro, endereço do contrato).
+- Sem `GOOGLE_MAPS_API_KEY`, a cotação falha fechada. Ou seja, **o ciclo de Fretes não passa da publicação** na homologação. Serviços não depende do Maps no servidor.
+- Directions, Distance Matrix e Places (antigo) são **legados desde 01/03/2025**. Projetos que já os usavam continuam; projeto novo normalmente só liga depois de um formulário do Google ([página oficial](https://developers.google.com/maps/legacy)). A alternativa definitiva é migrar para o Routes API e o Places (New). Isso muda o caminho do preço do frete em produção, então fica para uma etapa própria, com aprovação.
+- Preparado:
+  - segredo opcional `GOOGLE_MAPS_API_KEY_HOMOLOGACAO` no fluxo (vai só para o `.env` temporário das Functions);
+  - `--so-maps` no script da Vercel (cria só `VITE_GOOGLE_MAPS_KEY` na branch);
+  - `--chaves-maps` no script do Cloud Shell (liga as APIs, tenta as legadas e cria as duas chaves restritas).
+- Produção: o `deploy.yml` não entrega `GOOGLE_MAPS_API_KEY`, `APP_SECRET` nem `GEMINI_API_KEY` às Functions, e não há `.env` no repositório. De onde a produção tira esses valores **não foi conferido** (sem acesso ao projeto).
+
+### Credencial da `api/` na Vercel
+- Sem chave seria possível pela federação da Vercel (OIDC) com o Google, mas exige mudar a inicialização do `firebase-admin` na `api/`, que atende o Mercado Pago em produção. Fica como proposta.
+- Para a homologação: chave JSON **só** da `vercel-api-homologacao` (papel `roles/datastore.user`), cadastrada só no Preview da branch `claude/homologacao`.
+- Em 31/12/2026 a variável da branch **ainda é o bloqueio** (conferido sem exibir o valor).
+
+### O merge do #61 e a Vercel (medido)
+- O merge recompila a produção na Vercel. Para medir o efeito, compilei a `main` e a `main` + #61 com as mesmas variáveis: a saída é **idêntica byte a byte** (29 arquivos, inclusive `sw.js` e manifesto).
+- O site e os aplicativos instalados recebem os mesmos arquivos, sem aviso de versão nova.
+- Ponto de retorno: o deploy de produção atual (`dpl_HcgwEBdG43WeucBrfv4HsKGSiKK1`, commit 8e691db), por "Promote" ou "Instant Rollback" no painel.
+- Evitar até a recompilação exigiria mudar uma configuração do projeto de produção ("Ignored Build Step"). Não foi feito.
+
 ### Passo a passo no Cloud Shell, com o resultado esperado
 Estado em 31/12/2026: o script **ainda não foi executado** (nenhuma conta, federação ou API criada por ele). Esta sessão não tem acesso ao Google Cloud nem às variáveis do GitHub: cada resultado abaixo é conferido pelo que o responsável vê na tela.
 

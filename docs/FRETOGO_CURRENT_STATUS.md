@@ -2,6 +2,28 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, auditoria antes da primeira publicação
+- Acessos desta sessão:
+  - GitHub: lê PRs e CI; não lê nem cadastra variáveis e não dispara fluxo (403).
+  - Vercel: o token vale para o projeto.
+  - Google Cloud e Firebase: **sem conta**.
+  - O que o responsável informou ter feito no Google Cloud e no GitHub **não pôde ser conferido**. A primeira execução de "Deploy homologação" é a prova.
+- Vercel, conferido sem exibir valores:
+  - Production intacta, com 14 variáveis, e nada mudou desde a fotografia;
+  - na branch: configuração web toda da homologação e 5 bloqueios;
+  - `FIREBASE_ADMIN_CREDENTIAL` ainda é o bloqueio.
+- #61: a recompilação da produção que o merge provoca dá **saída idêntica byte a byte**. Nenhum arquivo dele dispara o deploy das Functions.
+- Achado:
+  - a cotação de frete precisa do Maps no servidor, com APIs legadas que um projeto novo só liga por formulário;
+  - preparados o segredo opcional `GOOGLE_MAPS_API_KEY_HOMOLOGACAO`, o `--so-maps` (Vercel) e o `--chaves-maps` (Cloud Shell).
+- Fretes conferido no código: 15% pesados e 20% leves, sobre bruto menos pedágio; valor mínimo de 85% da referência própria; 7 categorias; nenhuma comparação com o piso da ANTT (CM9 pendente).
+- Testes: 66 do fluxo e dos scripts; `actionlint` e `shellcheck` sem problemas.
+- **Próximo passo exato:**
+  1. Merge do #61, com autorização.
+  2. "Deploy homologação" com alvo `firestore`.
+  3. Depois, `functions,firestore`.
+  4. Em paralelo: chave da `api/` na Vercel e chaves do Maps.
+
 ## Última atualização: 31/12/2026, roteiro do Cloud Shell (script ainda não executado)
 - O script `scripts/homologacao-gcloud.sh` **não foi executado** ainda. Nada existe no Google Cloud por causa dele.
 - Passo a passo com o resultado esperado de cada etapa: `preparacao-homologacao.md`, seção 3 ("Passo a passo no Cloud Shell").
