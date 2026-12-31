@@ -23,6 +23,8 @@
 #   Nos dois casos a conta firebase-adminsdk é recusada.
 # - Segredo APP_SECRET_HOMOLOGACAO: texto aleatório de 32+ caracteres,
 #   diferente do de produção (as Functions assinam a cotação do frete com ele).
+# - Opcional: segredo GOOGLE_MAPS_API_KEY_HOMOLOGACAO (chave do projeto de homologação,
+#   restrita às APIs de rota e geocodificação). Sem ela, a cotação de frete falha fechada.
 # - Variável FIREBASE_PROJETO_HOMOLOGACAO: id do projeto de homologação.
 # - Opcional: no ambiente "homologacao" (Settings → Environments), exigir
 #   aprovação de uma pessoa antes de cada execução.
@@ -134,6 +136,7 @@ jobs:
           ARQ_FEDERADA: ${{ steps.federada.outputs.credentials_file_path }}
           CONTA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO }}
           APP_SECRET_H: ${{ secrets.APP_SECRET_HOMOLOGACAO }}
+          MAPS_H: ${{ secrets.GOOGLE_MAPS_API_KEY_HOMOLOGACAO }}
         run: |
           umask 077
           if [[ "$METODO" == "federacao" ]]; then

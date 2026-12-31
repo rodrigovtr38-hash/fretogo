@@ -96,6 +96,16 @@ export function conferirAppSecret(valor) {
   return valor;
 }
 
+/**
+ * Chave do Maps das Functions de homologação (opcional). Sem ela, a cotação de
+ * frete falha fechada, como já faz o código. Formato de chave de API do Google.
+ */
+export function conferirChaveMaps(valor) {
+  if (valor === undefined || valor === null || valor === '') return null;
+  if (typeof valor !== 'string' || !/^AIza[0-9A-Za-z_-]{35}$/.test(valor)) falhar('GOOGLE_MAPS_API_KEY_HOMOLOGACAO em formato inválido.');
+  return valor;
+}
+
 /** Firestore no alvo exige regras e índices válidos na branch escolhida. */
 export function conferirIndices(alvo, raizApp) {
   if (!alvo.includes('firestore')) return { necessario: false };
@@ -189,8 +199,11 @@ function principal(argv, env) {
       const destino = args[0];
       if (!destino) falhar('Informe o arquivo de destino.');
       const v = conferirAppSecret(env.APP_SECRET_H);
-      fs.writeFileSync(destino, `APP_SECRET=${v}\n`, { mode: 0o600 });
-      return 'APP_SECRET conferido e gravado no .env deste projeto.';
+      const maps = conferirChaveMaps(env.MAPS_H);
+      fs.writeFileSync(destino, `APP_SECRET=${v}\n${maps ? `GOOGLE_MAPS_API_KEY=${maps}\n` : ''}`, { mode: 0o600 });
+      return maps
+        ? 'APP_SECRET e chave do Maps conferidos e gravados no .env deste projeto.'
+        : 'APP_SECRET conferido e gravado no .env deste projeto (sem chave do Maps: a cotação de frete fica indisponível na homologação).';
     }
     case 'indices': {
       const r = conferirIndices(env.ALVO, args[0] || '.');
