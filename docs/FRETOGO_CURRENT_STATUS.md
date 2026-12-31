@@ -2,7 +2,13 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 30/12/2026, UX-4c
+## Última atualização: 31/12/2026, conferência da homologação (projeto `fretogo-homologacao` criado)
+- Feito: branch `claude/homologacao` (última etapa + `main`, Functions em Node 22); trava de Node 22; `deploy.yml` de produção com filtro de caminhos (só publica quando mudam `functions/**` ou `firebase.json`), no #61; homologação com `firebase-tools` 16.0.1 fixo; `scripts/vercel-homologacao.mjs` (separação do Preview, simulação); auditoria do `deploy.yml` com proposta; documento de preparação corrigido com o que falta cadastrar.
+- Testes: 666 unitários, 87 regras, 59 Functions, 194 integração; `actionlint` sem problemas.
+- Pendências do responsável: Firebase (Blaze com alerta, Firestore, Storage, login Google e domínio do preview, app web, VAPID, conta de serviço de publicação); GitHub (2 segredos e 1 variável); autorizar o merge do #61 e a separação do Preview na Vercel; decidir o acesso dos testes automáticos ao preview; autorizar a correção do nome do segredo do webhook em produção.
+- **Próximo passo exato:** o responsável cadastra Firebase e GitHub e autoriza o #61; depois do merge, confere-se que o deploy de produção não rodou, e o responsável roda "Deploy homologação" na `claude/homologacao` com `functions,firestore`.
+
+## 30/12/2026, UX-4c
 
 **UX-4c, perfil pessoal e locomoção (30/12/2026)**: branch `claude/ux-4c-perfil-pessoal` (base: ADMIN-2b, #59).
 - Locomoção do ajudante com várias opções (carro, moto, bicicleta, ônibus, aplicativo, a pé, "só se a empresa levar"); o servidor deriva o campo antigo `transporte`, então candidatura, contrato e Torre não mudaram, e os perfis antigos continuam válidos.
