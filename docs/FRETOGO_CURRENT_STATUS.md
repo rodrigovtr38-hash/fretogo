@@ -2,11 +2,11 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 31/12/2026, homologação (projeto `fretogo-homologacao` criado)
-- Feito: branch **`claude/homologacao`** (última etapa + `main`, para trazer as Functions em Node 22; o Node 20 foi desativado em 30/10/2026); trava do fluxo recusa Node abaixo de 22; `scripts/vercel-homologacao.mjs` (separa o Preview da Vercel, simulação por padrão); achados de produção registrados em `docs/preparacao-homologacao.md`, seção 4.
-- Testes na `claude/homologacao`: type-check sem erro novo, build, 662 unitários, 87 regras, 59 Functions, 194 integração.
-- Pendências do responsável: plano Blaze com alerta de orçamento; no console, Firestore, Storage, login Google, app web e chave VAPID; conta de serviço de deploy com os papéis da seção 4; segredos e variável no GitHub; autorizar o merge do #61 e a separação do Preview na Vercel.
-- **Próximo passo exato:** com o #61 na `main` e os segredos cadastrados, o responsável roda "Deploy homologação" na branch `claude/homologacao` com `functions,firestore`; depois eu aplico a separação do Preview e abro o preview da `claude/homologacao`.
+## Última atualização: 31/12/2026, conferência da homologação (projeto `fretogo-homologacao` criado)
+- Feito: branch `claude/homologacao` (última etapa + `main`, Functions em Node 22); trava de Node 22; `deploy.yml` de produção com filtro de caminhos (só publica quando mudam `functions/**` ou `firebase.json`), no #61; homologação com `firebase-tools` 16.0.1 fixo; `scripts/vercel-homologacao.mjs` (separação do Preview, simulação); auditoria do `deploy.yml` com proposta; documento de preparação corrigido com o que falta cadastrar.
+- Testes: 666 unitários, 87 regras, 59 Functions, 194 integração; `actionlint` sem problemas.
+- Pendências do responsável: Firebase (Blaze com alerta, Firestore, Storage, login Google e domínio do preview, app web, VAPID, conta de serviço de publicação); GitHub (2 segredos e 1 variável); autorizar o merge do #61 e a separação do Preview na Vercel; decidir o acesso dos testes automáticos ao preview; autorizar a correção do nome do segredo do webhook em produção.
+- **Próximo passo exato:** o responsável cadastra Firebase e GitHub e autoriza o #61; depois do merge, confere-se que o deploy de produção não rodou, e o responsável roda "Deploy homologação" na `claude/homologacao` com `functions,firestore`.
 
 ## 30/12/2026, UX-4c
 
