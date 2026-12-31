@@ -80,7 +80,16 @@ for papel in roles/firebase.admin roles/artifactregistry.admin roles/cloudschedu
 done
 # "Usuário da conta de serviço" só nas contas que executam as Functions v1 e o build.
 for alvo in "${PROJETO}@appspot.gserviceaccount.com" "${NUMERO}-compute@developer.gserviceaccount.com"; do
-  if ! existe "$alvo"; then echo "  [aviso] $alvo ainda não existe (aparece ao ligar as APIs). Rode de novo depois."; continue; fi
+  if ! existe "$alvo"; then
+    falta "$alvo não existe"
+    if [[ "$alvo" == *appspot* ]]; then
+      echo "          As Functions v1 rodam com esta conta. Ela nasce com o App Engine (sem custo e sem"
+      echo "          instância). Decida e rode: gcloud app create --region=southamerica-east1"
+    else
+      echo "          Aparece ao ligar a API do Compute/Cloud Build. Rode este script de novo depois."
+    fi
+    continue
+  fi
   P=$(gcloud iam service-accounts get-iam-policy "$alvo" --format=json)
   if python3 -c 'import json,sys;p=json.loads(sys.argv[1]);sys.exit(0 if any(b["role"]=="roles/iam.serviceAccountUser" and sys.argv[2] in b["members"] for b in p.get("bindings",[])) else 1)' "$P" "serviceAccount:$CONTA_DEPLOY"; then
     ok "Usuário da conta de serviço em $alvo"
