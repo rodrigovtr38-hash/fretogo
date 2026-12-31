@@ -57,6 +57,64 @@ Defeitos encontrados no próprio roteiro e corrigidos antes deste resultado:
 - **Termos:** o teste "cadastro sem aceitar os termos" só vale no primeiro cadastro (o servidor exige o aceite só ali). Ganhou uma conta própria, que nunca conclui o cadastro.
 - **Vaga:** o teste "ajudante não publica vaga da empresa" era recusado por dado incompleto, o que não prova a permissão. Agora manda uma vaga completa, e a recusa é `PERMISSION_DENIED`.
 
+## Fase B, 2026-12-31 23:06 UTC: 47 aprovadas, 0 reprovadas, 1 bloqueada
+Os cinco logins também passaram (fora da tabela).
+
+| Ciclo | Verificação | Situação | Evidência |
+|---|---|---|---|
+| Torre | conta da Torre com permissão admin | aprovado | admin: true |
+| Torre | painel do servidor | aprovado | ok |
+| Torre | fila de verificações | aprovado | HTTP 200, 0 pendente(s) |
+| Segurança | empresa não decide verificação | aprovado | PERMISSION_DENIED: Ação restrita à Torre. |
+| Transportador | Torre aprova o cadastro com veículo | aprovado | status aprovado (Este cadastro não está aguardando análise.) |
+| Ajudante | atualizar disponibilidade (dia inteiro) | aprovado | ok |
+| Ajudante | empresa publica vaga de ajudante | aprovado | ok |
+| Segurança | motorista sem veículo não se candidata a vaga de ajudante | aprovado | FAILED_PRECONDITION: Faça o cadastro de prestador para encontrar serviços. |
+| Ajudante | candidatura | aprovado | ok |
+| Ajudante | empresa seleciona (gera o contrato v1) | aprovado | ok |
+| Ajudante | contrato em PDF gerado | aprovado | versão 1, hash 049f45613dd8 |
+| Segurança | assinatura com hash diferente é recusada | aprovado | FAILED_PRECONDITION: Esta não é a versão em assinatura. Abra o contrato de novo. |
+| Ajudante | empresa assina | aprovado | ok |
+| Ajudante | ajudante assina (contrato confirmado) | aprovado | ok |
+| Ajudante | empresa marca o ponto de chegada | aprovado | ok |
+| Ajudante | empresa gera o PIN do dia | aprovado | PIN gerado (não registrado no relatório) |
+| Segurança | entrada longe do local é recusada | aprovado | FAILED_PRECONDITION: Você está a 11,2 km do local do serviço. A entrada só é registrada a até 300 m. |
+| Segurança | saída sem entrada é recusada | aprovado | FAILED_PRECONDITION: Registre a entrada antes da saída. |
+| Segurança | PIN errado é recusado | aprovado | FAILED_PRECONDITION: PIN incorreto. Restam 4 tentativa(s). |
+| Ajudante | entrada com foto, GPS e PIN | aprovado | ok |
+| Segurança | entrada repetida é recusada | aprovado | FAILED_PRECONDITION: A entrada de hoje já foi registrada. |
+| Ajudante | saída com GPS | aprovado | ok |
+| Ajudante | empresa conclui | aprovado | ok |
+| Ajudante | ajudante avalia a empresa | aprovado | ok |
+| Ajudante | empresa avalia o ajudante | aprovado | ok |
+| Financeiro | extrato do ajudante (só o valor dele) | aprovado | {"disponivel":true,"diariaCentavos":15000,"diasPrevistos":1,"diasCompletos":1,"previstoProfissionalCentavos":15000,"realizadoProfissionalCentavos":15000,"situacaoPagamento":"sem_cobranca","aviso":"Valores previstos. Nesta fase o FRETOGO não cobra nem paga: o p… |
+| Financeiro | extrato da empresa (taxa proposta, cobrança desligada) | aprovado | {"disponivel":true,"diariaCentavos":15000,"diasPrevistos":1,"diasCompletos":1,"previstoProfissionalCentavos":15000,"realizadoProfissionalCentavos":15000,"situacaoPagamento":"sem_cobranca","aviso":"Valores previstos. Nesta fase o FRETOGO não cobra nem paga: o p… |
+| Motorista sem veículo | empresa publica vaga de motorista (2027-01-05) | aprovado | ok |
+| Segurança | ajudante não se candidata a vaga de motorista | aprovado | FAILED_PRECONDITION: Faça o cadastro de motorista para dirigir veículo de empresa. |
+| Segurança | agenda recusa candidatura que choca com contrato confirmado | aprovado | FAILED_PRECONDITION: Você já tem um contrato confirmado em 05/01/2027 nesse horário ("Motorista de carreta (homologação 2026-12-31)", 06:00 às 18:00). Este serviço é das 06:00 às 18:00. |
+| Motorista sem veículo | empresa cancela a vaga que chocou | aprovado | ok |
+| Motorista sem veículo | empresa publica vaga de motorista (2027-01-08) | aprovado | ok |
+| Segurança | agenda recusa candidatura que choca com contrato confirmado | aprovado | FAILED_PRECONDITION: Você já tem um contrato confirmado em 08/01/2027 nesse horário ("Motorista de carreta (homologação 2026-12-31)", 06:00 às 18:00). Este serviço é das 06:00 às 18:00. |
+| Motorista sem veículo | empresa cancela a vaga que chocou | aprovado | ok |
+| Motorista sem veículo | empresa publica vaga de motorista (2027-01-11) | aprovado | ok |
+| Motorista sem veículo | candidatura (CNH E aprovada) | aprovado | ok |
+| Motorista sem veículo | empresa seleciona | aprovado | ok |
+| Motorista sem veículo | contrato em PDF gerado | aprovado | versão 1 |
+| Segurança | profissional não assina antes da empresa | aprovado | FAILED_PRECONDITION: A empresa ainda não assinou este contrato. |
+| Motorista sem veículo | empresa assina | aprovado | ok |
+| Motorista sem veículo | motorista assina (contrato confirmado) | aprovado | ok |
+| Financeiro | extrato do motorista sem veículo | aprovado | {"disponivel":false,"motivo":"Esta contratação não tem diária registrada no FRETOGO."} |
+| Fretes | cotação, publicação, oferta, aceite, PIN, entrega | bloqueado | FAILED_PRECONDITION: Serviço de rotas indisponível. Erro de configuração no servidor. |
+
+Extrato do contrato concluído (ajudante), pelos dois lados:
+- **Profissional:** diária e total de R$ 150,00; `situacaoPagamento: sem_cobranca`; nenhum campo de taxa.
+- **Empresa:** a mesma diária; taxa `servicos-v1` em estado **proposta**, 15% (R$ 22,50), total de R$ 172,50, com o aviso "Taxa FRETOGO proposta, ainda não cobrada". Nada é cobrado nem pago.
+
+Defeitos encontrados no roteiro, corrigidos e repetidos (o servidor estava certo nos três):
+1. **Turno fora da disponibilidade:** a vaga de teste tinha turno de 24 h e o ajudante, disponibilidade das 06h às 18h. A recusa foi correta. O ajudante agora atualiza a disponibilidade pelo perfil.
+2. **Recusas pelo motivo errado:** três recusas passavam por falta de contrato. Agora a recusa só conta com a mensagem esperada (distância, PIN incorreto, entrada repetida).
+3. **Segunda rodada:** a agenda recusa, corretamente, uma vaga que choca com contrato confirmado. O roteiro confere essa recusa, cancela a vaga e tenta datas livres.
+
 ## Ainda não testado em ambiente real
 - **Telas no preview:** fechadas pela proteção da Vercel; é preciso um link "Share" de 24 h, gerado pelo responsável.
 - **Celular:** Android e iPhone.

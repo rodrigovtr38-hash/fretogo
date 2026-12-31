@@ -127,7 +127,7 @@ function relatorio(pasta) {
   return {
     itens,
     registrar(ciclo, verificacao, situacao, evidencia) {
-      itens.push({ ciclo, verificacao, situacao, evidencia: String(evidencia ?? '').slice(0, 300) });
+      itens.push({ ciclo, verificacao, situacao, evidencia: String(evidencia ?? '').slice(0, 1200) });
       const marca = situacao === 'aprovado' ? 'OK ' : situacao === 'bloqueado' ? 'BLQ' : 'ERR';
       console.log(`[${marca}] ${ciclo} | ${verificacao} | ${String(evidencia ?? '').slice(0, 140)}`);
     },
@@ -139,8 +139,8 @@ function relatorio(pasta) {
 }
 
 /** Espera recusa (permissão ou validação). */
-function esperarRecusa(rel, ciclo, verificacao, r, codigos) {
-  const ok = !r.ok && codigos.includes(r.codigo);
+function esperarRecusa(rel, ciclo, verificacao, r, codigos, motivo = null) {
+  const ok = !r.ok && codigos.includes(r.codigo) && (!motivo || motivo.test(r.mensagem || ''));
   rel.registrar(ciclo, verificacao, ok ? 'aprovado' : 'reprovado', r.ok ? 'foi aceito (devia recusar)' : `${r.codigo}: ${r.mensagem}`);
   return ok;
 }
@@ -302,7 +302,10 @@ async function faseB(pasta) {
   }
   esperarRecusa(rel, 'Segurança', 'empresa não decide verificação', await chamar('decidirVerificacao', { verificacaoId: 'qualquer', decisao: 'aprovada' }, c.empresa), ['PERMISSION_DENIED']);
   const transp = await chamar('decidirCadastroMotorista', { uid: c.transportador.uid, decisao: 'aprovado' }, c.torre);
-  rel.registrar('Transportador', 'Torre aprova o cadastro com veículo', transp.ok || /já/.test(transp.mensagem || '') ? 'aprovado' : 'reprovado', transp.ok ? 'aprovado' : `${transp.codigo}: ${transp.mensagem}`);
+  const cadTransp = await lerDoc(`motoristas_cadastros/${c.transportador.uid}`, c.transportador);
+  const statusTransp = cadTransp.corpo.fields?.status?.stringValue;
+  rel.registrar('Transportador', 'Torre aprova o cadastro com veículo', statusTransp === 'aprovado' ? 'aprovado' : 'reprovado',
+    transp.ok ? 'aprovado agora' : `status ${statusTransp} (${transp.mensagem})`);
 
   const usuarioEmpresa = await lerDoc(`usuarios/${c.empresa.uid}`, c.empresa);
   const organizacaoId = usuarioEmpresa.corpo.fields?.organizacoesIds?.arrayValue?.values?.[0]?.stringValue;
@@ -310,6 +313,12 @@ async function faseB(pasta) {
 
   // Serviços: ajudante, contrato de hoje (dia inteiro) para executar presença e conclusão.
   const hoje = hojeSP();
+  // O ajudante amplia a disponibilidade pelo próprio perfil (o contrato de teste vale o dia inteiro).
+  esperarSucesso(rel, 'Ajudante', 'atualizar disponibilidade (dia inteiro)', await chamar('salvarPerfilPrestador', { perfil: {
+    funcoes: ['carga_descarga', 'conferente'], regiao: { cidade: 'São Paulo', uf: 'SP', lat: -23.55, lng: -46.63 }, raioKm: 30,
+    disponibilidade: Object.fromEntries(['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'].map((d) => [d, [{ inicio: '00:00', fim: '23:59' }]])),
+    preferencias: { transporte: 'publico', alimentacao: 'indiferente' },
+  } }, c.ajudante));
   const va = await chamar('publicarVagaAjudante', { organizacaoId, vaga: vagaAjudante({ titulo: `Descarga hoje (homologação ${hoje})`, inicio: hoje, fim: hoje, turno: { inicio: '00:00', fim: '23:59' }, quantidade: 1 }) }, c.empresa);
   esperarSucesso(rel, 'Ajudante', 'empresa publica vaga de ajudante', va);
   const vagaA = va.resultado?.vagaId;
@@ -321,45 +330,63 @@ async function faseB(pasta) {
     esperarSucesso(rel, 'Ajudante', 'contrato em PDF gerado', lido, lido.ok ? `versão ${lido.resultado.contrato?.versao}, hash ${String(lido.resultado.contrato?.hash).slice(0, 12)}` : '');
     if (lido.ok) {
       const { versao, hash } = lido.resultado.contrato;
-      esperarRecusa(rel, 'Segurança', 'assinatura com hash diferente é recusada', await chamar('assinarContratoDigital', { vagaId: vagaA, uid: c.ajudante.uid, versao, hash: '0'.repeat(64), aceite: true }, c.empresa), ['FAILED_PRECONDITION', 'INVALID_ARGUMENT']);
+      esperarRecusa(rel, 'Segurança', 'assinatura com hash diferente é recusada', await chamar('assinarContratoDigital', { vagaId: vagaA, uid: c.ajudante.uid, versao, hash: '0'.repeat(64), aceite: true }, c.empresa), ['FAILED_PRECONDITION', 'INVALID_ARGUMENT', 'ABORTED']);
       esperarSucesso(rel, 'Ajudante', 'empresa assina', await chamar('assinarContratoDigital', { vagaId: vagaA, uid: c.ajudante.uid, versao, hash, aceite: true }, c.empresa));
       esperarSucesso(rel, 'Ajudante', 'ajudante assina (contrato confirmado)', await chamar('assinarContratoDigital', { vagaId: vagaA, versao, hash, aceite: true }, c.ajudante));
     }
     esperarSucesso(rel, 'Ajudante', 'empresa marca o ponto de chegada', await chamar('definirPontoChegada', { vagaId: vagaA, ponto: { ...LOCAL, origem: 'endereco' } }, c.empresa));
     const pin = await chamar('gerarPinPresenca', { vagaId: vagaA, uid: c.ajudante.uid }, c.empresa);
     esperarSucesso(rel, 'Ajudante', 'empresa gera o PIN do dia', pin, pin.ok ? 'PIN gerado (não registrado no relatório)' : '');
-    esperarRecusa(rel, 'Segurança', 'entrada longe do local é recusada', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'entrada', posicao: { lat: -23.60, lng: -46.70, precisao: 10 }, foto: FOTO, pin: pin.resultado?.pin }, c.ajudante), ['FAILED_PRECONDITION', 'INVALID_ARGUMENT']);
-    esperarRecusa(rel, 'Segurança', 'PIN errado é recusado', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'entrada', posicao: { ...LOCAL, precisao: 10 }, foto: FOTO, pin: '000000' }, c.ajudante), ['FAILED_PRECONDITION', 'INVALID_ARGUMENT', 'PERMISSION_DENIED']);
+    esperarRecusa(rel, 'Segurança', 'entrada longe do local é recusada', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'entrada', posicao: { lat: -23.60, lng: -46.70, precisao: 10 }, foto: FOTO, pin: pin.resultado?.pin }, c.ajudante), ['FAILED_PRECONDITION', 'INVALID_ARGUMENT'], /do local do serviço/);
+    esperarRecusa(rel, 'Segurança', 'saída sem entrada é recusada', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'saida', posicao: { ...LOCAL, precisao: 10 } }, c.ajudante), ['FAILED_PRECONDITION'], /antes da saída/);
+    esperarRecusa(rel, 'Segurança', 'PIN errado é recusado', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'entrada', posicao: { ...LOCAL, precisao: 10 }, foto: FOTO, pin: '000000' }, c.ajudante), ['FAILED_PRECONDITION', 'INVALID_ARGUMENT', 'PERMISSION_DENIED'], /PIN incorreto/);
     esperarSucesso(rel, 'Ajudante', 'entrada com foto, GPS e PIN', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'entrada', posicao: { ...LOCAL, precisao: 10 }, foto: FOTO, pin: pin.resultado?.pin }, c.ajudante));
-    esperarRecusa(rel, 'Segurança', 'entrada repetida é recusada', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'entrada', posicao: { ...LOCAL, precisao: 10 }, foto: FOTO, pin: pin.resultado?.pin }, c.ajudante), ['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'INVALID_ARGUMENT']);
+    esperarRecusa(rel, 'Segurança', 'entrada repetida é recusada', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'entrada', posicao: { ...LOCAL, precisao: 10 }, foto: FOTO, pin: pin.resultado?.pin }, c.ajudante), ['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'INVALID_ARGUMENT'], /já foi registrada/);
     esperarSucesso(rel, 'Ajudante', 'saída com GPS', await chamar('registrarPresenca', { vagaId: vagaA, tipo: 'saida', posicao: { ...LOCAL, precisao: 10 } }, c.ajudante));
     esperarSucesso(rel, 'Ajudante', 'empresa conclui', await chamar('concluirContratacao', { vagaId: vagaA, uid: c.ajudante.uid }, c.empresa));
     esperarSucesso(rel, 'Ajudante', 'ajudante avalia a empresa', await chamar('avaliarContratacao', { vagaId: vagaA, nota: 5 }, c.ajudante));
     esperarSucesso(rel, 'Ajudante', 'empresa avalia o ajudante', await chamar('avaliarContratacao', { vagaId: vagaA, uid: c.ajudante.uid, nota: 5 }, c.empresa));
     const extProf = await chamar('lerExtratoContrato', { vagaId: vagaA }, c.ajudante);
-    esperarSucesso(rel, 'Financeiro', 'extrato do ajudante (só o valor dele)', extProf, extProf.ok ? JSON.stringify(extProf.resultado).slice(0, 180) : '');
+    esperarSucesso(rel, 'Financeiro', 'extrato do ajudante (só o valor dele)', extProf, extProf.ok ? JSON.stringify(extProf.resultado.extrato) : '');
     const extEmp = await chamar('lerExtratoContrato', { vagaId: vagaA, uid: c.ajudante.uid }, c.empresa);
-    esperarSucesso(rel, 'Financeiro', 'extrato da empresa (taxa proposta, cobrança desligada)', extEmp, extEmp.ok ? JSON.stringify(extEmp.resultado).slice(0, 180) : '');
+    esperarSucesso(rel, 'Financeiro', 'extrato da empresa (taxa proposta, cobrança desligada)', extEmp, extEmp.ok ? JSON.stringify(extEmp.resultado.extrato) : '');
   }
 
-  // Serviços: motorista sem veículo (feed e contrato próprios).
-  const vm = await chamar('publicarVagaMotorista', { organizacaoId, vaga: {
+  // Serviços: motorista sem veículo (feed e contrato próprios). Se a data chocar com um
+  // contrato confirmado de rodada anterior, a recusa da agenda é conferida e a vaga é cancelada.
+  const vagaMotorista = (ini) => ({
     titulo: `Motorista de carreta (homologação ${hoje})`, descricao: 'Carga seca, rota fictícia.',
     veiculo: { categoria: 'carreta', composicao: 'cavalo_semirreboque', pbtKg: 45000 }, cidade: 'Guarulhos', uf: 'SP',
-    inicio: daquiA(5), fim: daquiA(6), horario: { inicio: '06:00', fim: '18:00' }, quantidade: 1, experienciaMinimaAnos: 2,
+    inicio: daquiA(ini), fim: daquiA(ini + 1), horario: { inicio: '06:00', fim: '18:00' }, quantidade: 1, experienciaMinimaAnos: 2,
     endereco: 'Rua do CD Fictício, 100, Guarulhos', contato: 'Portaria (11) 0000-0000',
-  } }, c.empresa);
-  esperarSucesso(rel, 'Motorista sem veículo', 'empresa publica vaga de motorista', vm);
-  if (vm.resultado?.vagaId) {
-    esperarRecusa(rel, 'Segurança', 'ajudante não se candidata a vaga de motorista', await chamar('candidatarVagaMotorista', { vagaId: vm.resultado.vagaId }, c.ajudante), ['FAILED_PRECONDITION', 'PERMISSION_DENIED']);
-    esperarSucesso(rel, 'Motorista sem veículo', 'candidatura (CNH E aprovada)', await chamar('candidatarVagaMotorista', { vagaId: vm.resultado.vagaId }, c.motorista));
-    esperarSucesso(rel, 'Motorista sem veículo', 'empresa seleciona', await chamar('decidirCandidaturaMotorista', { vagaId: vm.resultado.vagaId, uid: c.motorista.uid, decisao: 'selecionar' }, c.empresa));
-    const lido = await chamar('lerContratoDigital', { vagaId: vm.resultado.vagaId, uid: c.motorista.uid }, c.empresa);
+  });
+  let vagaM = null;
+  for (let tentativa = 0, ini = 5; tentativa < 8 && !vagaM; tentativa++, ini += 3) {
+    const vm = await chamar('publicarVagaMotorista', { organizacaoId, vaga: vagaMotorista(ini) }, c.empresa);
+    if (!esperarSucesso(rel, 'Motorista sem veículo', `empresa publica vaga de motorista (${daquiA(ini)})`, vm)) break;
+    const id = vm.resultado.vagaId;
+    if (tentativa === 0) esperarRecusa(rel, 'Segurança', 'ajudante não se candidata a vaga de motorista', await chamar('candidatarVagaMotorista', { vagaId: id }, c.ajudante), ['FAILED_PRECONDITION', 'PERMISSION_DENIED'], /cadastro de motorista/);
+    const cand = await chamar('candidatarVagaMotorista', { vagaId: id }, c.motorista);
+    if (!cand.ok && /contrato confirmado/.test(cand.mensagem || '')) {
+      esperarRecusa(rel, 'Segurança', 'agenda recusa candidatura que choca com contrato confirmado', cand, ['FAILED_PRECONDITION'], /contrato confirmado/);
+      esperarSucesso(rel, 'Motorista sem veículo', 'empresa cancela a vaga que chocou', await chamar('cancelarVagaMotorista', { vagaId: id }, c.empresa));
+      continue;
+    }
+    esperarSucesso(rel, 'Motorista sem veículo', 'candidatura (CNH E aprovada)', cand);
+    if (cand.ok) vagaM = id;
+  }
+  if (vagaM) {
+    esperarSucesso(rel, 'Motorista sem veículo', 'empresa seleciona', await chamar('decidirCandidaturaMotorista', { vagaId: vagaM, uid: c.motorista.uid, decisao: 'selecionar' }, c.empresa));
+    const lido = await chamar('lerContratoDigital', { vagaId: vagaM, uid: c.motorista.uid }, c.empresa);
+    esperarSucesso(rel, 'Motorista sem veículo', 'contrato em PDF gerado', lido, lido.ok ? `versão ${lido.resultado.contrato?.versao}` : '');
     if (lido.ok) {
       const { versao, hash } = lido.resultado.contrato;
-      esperarSucesso(rel, 'Motorista sem veículo', 'empresa assina', await chamar('assinarContratoDigital', { vagaId: vm.resultado.vagaId, uid: c.motorista.uid, versao, hash, aceite: true }, c.empresa));
-      esperarSucesso(rel, 'Motorista sem veículo', 'motorista assina (contrato confirmado)', await chamar('assinarContratoDigital', { vagaId: vm.resultado.vagaId, versao, hash, aceite: true }, c.motorista));
-    } else esperarSucesso(rel, 'Motorista sem veículo', 'contrato em PDF gerado', lido);
+      esperarRecusa(rel, 'Segurança', 'profissional não assina antes da empresa', await chamar('assinarContratoDigital', { vagaId: vagaM, versao, hash, aceite: true }, c.motorista), ['FAILED_PRECONDITION']);
+      esperarSucesso(rel, 'Motorista sem veículo', 'empresa assina', await chamar('assinarContratoDigital', { vagaId: vagaM, uid: c.motorista.uid, versao, hash, aceite: true }, c.empresa));
+      esperarSucesso(rel, 'Motorista sem veículo', 'motorista assina (contrato confirmado)', await chamar('assinarContratoDigital', { vagaId: vagaM, versao, hash, aceite: true }, c.motorista));
+      const ext = await chamar('lerExtratoContrato', { vagaId: vagaM }, c.motorista);
+      esperarSucesso(rel, 'Financeiro', 'extrato do motorista sem veículo', ext, ext.ok ? JSON.stringify(ext.resultado?.extrato || {}).slice(0, 140) : '');
+    }
   }
 
   // Fretes: depende da cotação (Maps no servidor).
