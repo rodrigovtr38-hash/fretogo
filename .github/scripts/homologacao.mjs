@@ -66,6 +66,22 @@ export function conferirIndices(alvo, raizApp) {
   return { necessario: true, quantidade: j.indexes.length };
 }
 
+/** Versão mínima do Node aceita pelo Cloud Functions hoje (o 20 foi desativado em 30/10/2026). */
+export const NODE_MINIMO = 22;
+
+/** Functions no alvo exigem `engines.node` >= NODE_MINIMO no functions/package.json da branch. */
+export function conferirRuntime(alvo, raizApp) {
+  if (!alvo.includes('functions')) return { necessario: false };
+  const arq = path.join(raizApp, 'functions', 'package.json');
+  if (!fs.existsSync(arq)) falhar('A branch escolhida não tem functions/package.json.');
+  let pacote;
+  try { pacote = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { falhar('functions/package.json não é um JSON válido.'); }
+  const versao = Number.parseInt(String(pacote?.engines?.node ?? ''), 10);
+  if (!Number.isInteger(versao)) falhar('functions/package.json sem engines.node.');
+  if (versao < NODE_MINIMO) falhar(`As Functions desta branch pedem Node ${versao}; o Cloud Functions exige ${NODE_MINIMO} ou mais. Atualize a branch com a main.`);
+  return { necessario: true, versao };
+}
+
 /** Nomes das Functions publicadas, a partir da saída de `firebase functions:list --json`. */
 export function nomesPublicados(saida) {
   const lista = Array.isArray(saida?.result) ? saida.result : [];
@@ -122,7 +138,11 @@ function principal(argv, env) {
     }
     case 'indices': {
       const r = conferirIndices(env.ALVO, args[0] || '.');
-      return r.necessario ? `Regras e ${r.quantidade} índice(s) encontrados na branch.` : 'Firestore fora do alvo.';
+      const n = conferirRuntime(env.ALVO, args[0] || '.');
+      return [
+        r.necessario ? `Regras e ${r.quantidade} índice(s) encontrados na branch.` : 'Firestore fora do alvo.',
+        n.necessario ? `Functions em Node ${n.versao}.` : 'Functions fora do alvo.',
+      ].join(' ');
     }
     case 'exclusoes': {
       const [arqPublicadas, arqCodigo] = args;

@@ -144,3 +144,36 @@ O GitHub só mostra o botão de um fluxo que esteja na `main`. Por isso o fluxo,
 3. Cadastrar as variáveis do Preview na Vercel; abrir um preview novo.
 4. Criar as contas de teste e o claim `admin` da Torre de teste.
 5. Repetir a matriz da seção 1 no preview e em um Android e um iPhone.
+
+---
+
+## 4. Estado da configuração (31/12/2026)
+
+Projeto criado pelo responsável: **`fretogo-homologacao`** (número `1019790136177`, nome "FRETOGO Homologacao").
+
+### O que foi conferido
+| Item | Situação |
+|---|---|
+| Branch a publicar | **`claude/homologacao`** = última etapa (`claude/ux-4c-perfil-pessoal`) + `main` mesclada. A cadeia não tinha o #35 (Functions em Node 22): publicar a última etapa pediria **Node 20, desativado no Cloud Functions em 30/10/2026**. A trava do fluxo agora recusa Node abaixo de 22. A mesclagem só trouxe essa mudança, e os testes passam (659 unitários, 87 regras, 59 Functions, 194 integração). |
+| Fluxo no GitHub | o botão só existe depois do merge do #61; o proxy desta sessão não acessa segredos, variáveis, ambientes nem o disparo de fluxos (o responsável cadastra e clica). |
+| Produção no fluxo | `fretemax-4b257` recusado no projeto, na credencial e no e-mail da conta de serviço. |
+| Vercel | projeto `fretogo`, raiz `fretemax-projeto-final`, produção na `main`. **Todas as 13 variáveis compartilhadas valem para Preview e Production ao mesmo tempo**, com valores de produção. O mapa está no script `scripts/vercel-homologacao.mjs` (simulação por padrão). |
+| Login no app | fora do demo, só Google. Cada perfil de teste precisa de uma conta Google própria. |
+| Previews | protegidos pela Vercel (login da Vercel exigido; `all_except_custom_domains`). Os testes automáticos só entram com acesso liberado. |
+
+### Achados que afetam produção (registrados; nada foi alterado em produção)
+1. **Os previews usam a credencial de administrador do Firebase de produção e o token do Mercado Pago de produção.** Qualquer preview pode gravar no banco de produção e criar cobrança real. A separação do item seguinte fecha isso.
+2. **O segredo do webhook do Mercado Pago está como `MP_WEBHOOK_SECRET` na Vercel, mas o código lê `MERCADO_PAGO_WEBHOOK_SECRET`.** A conferência de assinatura da etapa 0.5 não está ligada em produção. A correção é cadastrar o nome certo em Production; precisa de autorização.
+3. `MP_ACCESS_TOKEN`, `VITE_FIREBASE_PROJECT_ID` e `VITE_GEMINI_API_KEY` não são lidos pelo código.
+4. O `deploy.yml` de produção imprime o segredo dentro do comando (veja o #61).
+
+### Separação do Preview (`scripts/vercel-homologacao.mjs`)
+1. Tira o ambiente "preview" das 13 variáveis compartilhadas. Elas continuam em Production com o mesmo valor, e o script confere isso no fim.
+2. Cria só em Preview os 8 valores da configuração web da homologação. Três são fixos (projeto, `authDomain` e remetente = número do projeto); quatro vêm do console (`apiKey`, `appId`, bucket e chave VAPID pública). São identificadores públicos, que vão no build do navegador.
+3. Segredos de servidor entram pelo painel, só em Preview: `FIREBASE_ADMIN_CREDENTIAL` (da homologação) e `MERCADO_PAGO_ACCESS_TOKEN` (de **teste**).
+
+Rodar: `NODE_USE_ENV_PROXY=1 node scripts/vercel-homologacao.mjs` (simulação) e, com os `HML_*`, `--aplicar`.
+
+### Custo
+O projeto novo nasce no plano gratuito (Spark). **Cloud Functions e o bucket padrão do Storage exigem o plano Blaze** (pago por uso). Com tráfego de teste, o uso costuma ficar dentro da cota gratuita do Blaze. Mesmo assim, criar um alerta de orçamento antes. Há um pequeno custo de armazenamento das imagens de build, que a política de limpeza de 1 dia do fluxo reduz.
+
