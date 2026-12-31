@@ -2,6 +2,20 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, acesso sem chave e roteiro do Cloud Shell
+- Acessos desta sessão:
+  - GitHub: lê PRs e CI; **não** cadastra segredo nem dispara fluxo (403).
+  - Vercel: lê e cria variáveis.
+  - Google Cloud: **sem acesso** (401; nenhum computador conectado). Nada foi criado no Google Cloud por mim.
+- Feito:
+  - O fluxo "Deploy homologação" agora entra por **Workload Identity Federation** (sem chave guardada), com a chave JSON como alternativa. Travas novas: `acesso` e `federada`; `firebase-adminsdk` recusada.
+  - `scripts/homologacao-gcloud.sh`, para o responsável rodar no Cloud Shell: confere tudo, cria só o que falta e nunca apaga.
+  - Mesmo código nas três branches: #61, `ux-4c` e `claude/homologacao`.
+- Auditoria da `claude/homologacao`: Node 22, lock coerente, 98 exports, 2 índices, regras, nenhum `functions.config()`, 10 Functions agendadas (Cloud Scheduler, menos de US$ 1 por mês), região padrão `us-central1`.
+- Testes: type-check sem erro novo, build ok, 684 unitários, 87 de regras, 59 de Functions, 194 de integração; actionlint e shellcheck sem problemas.
+- Risco anotado: a conta `fretogo-homologacao@appspot` pode não existir no projeto novo. O script avisa e mostra o comando.
+- **Próximo passo exato:** o responsável roda o script no Cloud Shell, cadastra as 3 variáveis e o `APP_SECRET_HOMOLOGACAO` no GitHub e autoriza o merge do #61. Depois, "Deploy homologação" na `claude/homologacao`.
+
 ## Última atualização: 31/12/2026, Preview da homologação: variáveis criadas
 - Feito: as 8 variáveis de configuração web foram criadas só no Preview da branch `claude/homologacao` (os 5 bloqueios já estavam lá). As 19 anteriores ficaram intactas e Production continua com 14 (conferência por fotografia de ids, ambientes e datas).
 - Testado com a chave pública:

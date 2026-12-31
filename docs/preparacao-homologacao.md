@@ -117,21 +117,39 @@ Esta sessão não tem acesso ao Google Cloud (nenhuma credencial; o token do amb
 | App da web "FRETOGO Homologacao Web" | **feito**; faltam me passar `apiKey` e `appId` (identificadores públicos, do bloco `firebaseConfig`) |
 | Login Google e domínio do preview autorizado | **feito** |
 | Cloud Messaging HTTP v1 e chave VAPID | **feito**; falta me passar a chave **pública** |
-| Conta de serviço de **publicação** (GitHub) | **falta**. Criar uma conta nova (por exemplo `deploy-homologacao`), não a `firebase-adminsdk`. Papéis: Administrador do Firebase, Usuário da conta de serviço (sobre a conta padrão do App Engine/Compute, que executa as Functions), Administrador do Artifact Registry, Administrador do Cloud Scheduler, Consumidor do Service Usage. Gerar a chave JSON só para o segredo do GitHub. |
-| Conta de serviço de **execução da `api/`** (Vercel) | **falta**. A `api/` (pagamento, reembolso, webhook) só lê e grava no Firestore e confere o login (`verifyIdToken`, que não exige papel). Basta uma conta nova (por exemplo `vercel-api-homologacao`) com **um papel: Usuário do Cloud Datastore** (`roles/datastore.user`). Não usar a chave de publicação nem a `firebase-adminsdk`, que podem muito mais. As Cloud Functions não usam essa variável (rodam com a conta padrão). |
+| Conta de serviço de **publicação** (GitHub) | **falta**. `deploy-homologacao` (nunca a `firebase-adminsdk`, recusada pelas travas). Papéis no projeto: Administrador do Firebase, Administrador do Artifact Registry, Administrador do Cloud Scheduler, Consumidor do Service Usage; "Usuário da conta de serviço" **só** nas contas que executam as Functions v1 e o build (`fretogo-homologacao@appspot` e `1019790136177-compute@developer`). **Sem chave JSON**: o GitHub entra por federação (abaixo). Criada pelo script do Cloud Shell. |
+| Conta de serviço de **execução da `api/`** (Vercel) | **falta** (criada pelo script do Cloud Shell; a chave JSON, só para colar na Vercel, é gerada à parte, pelo comando que o script mostra). A `api/` (pagamento, reembolso, webhook) só lê e grava no Firestore e confere o login (`verifyIdToken`, que não exige papel). Basta uma conta nova (por exemplo `vercel-api-homologacao`) com **um papel: Usuário do Cloud Datastore** (`roles/datastore.user`). Não usar a chave de publicação nem a `firebase-adminsdk`, que podem muito mais. As Cloud Functions não usam essa variável (rodam com a conta padrão). |
 | Regras, índices e Functions | depois do #61, pelo fluxo "Deploy homologação" |
 | Contas de teste | login do app fora do demo é só Google: uma conta Google para cada perfil; claim `admin` só na Torre de teste |
 | Dados | nunca copiar dados de produção |
 
 Observação: as Functions usam a região padrão (`us-central1`) e o Firestore está em `southamerica-east1`. Funciona; cada leitura atravessa regiões (um pouco mais de latência). Se a produção estiver igual, a homologação reproduz a produção fielmente; mudar a região das Functions é decisão à parte.
 
+### Acesso sem chave guardada (Workload Identity Federation)
+O fluxo "Deploy homologação" aceita dois jeitos de entrar no Google Cloud; as travas escolhem:
+- **Federação (preferido):** com as variáveis `FIREBASE_WIF_PROVIDER` e `FIREBASE_CONTA_DEPLOY_HOMOLOGACAO`, o GitHub troca um token de curta duração (OIDC) por acesso temporário à conta de publicação. Nenhuma chave fica guardada no GitHub. Action oficial `google-github-actions/auth` v2.1.13, fixada por SHA; o job ganha só `id-token: write`.
+- **Chave JSON (alternativa):** o segredo `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO`, como antes. Só se a federação não puder ser usada.
+- Só uma das duas variáveis configurada é erro. Conta `firebase-adminsdk`, conta de outro projeto ou de produção, provedor malformado e arquivo federado de outro provedor ou com chave privada são recusados (testes em `tests/unit/workflow-homologacao.test.ts`, 49).
+- O provedor só aceita: o dono `277123832` e o repositório `rodrigovtr38-hash/fretogo`, o ambiente `homologacao` e o fluxo `.github/workflows/deploy-homologacao.yml`. Nenhum outro fluxo, branch de fork ou repositório consegue usar a conta.
+- Limite conhecido: não encontrei documentação oficial que confirme `firebase deploy` com credencial federada; a primeira execução confirma. Se falhar na autenticação, o caminho é a chave JSON, já suportado.
+
+**Roteiro no Cloud Shell** (console do Google Cloud, botão `>_` no alto à direita; já entra logado, sem senha):
+```
+curl -sO https://raw.githubusercontent.com/rodrigovtr38-hash/fretogo/claude/homologacao/fretemax-projeto-final/scripts/homologacao-gcloud.sh
+bash homologacao-gcloud.sh            # só confere e lista o que falta
+bash homologacao-gcloud.sh --aplicar  # cria o que falta (não apaga nada)
+```
+O script confere o número do projeto (`1019790136177`) e recusa qualquer outro; mostra faturamento, região do Storage e quantos alertas de orçamento existem; liga as APIs da publicação; cria a conta de publicação, a federação e a conta da `api/`; não cria chave da conta de publicação; no fim imprime os 3 valores das variáveis do GitHub. Se a conta `fretogo-homologacao@appspot.gserviceaccount.com` não existir, ele avisa e mostra `gcloud app create --region=southamerica-east1` (cria o App Engine sem instância e sem custo, só para nascer a conta que executa as Functions v1); não roda sozinho. Testado com um `gcloud` simulado (`tests/unit/homologacao-gcloud.test.ts`, 6): a simulação não altera nada e `--aplicar` nunca apaga, troca política ou cria chave.
+
 ### GitHub (Settings, Secrets and variables, Actions; responsável)
 | Nome | Tipo | Valor | Situação |
 |---|---|---|---|
-| `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` | segredo | JSON da conta de **publicação** | falta |
+| `FIREBASE_WIF_PROVIDER` | variável | `projects/1019790136177/locations/global/workloadIdentityPools/github/providers/fretogo` (o script imprime) | falta |
+| `FIREBASE_CONTA_DEPLOY_HOMOLOGACAO` | variável | `deploy-homologacao@fretogo-homologacao.iam.gserviceaccount.com` | falta |
+| `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` | segredo | só se não usar a federação: JSON da conta de **publicação** | dispensado com a federação |
 | `APP_SECRET_HOMOLOGACAO` | segredo | texto aleatório de 32+ caracteres, diferente do de produção (por exemplo, `openssl rand -base64 48` no seu computador) | falta |
 | `FIREBASE_PROJETO_HOMOLOGACAO` | variável | `fretogo-homologacao` | falta |
-| Ambiente `homologacao` | opcional | revisor obrigatório para cada execução | opcional |
+| Ambiente `homologacao` | Settings → Environments | criar com esse nome (o GitHub cria sozinho na primeira execução); recomendado: revisor obrigatório | recomendado |
 
 O proxy desta sessão não acessa segredos, variáveis, ambientes nem o disparo de fluxos do GitHub (resposta 403): não consigo conferir esses itens; o cadastro e o clique são do responsável.
 
@@ -173,13 +191,14 @@ Sem desligar a proteção: usar o "Protection Bypass for Automation" da Vercel (
 Pendência de decisão: o login do app fora do demo é só Google, e o Google bloqueia login automatizado. Para os roteiros automáticos na homologação, a proposta é ligar e-mail e senha **só nos builds de homologação** (contas `*@exemplo.test`), mantendo Google para as pessoas. Precisa de aprovação.
 
 ### Fluxo de publicação na homologação
-`.github/workflows/deploy-homologacao.yml`, com as travas em `.github/scripts/homologacao.mjs` (testes em `tests/unit/workflow-homologacao.test.ts`, 40).
+`.github/workflows/deploy-homologacao.yml`, com as travas em `.github/scripts/homologacao.mjs` (testes em `tests/unit/workflow-homologacao.test.ts`, 49).
 
 | Trava | Como funciona |
 |---|---|
 | Só por botão | `workflow_dispatch`; nunca em push, PR ou agenda. Pede a palavra `HOMOLOGACAO`. |
 | Projeto | vem só da variável `FIREBASE_PROJETO_HOMOLOGACAO`; formato de id do Google conferido; `fretemax-4b257` recusado, inclusive dentro de outro nome. |
-| Credencial | o JSON (com várias linhas) entra só como variável de ambiente; a trava confere `type`, chave privada, `project_id` igual ao projeto e o e-mail da conta; grava em arquivo temporário só para o dono (0600) e mascara nos logs os ids da chave. Nenhum valor é impresso. |
+| Acesso | federação (sem chave) quando as duas variáveis existem; senão a chave JSON; a credencial em uso vai para `GOOGLE_APPLICATION_CREDENTIALS` só depois da trava conferir e é apagada na limpeza. |
+| Credencial (alternativa) | o JSON (com várias linhas) entra só como variável de ambiente; a trava confere `type`, chave privada, `project_id` igual ao projeto e o e-mail da conta; grava em arquivo temporário só para o dono (0600) e mascara nos logs os ids da chave. Nenhum valor é impresso. |
 | `APP_SECRET_HOMOLOGACAO` | 32+ caracteres, numa linha; vai só para `functions/.env.<projeto>` no runner (as Functions assinam a cotação do frete com ele). |
 | Entradas e segredos | nenhum `${{ }}` dentro de comando de terminal: tudo por variável de ambiente. |
 | Travas da `main` | o fluxo usa sempre a cópia das travas da branch principal (checkout separado): a branch escolhida no botão não consegue afrouxá-las. |
@@ -201,14 +220,14 @@ Ressalva: a documentação do GitHub não fala, com todas as letras, do caso do 
 A Vercel refaz o build de produção da `main` a cada push. O #61 não muda nada do app, então o site publicado é o mesmo.
 
 ### Ordem para ligar a homologação
-1. Firebase: ~~Blaze, Firestore, Storage, login Google com o domínio do preview, app web, chave VAPID~~ (feitos); conferir o alerta de orçamento e a região do Storage; criar as duas contas de serviço (publicação e execução da `api/`).
-2. GitHub: os dois segredos e a variável.
-2b. Me passar `apiKey`, `appId` e a chave VAPID pública (identificadores públicos) para eu aplicar o script da Vercel.
-3. Autorizar e fazer o merge do #61; conferir que o deploy de produção não rodou.
-4. Rodar "Deploy homologação" na branch **`claude/homologacao`**, com `functions,firestore` e `permitir_exclusao = nao`.
-5. Vercel: aplicar `scripts/vercel-homologacao.mjs` (só cria variáveis na branch `claude/homologacao`); trocar no painel o bloqueio de `FIREBASE_ADMIN_CREDENTIAL` e `MERCADO_PAGO_ACCESS_TOKEN` daquela branch; abrir um preview novo da `claude/homologacao`.
-6. Criar as contas de teste e o claim `admin` da Torre de teste.
-7. Repetir a matriz da seção 1 no preview e em um Android e um iPhone.
+1. ~~Firebase: Blaze, Firestore, Storage, login Google, app web, VAPID~~ e ~~configuração web no Preview da `claude/homologacao`~~ (feitos em 31/12/2026).
+2. Cloud Shell: `bash homologacao-gcloud.sh` (confere) e `--aplicar` (cria). Se ele pedir, `gcloud app create --region=southamerica-east1`.
+3. GitHub: as variáveis `FIREBASE_WIF_PROVIDER`, `FIREBASE_CONTA_DEPLOY_HOMOLOGACAO` e `FIREBASE_PROJETO_HOMOLOGACAO`, e o segredo `APP_SECRET_HOMOLOGACAO`. Sem chave JSON.
+4. Autorizar o merge do #61 (as travas da federação só valem depois que estiverem na `main`); conferir que o deploy de produção não rodou.
+5. Rodar "Deploy homologação" na branch **`claude/homologacao`**, `functions,firestore`, `permitir_exclusao = nao`; conferir as 98 Functions, regras e índices no log.
+6. Vercel: gerar a chave da conta da `api/` (comando no fim do script) e trocar o bloqueio de `FIREBASE_ADMIN_CREDENTIAL` da branch; `MERCADO_PAGO_ACCESS_TOKEN` com token **de teste**.
+7. Contas Google de teste (uma por perfil) e o claim `admin` só na Torre de teste.
+8. Repetir a matriz da seção 1 no preview e em um Android e um iPhone.
 
 ---
 

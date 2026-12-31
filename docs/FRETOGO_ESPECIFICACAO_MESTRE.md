@@ -128,6 +128,7 @@ Teste verde nunca é REAL.
 | `deploy.yml` de produção só publica quando mudam as Functions (#61) | BR | merge |
 | Preview da `claude/homologacao`: segredos de produção bloqueados | **feito na Vercel em 31/12** (5 variáveis só nessa branch; nenhuma existente alterada) | — |
 | Preview da `claude/homologacao`: configuração web da homologação | **variáveis criadas na Vercel em 31/12** (8, só nessa branch); chave conferida no Auth do projeto `1019790136177`; Installations aceita o par `apiKey`/`appId`; preview `937f927` pronto, criado depois das variáveis, e pacote reproduzido sem nenhuma referência à produção | abrir logado e testar o login |
+| Acesso do GitHub ao Google Cloud (publicação da homologação) | BR + testes (federação sem chave, chave JSON como alternativa; script do Cloud Shell testado com `gcloud` simulado) | rodar o script, cadastrar as variáveis, merge do #61 |
 | Credencial da `api/` (homologação, só `roles/datastore.user`) e token de teste do Mercado Pago | DEV | responsável cria e troca o bloqueio no painel |
 | Bypass para automação do preview | DEV + DEC | responsável gera na Vercel |
 
