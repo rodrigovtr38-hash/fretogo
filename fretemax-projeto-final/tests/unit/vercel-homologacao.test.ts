@@ -1,7 +1,7 @@
 // Regras do script que separa o Preview da Vercel para a homologação.
 import { describe, it, expect } from 'vitest';
 // @ts-expect-error script .mjs sem tipos
-import { configuracaoPreview, compartilhadas } from '../../scripts/vercel-homologacao.mjs';
+import { configuracaoPreview, geraisDePreview, planoDaBranch, conferir, BLOQUEIO, BRANCH_HOMOLOGACAO } from '../../scripts/vercel-homologacao.mjs';
 
 const OK = {
   HML_VITE_FB_API_KEY: `AIza${'a'.repeat(35)}`,
@@ -28,13 +28,36 @@ describe('vercel-homologacao: configuração do Preview', () => {
     expect(configuracaoPreview({ ...OK, HML_VITE_FB_API_KEY: 'chave' }).problemas.join()).toMatch(/API_KEY/);
   });
 
-  it('só separa variável que vale para Preview e Production juntas, sem branch', () => {
+  it('nunca altera variável existente: só cria na branch de homologação', () => {
     const envs = [
-      { key: 'A', target: ['preview', 'production'] },
-      { key: 'B', target: ['production'] },
-      { key: 'C', target: ['preview'] },
-      { key: 'D', target: ['preview', 'production'], gitBranch: 'x' },
+      { id: '1', key: 'VITE_FB_API_KEY', target: ['preview', 'production'] },
+      { id: '2', key: 'FIREBASE_ADMIN_CREDENTIAL', target: ['production', 'preview'] },
+      { id: '3', key: 'VITE_GOOGLE_MAPS_KEY', target: ['production'] },
+      { id: '4', key: 'MP_ACCESS_TOKEN', target: ['preview', 'production'] },
     ];
-    expect(compartilhadas(envs).map((e: { key: string }) => e.key)).toEqual(['A']);
+    const { valores } = configuracaoPreview(OK);
+    const { criar } = planoDaBranch(envs, valores);
+    expect(criar.filter((c: { origem: string }) => c.origem === 'config')).toHaveLength(8);
+    const bloqueios = criar.filter((c: { origem: string }) => c.origem === 'bloqueio');
+    expect(bloqueios.map((c: { key: string }) => c.key).sort()).toEqual(['FIREBASE_ADMIN_CREDENTIAL', 'MP_ACCESS_TOKEN']);
+    expect(bloqueios.every((c: { value: string }) => c.value === BLOQUEIO)).toBe(true);
+    expect(geraisDePreview(envs).map((e: { key: string }) => e.key)).not.toContain('VITE_GOOGLE_MAPS_KEY');
+  });
+
+  it('não recria o que a branch já tem (ex.: credencial trocada pelo responsável)', () => {
+    const envs = [
+      { id: '2', key: 'FIREBASE_ADMIN_CREDENTIAL', target: ['production', 'preview'] },
+      { id: '9', key: 'FIREBASE_ADMIN_CREDENTIAL', target: ['preview'], gitBranch: BRANCH_HOMOLOGACAO },
+    ];
+    expect(planoDaBranch(envs, {}).criar).toEqual([]);
+  });
+
+  it('a conferência acusa variável existente alterada e segredo de produção herdado', () => {
+    const antes = [{ id: '2', key: 'FIREBASE_ADMIN_CREDENTIAL', target: ['production', 'preview'], updatedAt: 1 }];
+    expect(conferir(antes, antes).join()).toMatch(/sem versão na branch/);
+    const ok = [...antes, { id: '9', key: 'FIREBASE_ADMIN_CREDENTIAL', target: ['preview'], gitBranch: BRANCH_HOMOLOGACAO }];
+    expect(conferir(antes, ok)).toEqual([]);
+    expect(conferir(antes, [{ ...antes[0], target: ['production'] }, ok[1]]).join()).toMatch(/foi alterada/);
+    expect(conferir(antes, [ok[1]]).join()).toMatch(/sumiu/);
   });
 });

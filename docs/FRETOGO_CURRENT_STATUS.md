@@ -2,6 +2,13 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 31/12/2026, auditoria do ambiente real de homologação
+- Acessos desta sessão: GitHub (PRs e CI: sim; segredos, variáveis e disparo de fluxos: **não**, 403); Vercel (leitura e variáveis do projeto `fretogo`: sim); Google Cloud e Firebase: **não** (nenhuma credencial).
+- Feito pelo responsável (informado): Blaze, Firestore em `southamerica-east1`, Storage, app web, login Google, domínio do preview autorizado, FCM v1, chave VAPID.
+- Feito aqui: `scripts/vercel-homologacao.mjs` refeito para **não alterar nenhuma variável existente** (as 13 compartilhadas são sensíveis; mudar o ambiente delas não tem garantia de preservar o valor de Production). Agora cria variáveis de Preview presas à branch `claude/homologacao`: 8 de configuração e 5 de bloqueio, para a branch não herdar segredo de produção. Simulado: 14 existentes, nenhuma alterada, 13 a criar. Credencial da `api/` com menor privilégio definida (conta nova só com `roles/datastore.user`). Testes automáticos no preview: bypass para automação da Vercel, sem desligar a proteção.
+- Pendências verdadeiras: me passar `apiKey`, `appId` e a VAPID pública; conferir alerta de orçamento e região do Storage; criar as contas de serviço de publicação e de execução da `api/`; cadastrar os 2 segredos e a variável do GitHub; autorizar o merge do #61 e a aplicação do script; decidir o login por e-mail só na homologação.
+- **Próximo passo exato:** com os 3 valores públicos, aplico o script da Vercel; com os segredos do GitHub cadastrados e o merge do #61 autorizado, mesclo, confiro que o deploy de produção não rodou e acompanho "Deploy homologação" na `claude/homologacao`.
+
 ## Última atualização: 31/12/2026, conferência da homologação (projeto `fretogo-homologacao` criado)
 - Feito: branch `claude/homologacao` (última etapa + `main`, Functions em Node 22); trava de Node 22; `deploy.yml` de produção com filtro de caminhos (só publica quando mudam `functions/**` ou `firebase.json`), no #61; homologação com `firebase-tools` 16.0.1 fixo; `scripts/vercel-homologacao.mjs` (separação do Preview, simulação); auditoria do `deploy.yml` com proposta; documento de preparação corrigido com o que falta cadastrar.
 - Testes: 666 unitários, 87 regras, 59 Functions, 194 integração; `actionlint` sem problemas.

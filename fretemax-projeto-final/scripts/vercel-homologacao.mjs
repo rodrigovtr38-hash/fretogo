@@ -1,22 +1,29 @@
 // =========================================================
-// Separa o Preview da Vercel para o Firebase de HOMOLOGAÇÃO.
+// Liga o Preview da branch de homologação ao Firebase de HOMOLOGAÇÃO, sem
+// alterar nenhuma variável que já existe (Production fica intacta).
 //
 // Hoje as variáveis do projeto "fretogo" valem ao mesmo tempo para Preview e
-// Production, com os valores de produção. Este script:
-//   1. tira o "preview" de toda variável que vale para os dois (o valor de
-//      produção continua igual e continua em Production);
-//   2. cria, só em Preview, a configuração web do projeto de homologação.
-// Segredos de servidor (FIREBASE_ADMIN_CREDENTIAL da homologação, token de
-// TESTE do Mercado Pago) não passam por aqui: o responsável cadastra no painel,
-// marcando só Preview.
+// Production, com valores de produção, e são do tipo "sensível" (o valor não
+// pode ser lido de volta). Mudar o ambiente delas pela API não tem garantia de
+// preservar o valor de Production. Por isso este script NÃO mexe nelas: cria
+// variáveis de Preview presas à branch BRANCH_HOMOLOGACAO, que a Vercel usa no
+// lugar das gerais de mesmo nome naquela branch.
+//   1. Configuração web da homologação (8 identificadores públicos).
+//   2. Para todo outro segredo que o Preview herda de produção, um valor de
+//      BLOQUEIO: a api/ falha fechada (credencial inválida, token recusado) em
+//      vez de usar produção. FIREBASE_ADMIN_CREDENTIAL e
+//      MERCADO_PAGO_ACCESS_TOKEN da homologação/teste o responsável troca
+//      depois no painel (Preview, branch claude/homologacao).
+// Conferência final: toda variável geral de Preview tem a sua versão da branch,
+// e nenhuma variável existente mudou (id, ambientes e data de atualização).
 //
 // Simula por padrão. Para aplicar: --aplicar (e as variáveis HML_* definidas).
 // Nunca imprime valores: só nomes e ambientes.
 //
 // Uso (o token vai no cabeçalho Authorization; nesta sessão o proxy injeta):
-//   VERCEL_TOKEN=... node scripts/vercel-homologacao.mjs
+//   NODE_USE_ENV_PROXY=1 node scripts/vercel-homologacao.mjs
 //   HML_VITE_FB_API_KEY=... HML_VITE_FB_APP_ID=... HML_VITE_FB_STORAGE_BUCKET=... \
-//   HML_VITE_FIREBASE_VAPID_KEY=... node scripts/vercel-homologacao.mjs --aplicar
+//   HML_VITE_FIREBASE_VAPID_KEY=... NODE_USE_ENV_PROXY=1 node scripts/vercel-homologacao.mjs --aplicar
 // =========================================================
 
 const API = 'https://api.vercel.com';
@@ -25,6 +32,8 @@ const PROJETO_FIREBASE = 'fretogo-homologacao';
 const NUMERO_PROJETO = '1019790136177';
 const PRODUCAO = 'fretemax-4b257';
 const APLICAR = process.argv.includes('--aplicar');
+export const BRANCH_HOMOLOGACAO = 'claude/homologacao';
+export const BLOQUEIO = 'BLOQUEADO-ATE-CADASTRO-DA-HOMOLOGACAO';
 const TOKEN = process.env.VERCEL_TOKEN || 'injetado-pelo-proxy';
 
 /** Configuração web do projeto de homologação (identificadores públicos, vão no build do navegador). */
@@ -48,9 +57,38 @@ export function configuracaoPreview(env) {
   return { valores: v, problemas };
 }
 
-/** Variáveis que hoje valem para Preview e Production ao mesmo tempo. */
-export function compartilhadas(envs) {
-  return envs.filter(e => (e.target || []).includes('preview') && (e.target || []).includes('production') && !e.gitBranch);
+/** Variáveis gerais de Preview (sem branch): a branch de homologação as herda se não tiver a sua. */
+export function geraisDePreview(envs) {
+  return envs.filter(e => (e.target || []).includes('preview') && !e.gitBranch);
+}
+
+/**
+ * O que criar na branch de homologação: a configuração web e, para cada outra
+ * variável geral de Preview, o valor de bloqueio. Pula o que a branch já tem.
+ */
+export function planoDaBranch(envs, valores, branch = BRANCH_HOMOLOGACAO) {
+  const daBranch = new Set(envs.filter(e => e.gitBranch === branch).map(e => e.key));
+  const criar = [];
+  for (const [key, value] of Object.entries(valores)) if (!daBranch.has(key)) criar.push({ key, value, origem: 'config' });
+  for (const e of geraisDePreview(envs)) {
+    if (e.key in valores || daBranch.has(e.key) || criar.some(c => c.key === e.key)) continue;
+    criar.push({ key: e.key, value: BLOQUEIO, origem: 'bloqueio' });
+  }
+  const jaTem = [...daBranch];
+  return { criar, jaTem };
+}
+
+/** Conferência: nada que existia mudou, e toda variável geral de Preview está coberta na branch. */
+export function conferir(antes, depois, branch = BRANCH_HOMOLOGACAO) {
+  const erros = [];
+  for (const a of antes) {
+    const d = depois.find(x => x.id === a.id);
+    if (!d) { erros.push(`${a.key} sumiu`); continue; }
+    if ((d.target || []).slice().sort().join() !== (a.target || []).slice().sort().join() || (d.updatedAt && a.updatedAt && d.updatedAt !== a.updatedAt)) erros.push(`${a.key} foi alterada`);
+  }
+  const daBranch = new Set(depois.filter(e => e.gitBranch === branch).map(e => e.key));
+  for (const e of geraisDePreview(depois)) if (!daBranch.has(e.key)) erros.push(`${e.key} sem versão na branch`);
+  return erros;
 }
 
 async function chamar(metodo, caminho, corpo) {
@@ -70,37 +108,30 @@ async function principal() {
   const projeto = await chamar('GET', `/v9/projects/${encodeURIComponent(PROJETO_VERCEL)}`);
   console.log(`Projeto Vercel: ${projeto.name} (raiz ${projeto.rootDirectory}, produção na branch ${projeto.link?.productionBranch})`);
   const { envs } = await chamar('GET', `/v10/projects/${projeto.id}/env`);
-  const juntas = compartilhadas(envs);
   const { valores, problemas } = configuracaoPreview(process.env);
-  const soPreview = envs.filter(e => (e.target || []).length === 1 && e.target[0] === 'preview' && !e.gitBranch).map(e => e.key);
+  const { criar, jaTem } = planoDaBranch(envs, valores);
 
-  console.log(`\n1. Tirar "preview" (continuam em Production, com o mesmo valor): ${juntas.length}`);
-  for (const e of juntas) console.log(`   - ${e.key}`);
-  console.log(`\n2. Criar só em Preview (homologação): ${Object.keys(valores).length}`);
-  for (const k of Object.keys(valores)) console.log(`   - ${k}${soPreview.includes(k) ? ' (já existe só em Preview: será substituída)' : ''}`);
-  console.log('\n3. No painel, pelo responsável, só em Preview: FIREBASE_ADMIN_CREDENTIAL (homologação), MERCADO_PAGO_ACCESS_TOKEN (TESTE).');
+  console.log(`\nVariáveis existentes: ${envs.length}. Nenhuma será alterada.`);
+  console.log(`\nCriar só em Preview, branch ${BRANCH_HOMOLOGACAO}: ${criar.length}`);
+  for (const c of criar) console.log(`   - ${c.key} (${c.origem === 'config' ? 'configuração da homologação' : 'bloqueio: não herda o valor de produção'})`);
+  if (jaTem.length) console.log(`\nA branch já tem (não muda): ${jaTem.join(', ')}`);
+  console.log(`\nDepois, no painel (Preview, branch ${BRANCH_HOMOLOGACAO}), o responsável troca o bloqueio de FIREBASE_ADMIN_CREDENTIAL (homologação) e MERCADO_PAGO_ACCESS_TOKEN (TESTE).`);
 
   if (problemas.length) {
-    console.log('\nFaltam valores para criar o Preview:');
+    console.log('\nFaltam valores da configuração web:');
     for (const p of problemas) console.log(`   - ${p}`);
   }
   if (!APLICAR) { console.log('\nSimulação: nada foi alterado. Use --aplicar para executar.'); return; }
   if (problemas.length) { console.log('\nRecusado: corrija os valores acima antes de aplicar.'); process.exitCode = 1; return; }
 
-  for (const e of juntas) {
-    await chamar('PATCH', `/v9/projects/${projeto.id}/env/${e.id}`, { target: (e.target || []).filter(t => t !== 'preview') });
-    console.log(`   ok: ${e.key} agora só em ${(e.target || []).filter(t => t !== 'preview').join(', ')}`);
+  for (const c of criar) {
+    await chamar('POST', `/v10/projects/${projeto.id}/env`, { key: c.key, value: c.value, type: 'encrypted', target: ['preview'], gitBranch: BRANCH_HOMOLOGACAO });
+    console.log(`   ok: ${c.key}`);
   }
-  for (const [key, value] of Object.entries(valores)) {
-    await chamar('POST', `/v10/projects/${projeto.id}/env?upsert=true`, { key, value, type: 'encrypted', target: ['preview'] });
-    console.log(`   ok: ${key} criada só em Preview`);
-  }
-
-  // Conferência: nenhuma variável de produção perdeu o ambiente Production.
   const depois = (await chamar('GET', `/v10/projects/${projeto.id}/env`)).envs;
-  const perdeu = juntas.filter(e => !depois.some(d => d.id === e.id && (d.target || []).includes('production')));
-  if (perdeu.length) { console.log(`ERRO: perderam Production: ${perdeu.map(e => e.key).join(', ')}`); process.exitCode = 1; return; }
-  console.log('\nConferido: as variáveis de Production continuam lá, com o mesmo valor. Abra um preview novo para usar a homologação.');
+  const erros = conferir(envs, depois);
+  if (erros.length) { console.log(`ERRO na conferência: ${erros.join('; ')}`); process.exitCode = 1; return; }
+  console.log('\nConferido: nenhuma variável existente mudou e a branch não herda segredo de produção. Abra um preview novo da branch.');
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

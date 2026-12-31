@@ -106,37 +106,57 @@ Regras: a instalação é **opcional** e nunca bloqueia cadastro, login ou uso p
 Projeto Firebase **criado** pelo responsável: `fretogo-homologacao` (número `1019790136177`, nome "FRETOGO Homologacao"). Nada foi publicado nele ainda. Os valores secretos nunca passam pelo chat nem pelo repositório.
 
 ### Firebase (console, responsável)
-| Item | O que fazer | Situação |
-|---|---|---|
-| Plano | passar para **Blaze** (Cloud Functions e o bucket padrão do Storage exigem) e criar alerta de orçamento | falta |
-| Firestore | criar o banco em modo produção, na mesma região do projeto de produção | falta |
-| Storage | criar o bucket padrão (regra padrão negando tudo basta: o app grava e lê só pelo servidor) | falta |
-| Authentication | ligar o provedor Google; em "Domínios autorizados", incluir `fretogo-git-claude-homologacao-rodrigovtr38-9391s-projects.vercel.app` | falta |
-| App da web | registrar; anotar `apiKey`, `appId` e `storageBucket` (identificadores públicos) | falta |
-| Cloud Messaging | gerar o par de chaves Web Push (VAPID); usar a chave **pública** | falta |
-| Conta de serviço de publicação | no Google Cloud (IAM, Contas de serviço), criar uma só para o deploy, com: Administrador do Firebase, Usuário da conta de serviço, Administrador do Artifact Registry, Administrador do Cloud Scheduler, Consumidor do Service Usage; gerar a chave JSON. A conta padrão do Admin SDK não publica Functions. | falta |
-| Regras, índices e Functions | publicados pelo fluxo "Deploy homologação" (não pelo console) | depois do #61 |
-| Contas de teste | login do app fora do demo é só Google: uma conta Google para cada perfil (empresa, ajudante, motorista sem veículo, transportador, Torre); claim `admin` só na conta da Torre de teste | depois da publicação |
-| Dados | nunca copiar dados de produção | regra |
+Esta sessão não tem acesso ao Google Cloud (nenhuma credencial; o token do ambiente é recusado). Os itens abaixo vêm do que o responsável informou em 31/12/2026; os marcados "conferir" não foram vistos por mim.
+
+| Item | Situação |
+|---|---|
+| Plano Blaze | **feito** |
+| Alerta de orçamento | **conferir** (Faturamento, Orçamentos e alertas) |
+| Firestore | **feito**, região `southamerica-east1` |
+| Storage | **feito**; **conferir** a região do bucket (o bucket padrão costuma seguir a região do Firestore) |
+| App da web "FRETOGO Homologacao Web" | **feito**; faltam me passar `apiKey` e `appId` (identificadores públicos, do bloco `firebaseConfig`) |
+| Login Google e domínio do preview autorizado | **feito** |
+| Cloud Messaging HTTP v1 e chave VAPID | **feito**; falta me passar a chave **pública** |
+| Conta de serviço de **publicação** (GitHub) | **falta**. Criar uma conta nova (por exemplo `deploy-homologacao`), não a `firebase-adminsdk`. Papéis: Administrador do Firebase, Usuário da conta de serviço (sobre a conta padrão do App Engine/Compute, que executa as Functions), Administrador do Artifact Registry, Administrador do Cloud Scheduler, Consumidor do Service Usage. Gerar a chave JSON só para o segredo do GitHub. |
+| Conta de serviço de **execução da `api/`** (Vercel) | **falta**. A `api/` (pagamento, reembolso, webhook) só lê e grava no Firestore e confere o login (`verifyIdToken`, que não exige papel). Basta uma conta nova (por exemplo `vercel-api-homologacao`) com **um papel: Usuário do Cloud Datastore** (`roles/datastore.user`). Não usar a chave de publicação nem a `firebase-adminsdk`, que podem muito mais. As Cloud Functions não usam essa variável (rodam com a conta padrão). |
+| Regras, índices e Functions | depois do #61, pelo fluxo "Deploy homologação" |
+| Contas de teste | login do app fora do demo é só Google: uma conta Google para cada perfil; claim `admin` só na Torre de teste |
+| Dados | nunca copiar dados de produção |
+
+Observação: as Functions usam a região padrão (`us-central1`) e o Firestore está em `southamerica-east1`. Funciona; cada leitura atravessa regiões (um pouco mais de latência). Se a produção estiver igual, a homologação reproduz a produção fielmente; mudar a região das Functions é decisão à parte.
 
 ### GitHub (Settings, Secrets and variables, Actions; responsável)
 | Nome | Tipo | Valor | Situação |
 |---|---|---|---|
-| `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` | segredo | JSON da conta de serviço de publicação | falta |
-| `APP_SECRET_HOMOLOGACAO` | segredo | texto aleatório de 32+ caracteres, diferente do de produção | falta |
+| `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` | segredo | JSON da conta de **publicação** | falta |
+| `APP_SECRET_HOMOLOGACAO` | segredo | texto aleatório de 32+ caracteres, diferente do de produção (por exemplo, `openssl rand -base64 48` no seu computador) | falta |
 | `FIREBASE_PROJETO_HOMOLOGACAO` | variável | `fretogo-homologacao` | falta |
-| Ambiente `homologacao` | opcional | revisor obrigatório para cada execução (é criado na primeira execução) | opcional |
+| Ambiente `homologacao` | opcional | revisor obrigatório para cada execução | opcional |
 
-O proxy desta sessão não acessa segredos, variáveis, ambientes nem o disparo de fluxos do GitHub: o cadastro e o clique são do responsável.
+O proxy desta sessão não acessa segredos, variáveis, ambientes nem o disparo de fluxos do GitHub (resposta 403): não consigo conferir esses itens; o cadastro e o clique são do responsável.
 
-### Vercel (projeto `fretogo`, só **Preview**)
-| Item | Como | Situação |
+### Vercel (projeto `fretogo`)
+Estado lido em 31/12/2026: 14 variáveis; 13 valem para Preview e Production juntas (todas do tipo **sensível**: o valor não pode ser lido de volta) e `VITE_GOOGLE_MAPS_KEY` só em Production. Nenhuma variável presa a branch. Previews protegidos (`all_except_custom_domains`); sem "bypass para automação".
+
+**Decisão técnica: não mexer em nenhuma variável existente.** A Vercel não garante que tirar o Preview de uma variável sensível preserve o valor de Production, e esse valor não pode ser conferido. Em vez disso, `scripts/vercel-homologacao.mjs` cria variáveis de Preview **presas à branch `claude/homologacao`**, que a Vercel usa no lugar das gerais de mesmo nome naquela branch:
+
+| Grupo | Variáveis | Valor |
 |---|---|---|
-| Tirar o Preview das 13 variáveis compartilhadas (continuam em Production, mesmo valor) | `scripts/vercel-homologacao.mjs --aplicar` | pronto, simulado; aguarda autorização |
-| 8 valores da configuração web da homologação (`VITE_FB_*`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_VAPID_KEY`) | mesmo script, com os 4 valores do console | aguarda os valores |
-| `FIREBASE_ADMIN_CREDENTIAL` (da homologação) e `MERCADO_PAGO_ACCESS_TOKEN` (**de teste**) | painel, marcando só Preview | falta (responsável) |
-| `MERCADO_PAGO_WEBHOOK_SECRET` (de teste) e webhook de teste apontando para o preview | painel do Mercado Pago e da Vercel | depois |
-| Acesso dos testes automáticos ao preview | os previews pedem login da Vercel; decidir como liberar | decisão pendente |
+| Configuração web | `VITE_FB_API_KEY`, `VITE_FB_AUTH_DOMAIN`, `VITE_FB_PROJECT_ID`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FB_STORAGE_BUCKET`, `VITE_FB_MESSAGING_SENDER_ID`, `VITE_FB_APP_ID`, `VITE_FIREBASE_VAPID_KEY` | da homologação (4 fixos, 4 do console) |
+| Bloqueio | `FIREBASE_ADMIN_CREDENTIAL`, `MERCADO_PAGO_ACCESS_TOKEN`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `VITE_GEMINI_API_KEY` | `BLOQUEADO-ATE-CADASTRO-DA-HOMOLOGACAO`: a branch não herda segredo de produção; a `api/` falha fechada (credencial inválida, token recusado pelo Mercado Pago) |
+
+Depois, no painel (Settings, Environment Variables, Preview, branch `claude/homologacao`), o responsável troca o bloqueio de `FIREBASE_ADMIN_CREDENTIAL` (chave da conta de execução da `api/`) e de `MERCADO_PAGO_ACCESS_TOKEN` (token **de teste**). `MERCADO_PAGO_WEBHOOK_SECRET` (de teste) entra quando o webhook de teste existir.
+
+Simulação (31/12/2026): 14 existentes, nenhuma alterada; 13 a criar na branch; faltam os 4 valores do console. O script confere no fim que nada existente mudou (id, ambientes, data) e que toda variável geral de Preview tem a sua versão na branch.
+
+Limites conhecidos:
+- os **outros previews** (das branches das etapas) continuam com a configuração de produção, como hoje. Para eles, a separação geral fica para o painel, pelo responsável, refazendo cada variável com o valor que só ele tem;
+- o preview da homologação fica **sem mapa** (a chave do Maps só existe em Production). Uma chave própria, restrita ao domínio do preview, pode ser criada depois.
+
+### Testes automáticos no preview protegido
+Sem desligar a proteção: usar o "Protection Bypass for Automation" da Vercel (Settings, Deployment Protection). Ele gera um segredo que só os testes enviam no cabeçalho `x-vercel-protection-bypass` (com `x-vercel-set-bypass-cookie: true`). Guardar como segredo do GitHub (`VERCEL_AUTOMATION_BYPASS_SECRET`), nunca no código. Pessoas continuam precisando do login da Vercel.
+
+Pendência de decisão: o login do app fora do demo é só Google, e o Google bloqueia login automatizado. Para os roteiros automáticos na homologação, a proposta é ligar e-mail e senha **só nos builds de homologação** (contas `*@exemplo.test`), mantendo Google para as pessoas. Precisa de aprovação.
 
 ### Fluxo de publicação na homologação
 `.github/workflows/deploy-homologacao.yml`, com as travas em `.github/scripts/homologacao.mjs` (testes em `tests/unit/workflow-homologacao.test.ts`, 40).
@@ -167,11 +187,12 @@ Ressalva: a documentação do GitHub não fala, com todas as letras, do caso do 
 A Vercel refaz o build de produção da `main` a cada push. O #61 não muda nada do app, então o site publicado é o mesmo.
 
 ### Ordem para ligar a homologação
-1. Firebase: Blaze com alerta, Firestore, Storage, login Google com o domínio do preview, app web, chave VAPID, conta de serviço de publicação.
+1. Firebase: ~~Blaze, Firestore, Storage, login Google com o domínio do preview, app web, chave VAPID~~ (feitos); conferir o alerta de orçamento e a região do Storage; criar as duas contas de serviço (publicação e execução da `api/`).
 2. GitHub: os dois segredos e a variável.
+2b. Me passar `apiKey`, `appId` e a chave VAPID pública (identificadores públicos) para eu aplicar o script da Vercel.
 3. Autorizar e fazer o merge do #61; conferir que o deploy de produção não rodou.
 4. Rodar "Deploy homologação" na branch **`claude/homologacao`**, com `functions,firestore` e `permitir_exclusao = nao`.
-5. Vercel: aplicar `scripts/vercel-homologacao.mjs` (com os 4 valores do console) e cadastrar no painel os dois segredos de Preview; abrir um preview novo da `claude/homologacao`.
+5. Vercel: aplicar `scripts/vercel-homologacao.mjs` (só cria variáveis na branch `claude/homologacao`); trocar no painel o bloqueio de `FIREBASE_ADMIN_CREDENTIAL` e `MERCADO_PAGO_ACCESS_TOKEN` daquela branch; abrir um preview novo da `claude/homologacao`.
 6. Criar as contas de teste e o claim `admin` da Torre de teste.
 7. Repetir a matriz da seção 1 no preview e em um Android e um iPhone.
 
@@ -196,15 +217,13 @@ A Vercel refaz o build de produção da `main` a cada push. O #61 não muda nada
 Essas mudanças alteram o deploy de produção. Vão num PR próprio, só depois de aprovação, e são conferidas no primeiro merge que mexer nas Functions.
 
 ### Achados da Vercel (registrados; nada foi alterado em produção)
-1. **Os previews usam a credencial de administrador do Firebase de produção e o token do Mercado Pago de produção.** Qualquer preview pode gravar no banco de produção e criar cobrança real. A separação do Preview fecha isso.
+1. **Os previews usam a credencial de administrador do Firebase de produção e o token do Mercado Pago de produção.** Qualquer preview pode gravar no banco de produção e criar cobrança real. O script fecha isso para a branch de homologação; nos outros previews o risco continua até a separação geral no painel.
 2. **O segredo do webhook do Mercado Pago está como `MP_WEBHOOK_SECRET`, mas o código lê `MERCADO_PAGO_WEBHOOK_SECRET`.** A conferência de assinatura da etapa 0.5 não está ligada em produção. A correção é cadastrar o nome certo em Production; precisa de autorização.
 3. `MP_ACCESS_TOKEN`, `VITE_FIREBASE_PROJECT_ID` e `VITE_GEMINI_API_KEY` não são lidos pelo código.
 4. Os previews pedem login da Vercel (`all_except_custom_domains`).
 
-### Separação do Preview (`scripts/vercel-homologacao.mjs`)
-1. Tira o ambiente "preview" das 13 variáveis compartilhadas. Elas continuam em Production com o mesmo valor, e o script confere isso no fim.
-2. Cria só em Preview os 8 valores da configuração web da homologação. Quatro são fixos (projeto duas vezes, `authDomain` e remetente = número do projeto) e quatro vêm do console (`apiKey`, `appId`, bucket e chave VAPID pública).
-3. Simulação: `NODE_USE_ENV_PROXY=1 node scripts/vercel-homologacao.mjs`. Para aplicar: `--aplicar`, com `HML_VITE_FB_API_KEY`, `HML_VITE_FB_APP_ID`, `HML_VITE_FB_STORAGE_BUCKET` e `HML_VITE_FIREBASE_VAPID_KEY`.
+### Separação do Preview
+Substituída pela criação de variáveis presas à branch (seção 3, Vercel): nenhuma variável existente é alterada.
 
 ### Custo
 O projeto novo nasce no plano gratuito (Spark). **Cloud Functions e o bucket padrão do Storage exigem o Blaze** (pago por uso). Com tráfego de teste, o uso costuma ficar na cota gratuita do Blaze; mesmo assim, crie o alerta de orçamento. As imagens de build têm um pequeno custo de armazenamento, que a política de limpeza de 1 dia reduz.
