@@ -69,7 +69,9 @@ export function configuracaoPreview(env) {
 export function configuracaoMaps(env) {
   const chave = env.HML_VITE_GOOGLE_MAPS_KEY;
   const problemas = /^AIza[0-9A-Za-z_-]{35}$/.test(chave || '') ? [] : ['HML_VITE_GOOGLE_MAPS_KEY ausente ou fora do formato (AIza...).'];
-  return { valores: { VITE_GOOGLE_MAPS_KEY: chave }, problemas };
+  // VITE_MAPS_NOVO liga o caminho atual do navegador (Places New, sem DirectionsService),
+  // porque o projeto de homologação não tem as APIs legadas. Produção não recebe.
+  return { valores: { VITE_GOOGLE_MAPS_KEY: chave, VITE_MAPS_NOVO: 'true' }, problemas };
 }
 
 /** Variáveis gerais de Preview (sem branch): a branch de homologação as herda se não tiver a sua. */

@@ -14,6 +14,8 @@ import { useClientFreight } from '../hooks/useClientFreight';
 import { clientFreightService } from '../services/clientFreightService';
 
 import { mapsLoader } from '../services/mapsLoader';
+import EnderecoAutocompleteNovo from '../components/client/EnderecoAutocompleteNovo';
+import { usarMapsNovo } from '../lib/mapsNavegador';
 import { locationService } from '../services/locationService'; 
 import { NotificationService } from '../services/notificationService'; 
 // Etapa 1.5: frete publicado em nome da empresa (cadastro único).
@@ -93,7 +95,11 @@ const callWithRetryAndTimeout = async <T,>(callableName: string, payload: unknow
   throw new Error('MAX_RETRIES_EXCEEDED');
 };
 
-const EnderecoAutocomplete = ({ mapsReady, value, placeholder, className, onPlaceSelected, onChangeText, onBlur }: any) => {
+// Produção: autocompletar legado (places.Autocomplete). Com VITE_MAPS_NOVO=true (projeto
+// novo, como a homologação): Places (New), com o lugar entregue no mesmo formato.
+const EnderecoAutocomplete = (props: any) => (usarMapsNovo() ? <EnderecoAutocompleteNovo {...props} /> : <EnderecoAutocompleteLegado {...props} />);
+
+const EnderecoAutocompleteLegado = ({ mapsReady, value, placeholder, className, onPlaceSelected, onChangeText, onBlur }: any) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const autocompleteRef = useRef<any>(null);
 
