@@ -8,6 +8,7 @@
 #   bash homologacao-gcloud.sh --aplicar  # cria o que falta (não apaga nem troca nada)
 #   bash homologacao-gcloud.sh --chaves-maps [--aplicar]  # só as chaves do Google Maps
 #   bash homologacao-gcloud.sh --torre-teste [--aplicar]  # admin só na conta fictícia torre-hml@exemplo.test
+#   bash homologacao-gcloud.sh --qa-teste [--aplicar]     # isQA só nas contas fictícias empresa-hml e transportador-hml
 #
 # O que faz com --aplicar:
 #   1. Liga as APIs que a publicação usa (a conta de publicação não pode ligar API).
@@ -37,11 +38,13 @@ CONTA_API="vercel-api-homologacao@${PROJETO}.iam.gserviceaccount.com"
 APLICAR=0
 MAPS=0
 TORRE=0
+QA=0
 for arg in "$@"; do
   case "$arg" in
     --aplicar) APLICAR=1;;
     --chaves-maps) MAPS=1;;
     --torre-teste) TORRE=1;;
+    --qa-teste) QA=1;;
     *) echo "Opção desconhecida: $arg"; exit 1;;
   esac
 done
@@ -75,6 +78,32 @@ if [[ $TORRE -eq 1 ]]; then
   curl -s -o /dev/null -w "  resposta: HTTP %{http_code}\n" "${CAB[@]}" -X POST "${IDT}/accounts:update" \
     -d "{\"localId\":\"${UID_TORRE}\",\"customAttributes\":\"{\\\"admin\\\":true}\"}"
   echo "Feito. A Torre de teste entra de novo no aplicativo para a permissão valer."
+  exit 0
+fi
+
+if [[ $QA -eq 1 ]]; then
+  # Pagamento simulado do frete (sem dinheiro): a api/pagamento só simula para conta com isQA.
+  # Só as duas contas fictícias, só neste projeto. As permissões que a conta já tem são mantidas.
+  IDT="https://identitytoolkit.googleapis.com/v1/projects/${PROJETO}"
+  TOKEN=$(gcloud auth print-access-token)
+  CAB=(-H "Authorization: Bearer ${TOKEN}" -H "x-goog-user-project: ${PROJETO}" -H "Content-Type: application/json")
+  echo "== Contas de teste de pagamento em $PROJETO ($NUMERO)"
+  for CONTA_QA in empresa-hml@exemplo.test transportador-hml@exemplo.test; do
+    CONTA=$(curl -s "${CAB[@]}" -X POST "${IDT}/accounts:lookup" -d "{\"email\":[\"${CONTA_QA}\"]}")
+    UID_QA=$(python3 -c 'import json,sys; u=json.load(sys.stdin).get("users") or [{}]; print(u[0].get("localId",""))' <<<"$CONTA")
+    if [[ -z "$UID_QA" ]]; then echo "A conta ${CONTA_QA} não existe neste projeto. Nada foi alterado."; exit 1; fi
+    ATUAIS=$(python3 -c 'import json,sys; u=json.load(sys.stdin)["users"][0]; print(u.get("customAttributes","{}"))' <<<"$CONTA")
+    echo "  conta: ${CONTA_QA}; permissões atuais: ${ATUAIS}"
+    if grep -q '"isQA": *true' <<<"$ATUAIS"; then ok "já tem isQA"; continue; fi
+    falta "isQA em ${CONTA_QA}"
+    if [[ $APLICAR -eq 1 ]]; then
+      NOVAS=$(python3 -c 'import json,sys; a=json.loads(sys.argv[1] or "{}"); a["isQA"]=True; print(json.dumps(json.dumps(a)))' "$ATUAIS")
+      curl -s -o /dev/null -w "  resposta: HTTP %{http_code}\n" "${CAB[@]}" -X POST "${IDT}/accounts:update" \
+        -d "{\"localId\":\"${UID_QA}\",\"customAttributes\":${NOVAS}}"
+    fi
+  done
+  if [[ $APLICAR -eq 0 ]]; then echo; echo "Simulação: nada foi alterado. Para aplicar: bash homologacao-gcloud.sh --qa-teste --aplicar"; exit 0; fi
+  echo "Feito. As duas contas entram de novo no aplicativo para a permissão valer."
   exit 0
 fi
 
