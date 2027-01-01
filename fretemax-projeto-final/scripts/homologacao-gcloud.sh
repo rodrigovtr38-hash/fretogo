@@ -110,11 +110,11 @@ fi
 if [[ $MAPS -eq 1 ]]; then
   # Só APIs atuais (nenhuma legada):
   #   servidor  (Functions): Routes API (cotação e distância) e Geocoding (getCoords);
-  #   navegador (preview):   Maps JavaScript (mapa) e Geocoding (endereço digitado, cidade, contrato).
-  # Places (New) entra quando o autocompletar do /cliente migrar (etapa própria).
+  #   navegador (preview):   Maps JavaScript (mapa), Geocoding (endereço digitado, cidade, contrato)
+  #                          e Places (New) (autocompletar do /cliente, com VITE_MAPS_NOVO=true).
   echo "== Google Maps da homologação ($PROJETO, $NUMERO)"
   LIGADAS=$(gcloud services list --enabled --format='value(config.name)')
-  for api in apikeys.googleapis.com routes.googleapis.com geocoding-backend.googleapis.com maps-backend.googleapis.com; do
+  for api in apikeys.googleapis.com routes.googleapis.com geocoding-backend.googleapis.com maps-backend.googleapis.com places.googleapis.com; do
     if grep -qx "$api" <<<"$LIGADAS"; then ok "$api"; else falta "$api"; fazer gcloud services enable "$api"; fi
   done
   CHAVES=$(gcloud services api-keys list --format='value(displayName)' 2>/dev/null || true)
@@ -123,11 +123,18 @@ if [[ $MAPS -eq 1 ]]; then
     fazer gcloud services api-keys create --display-name="FRETOGO homologação - servidor" \
       --api-target=service=routes.googleapis.com --api-target=service=geocoding-backend.googleapis.com
   fi
-  if grep -qx "FRETOGO homologação - navegador" <<<"$CHAVES"; then ok "chave do navegador"; else
-    falta "chave do navegador (só o domínio do preview; Maps JavaScript e Geocoding)"
+  ALVOS_NAVEGADOR=(--api-target=service=maps-backend.googleapis.com --api-target=service=geocoding-backend.googleapis.com --api-target=service=places.googleapis.com)
+  if grep -qx "FRETOGO homologação - navegador" <<<"$CHAVES"; then
+    NOME_NAV=$(gcloud services api-keys list --filter='displayName="FRETOGO homologação - navegador"' --format='value(name)' | head -1)
+    RESTR=$(gcloud services api-keys describe "$NOME_NAV" --format=json 2>/dev/null || true)
+    if grep -q 'places.googleapis.com' <<<"$RESTR"; then ok "chave do navegador (com Places New)"; else
+      falta "Places (New) na chave do navegador (o domínio do preview continua a única origem aceita)"
+      fazer gcloud services api-keys update "$NOME_NAV" --allowed-referrers="https://${DOMINIO_PREVIEW}/*" "${ALVOS_NAVEGADOR[@]}"
+    fi
+  else
+    falta "chave do navegador (só o domínio do preview; Maps JavaScript, Geocoding e Places New)"
     fazer gcloud services api-keys create --display-name="FRETOGO homologação - navegador" \
-      --allowed-referrers="https://${DOMINIO_PREVIEW}/*" \
-      --api-target=service=maps-backend.googleapis.com --api-target=service=geocoding-backend.googleapis.com
+      --allowed-referrers="https://${DOMINIO_PREVIEW}/*" "${ALVOS_NAVEGADOR[@]}"
   fi
   echo
   if [[ $APLICAR -eq 0 ]]; then echo "Simulação: nada foi alterado. Para criar: bash homologacao-gcloud.sh --chaves-maps --aplicar"; exit 0; fi

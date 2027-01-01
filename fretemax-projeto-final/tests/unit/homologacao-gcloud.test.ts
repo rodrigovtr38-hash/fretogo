@@ -120,6 +120,9 @@ describe('homologacao-gcloud.sh', () => {
     expect(servidor).not.toContain('maps-backend');
     expect(navegador).toContain('--api-target=service=maps-backend.googleapis.com');
     expect(navegador).not.toContain('routes.googleapis.com');
+    expect(navegador).toContain('--api-target=service=places.googleapis.com');
+    expect(navegador).toContain('--allowed-referrers=https://fretogo-git-claude-homologacao-rodrigovtr38-9391s-projects.vercel.app/*');
+    expect(r.chamadas.some(c => c.includes('services enable places.googleapis.com'))).toBe(true);
     // Nenhuma API legada (Directions, Distance Matrix, Places antigo) é ligada ou liberada.
     for (const c of r.chamadas) expect(c).not.toMatch(/directions-backend|distance-matrix-backend|places-backend/);
     for (const c of r.chamadas) expect(c).not.toMatch(PERIGOSO);
