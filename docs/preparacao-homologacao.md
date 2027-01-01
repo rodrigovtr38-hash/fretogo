@@ -148,6 +148,21 @@ O script confere o número do projeto (`1019790136177`) e recusa qualquer outro;
 | 53042009310 | `functions,firestore` | parou antes de publicar: o `firebase-admin` 12 recusa a credencial federada na listagem do código |
 | 53042246501 | `functions,firestore` | 98 de 98 Functions criadas, nenhuma apagada, conferência final ok |
 
+### Auditoria dos bloqueios (01/01/2027, sem exibir valores)
+| Item | Situação | Evidência |
+|---|---|---|
+| `APP_SECRET_HOMOLOGACAO` (GitHub) | ok | chega mascarado (`***`) nas execuções 53147640547 e 53153662732 |
+| `GOOGLE_MAPS_API_KEY_HOMOLOGACAO` (GitHub) | **falta** | `MAPS_H` vazio nas duas execuções; o fluxo roda no ambiente `homologacao` e vê os segredos do repositório e desse ambiente |
+| Publicação `functions,firestore` (53153662732) | ok | 98 de 98 Functions, nenhuma apagada; regras e índices republicados; `MAPS_ROTAS=routes` gravado |
+| Site da branch `claude/homologacao` (Vercel) | ok | `VITE_FB_PROJECT_ID`, `VITE_FIREBASE_PROJECT_ID`, domínio de login e bucket = `fretogo-homologacao` |
+| `VITE_GOOGLE_MAPS_KEY` e `VITE_MAPS_NOVO` na branch | **falta** | a única `VITE_GOOGLE_MAPS_KEY` é a de Production (intocada) |
+| `FIREBASE_ADMIN_CREDENTIAL` na branch | **falta** | ainda é o valor de bloqueio (não é a `vercel-api-homologacao`) |
+| `MERCADO_PAGO_ACCESS_TOKEN`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `VITE_GEMINI_API_KEY` na branch | bloqueio (correto) | não herdam produção; o pagamento simulado da QA não usa o token |
+| Preview `claude/homologacao` | READY | deployment do commit 1483261 |
+| Link de compartilhamento | **falta** | o endereço do link não foi enviado |
+| `isQA` nas contas fictícias | **falta** | `--qa-teste --aplicar` ainda não rodado |
+| Entrada nas telas com as contas fictícias | só Google na interface | o login por e-mail existe só no demo local; proposta sem mudar o app: o teste entra pela API do Firebase e grava a sessão no navegador do teste |
+
 ### Google Maps na homologação (revisto em 31/12/2026)
 **Servidor: migrado** (`functions/lib/rotas.js`):
 - A cotação (`calcularRotaB2B`) e a distância (`getDistance`) aceitam dois caminhos com a mesma saída:
@@ -164,13 +179,17 @@ O script confere o número do projeto (`1019790136177`) e recusa qualquer outro;
 | Chave | Nome | APIs permitidas | Restrição de uso | Destino |
 |---|---|---|---|---|
 | Servidor | `FRETOGO homologação - servidor` | `routes.googleapis.com`, `geocoding-backend.googleapis.com` | nenhuma por endereço (as Functions não têm IP fixo); só essas duas APIs | segredo do GitHub `GOOGLE_MAPS_API_KEY_HOMOLOGACAO` |
-| Navegador | `FRETOGO homologação - navegador` | `maps-backend.googleapis.com` (Maps JavaScript), `geocoding-backend.googleapis.com` | só `https://fretogo-git-claude-homologacao-rodrigovtr38-9391s-projects.vercel.app/*` | `VITE_GOOGLE_MAPS_KEY` no Preview da branch `claude/homologacao` (`vercel-homologacao.mjs --so-maps`) |
+| Navegador | `FRETOGO homologação - navegador` | `maps-backend.googleapis.com` (Maps JavaScript), `geocoding-backend.googleapis.com`, `places.googleapis.com` (Places New) | só `https://fretogo-git-claude-homologacao-rodrigovtr38-9391s-projects.vercel.app/*` | `VITE_GOOGLE_MAPS_KEY` no Preview da branch `claude/homologacao` (`vercel-homologacao.mjs --so-maps`, que também grava `VITE_MAPS_NOVO=true`) |
 
-**Navegador: ainda não migrado.** O `/cliente` usa duas peças legadas:
+**Navegador: migrado no PR #63, só com `VITE_MAPS_NOVO=true`.** Antes, o `/cliente` usava duas peças legadas:
 - o autocompletar de endereço (`places.Autocomplete`, em `Cliente.tsx`);
 - o desenho da rota (`DirectionsService`, em `MapaCliente.tsx`).
 
-Em projeto novo as duas ficam indisponíveis. O mapa e o `Geocoder` funcionam; a cotação não depende delas, porque é feita no servidor. A troca por Places (New) e pelo desenho da rota do servidor é a próxima etapa, testada no preview com a chave já criada. Sem ela, a chave do navegador não recebe Places nem Routes.
+Em projeto novo as duas ficam indisponíveis.
+- Agora o autocompletar usa o Places (New), e o lugar chega no formato antigo.
+- O mapa não chama o `DirectionsService`: usa a linha entre os pontos e a estimativa local.
+- A chave do navegador recebe `places.googleapis.com`.
+- Falta o desenho pela estrada (Routes API no navegador), a testar no preview.
 
 **Ciclo de Fretes:** além do Maps, depende da `api/pagamento` da Vercel. O frete nasce "aguardando pagamento" e só vai para os motoristas depois da confirmação.
 - **Caminho escolhido: pagamento simulado da QA** (`isQAToken`, sem dinheiro). O frete fica `isQA: true`, isolado do feed e do financeiro reais.
