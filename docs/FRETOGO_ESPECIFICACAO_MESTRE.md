@@ -133,6 +133,7 @@ Teste verde nunca é REAL.
 | Homologação real, fase A (contas, cadastro, documentos, perfis, feed, recusas de segurança) | HML-VALIDADO (31/12/2026, 30 aprovadas; `docs/homologacao-real.md`) | fase B espera a Torre de teste; Fretes espera o Maps; telas esperam o link do preview |
 | Homologação real, fase B (ajudante e motorista sem veículo, ciclos completos; Torre; extratos) | HML-VALIDADO (31/12/2026, 0 reprovadas; `docs/homologacao-real.md`) | Fretes bloqueado pela chave do Maps e pela `api/pagamento` |
 | Maps no servidor pela Routes API (cotação e distância) | HML-PREPARADO (código e testes; ligado só na homologação; falta a chave para validar no ambiente real) | produção segue no Directions e Distance Matrix até decisão; navegador ainda legado |
+| Maps no navegador (Places New no autocompletar; mapa sem DirectionsService) | BRANCH (PR #63; ligado só com `VITE_MAPS_NOVO=true`; falta testar no preview) | desenho da rota pela estrada no navegador ainda não feito |
 | Google Maps na homologação (cotação de frete no servidor; mapa, Places e rota no navegador) | DEV (segredo opcional, `--so-maps`, `--chaves-maps`) | chaves do projeto de homologação; Directions, Distance Matrix e Places legados exigem o formulário do Google; migração para Routes API é etapa própria |
 | Credencial da `api/` (homologação, só `roles/datastore.user`) e token de teste do Mercado Pago | DEV | responsável cria e troca o bloqueio no painel |
 | Bypass para automação do preview | DEV + DEC | responsável gera na Vercel |

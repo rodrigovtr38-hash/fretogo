@@ -2,6 +2,21 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 01/01/2027, auditoria dos bloqueios e Maps no navegador
+- **Auditoria** (tabela em `docs/preparacao-homologacao.md`, sem exibir valores):
+  - site da branch ligado só ao `fretogo-homologacao`;
+  - nenhuma credencial de produção na branch;
+  - Functions republicadas: 98 de 98, nenhuma apagada (53153662732).
+- **Ainda faltam:**
+  - o segredo `GOOGLE_MAPS_API_KEY_HOMOLOGACAO` (chega vazio);
+  - a chave do navegador na branch;
+  - `FIREBASE_ADMIN_CREDENTIAL` da `vercel-api-homologacao` (ainda é o bloqueio);
+  - `--qa-teste --aplicar`;
+  - o endereço do link do preview.
+- **PR #63 (Maps no navegador):** Places (New) no autocompletar do `/cliente` e mapa sem `DirectionsService`, só com `VITE_MAPS_NOVO=true`. A produção não muda. Já está na `claude/homologacao`.
+- **O ciclo de Fretes e as telas continuam bloqueados** pelos itens acima. Nada novo foi declarado homologado.
+- **Entrada nas telas:** a interface só tem login Google. Proposta sem mudar o aplicativo: o teste entra pela API do Firebase e grava a sessão no navegador do teste. A alternativa, um botão de e-mail só na homologação, mudaria a autenticação e precisa de aprovação.
+
 ## Última atualização: 31/12/2026, Maps no servidor e motorista sem veículo completo
 - **Maps no servidor migrado para a Routes API**, só na homologação (`MAPS_ROTAS=routes`). A produção continua no caminho antigo, sem mudança.
   - A mesma rota dá a mesma cotação assinada pelos dois caminhos (11 testes, controle negativo).
