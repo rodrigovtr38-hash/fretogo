@@ -27,6 +27,8 @@ Teste verde **não é** homologação: os itens 2 e 3 ainda precisam passar pelo
 
 ## 3. Matriz única
 
+> **Desde 31/12/2026 a matriz viva está em `FRETOGO_ESPECIFICACAO_MESTRE.md`** (seis estados: implementado, só em branch, emulador, infraestrutura real, a desenvolver, aguardando decisão). A tabela abaixo fica como histórico de 29/12 e não é mais atualizada. O projeto de homologação `fretogo-homologacao` já existe; nada foi publicado nele.
+
 Legenda das colunas: **Telas/rotas**; **Servidor** (Cloud Functions e módulo); **Dados** (coleções); **Testes** (unitários `u`, regras `r`, integração `i`, demo `d`); **Situação** (seção 2); **Depende de**.
 
 ### 3.1 Conta, cadastro e entrada
@@ -84,6 +86,7 @@ Legenda das colunas: **Telas/rotas**; **Servidor** (Cloud Functions e módulo); 
 | Limpeza segura dos fretes de teste | aba Dashboard | `limparFretesQA` | `auditoria_torre` | u, r, i, d | 2, 3 | P1 (regra sem `delete`) |
 | **Painel calculado no servidor (ADMIN-2)** | aba Dashboard | `painelTorre` | agregações + `painel_torre_cache` | u, r, i, d | 2, 3; índices compostos de produção a conferir; **escala para milhões não declarada** (seção 4C) | P1 + índices |
 | **Resumos diários da Torre (ADMIN-2b)** | aba Dashboard, "Desde o início" | `resumirTorreDiario`, `resumosTorre` | `torre_resumos`, `torre_resumos_controle` | u, r, i, medição | 2, 3; medido só no emulador | P1 + índices; medir na homologação |
+| **Perfil pessoal (UX-4c)** | `/conta`, `/perfil/prestador`, cartão do candidato | `salvarFotoPerfil`, `lerFotoPerfil`, `salvarContatoEmergencia`, `lerContatoEmergencia` | `perfis/{uid}/`, `contatos_emergencia`, `usuarios.foto` | u, r, i, demo | 2, 3 | P1 + Storage no projeto de homologação; decisão: empresa vê o contato? |
 | **Financeiro por mercado na Torre (ADMIN-2)** | aba Dashboard | `listarFinanceiro` | livro | u, i, d | 2, 3 | — |
 | Operação ao vivo (mapa) | aba Operação | originais | `fretes`, `motoristas_online` | d | 1 (código); ainda lê com `onSnapshot` em coleções inteiras | ADMIN-3 |
 | Papéis internos e auditoria visível | — | — | — | — | **5** | ADMIN-3 a ADMIN-6 |
@@ -132,11 +135,14 @@ Antes de cada grupo: atualizar a branch com a `main`, conferir o diff e o CI. De
 | Item | Situação no código | Depende do responsável |
 |---|---|---|
 | App apontar para outro projeto Firebase | **pronto**: `src/firebase.ts` lê `VITE_FB_*`; basta trocar as variáveis no ambiente **Preview** da Vercel | criar o projeto e cadastrar as variáveis do Preview na Vercel |
-| Regras e índices na homologação | prontos no repositório (`firestore.rules`, `firestore.indexes.json`) | autorizar a publicação no projeto de homologação |
-| Functions na homologação | o `deploy.yml` publica só em produção (`--project fretemax-4b257`); falta um fluxo manual para a homologação (proposta: `deploy-homologacao.yml`, só por botão, com segredo próprio) | criar a conta de serviço da homologação e o segredo no GitHub |
+| Regras e índices na homologação | regras prontas (`firestore.rules`). Índices: até a UX-4c ficavam só no painel; agora `firestore.indexes.json` traz os dois que o código exige (watchdog e fretes agendados). O `firebase.json` **não** declara o arquivo, então produção não muda; o fluxo de homologação o declara numa cópia temporária. Outros índices compostos aparecem no log, com o link para criar | rodar o fluxo de homologação |
+| Functions na homologação | **pronto (UX-4c)**: `.github/workflows/deploy-homologacao.yml`, só por botão, pede `HOMOLOGACAO`, recusa o projeto de produção; publica Functions, regras e índices. O `deploy.yml` de produção não mudou | criar a conta de serviço da homologação, o segredo `FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO` e a variável `FIREBASE_PROJETO_HOMOLOGACAO` |
 | Login Google no preview | depende dos domínios autorizados do Firebase Authentication do projeto de homologação | incluir o domínio dos previews |
 | Mercado Pago de teste | `api/` lê as credenciais do ambiente | credencial **de teste** no Preview da Vercel |
 | Dados | só contas de teste, nunca cópia de produção | — |
+| Avisos (push) | `VITE_FIREBASE_VAPID_KEY` lido pelo app; desde a UX-4c, ajudante, motorista sem veículo e empresa ativam em `/conta` | chave VAPID do projeto de homologação no Preview |
+
+Lista completa (variáveis por nome, matriz dos cinco perfis, PWA, notificações e WhatsApp): `docs/preparacao-homologacao.md`.
 
 ### 4C. Escala da Torre: o que a ADMIN-2 resolve e o que falta medir
 - **Resolvido:** o painel não soma mais 500 fretes no navegador; cada número é uma agregação do Firestore (`count`/`sum`) sobre a coleção inteira, com cache de 5 minutos.
@@ -161,7 +167,7 @@ Antes de cada grupo: atualizar a branch com a `main`, conferir o diff e o CI. De
 
 Cadastro e aprovação dos profissionais; cadastro e publicação da empresa; feed correto por perfil; candidatura e seleção; contrato e assinatura; agenda e limite; GPS, foto, PIN e presença; conclusão e avaliação; documento fiscal; pagamento e repasse **em ambiente de teste**; Torre; notificações; rotas antigas e PWA; Android, iPhone e computador.
 
-No demo local (40 etapas automáticas pelas telas) já passam: cadastro e aprovação, publicação da empresa, feeds separados, candidatura e seleção, contrato e assinatura, agenda, presença com GPS simulado, foto e PIN, conclusão e avaliação, documento fiscal, Torre (filas, exclusão, limpeza, painel) e rotas antigas. Faltam: pagamento e repasse de teste (E5-3, E5-4), notificações e GPS/câmera em aparelho real, e repetir tudo no ambiente de homologação.
+No demo local (43 etapas automáticas pelas telas desde a UX-4c; matriz por perfil em `docs/preparacao-homologacao.md`) já passam: cadastro e aprovação, publicação da empresa, feeds separados, candidatura e seleção, contrato e assinatura, agenda, presença com GPS simulado, foto e PIN, conclusão e avaliação, documento fiscal, Torre (filas, exclusão, limpeza, painel) e rotas antigas. Faltam: pagamento e repasse de teste (E5-3, E5-4), notificações e GPS/câmera em aparelho real, e repetir tudo no ambiente de homologação.
 
 ## 7. Quando é a hora da infraestrutura real
 

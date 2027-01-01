@@ -11,6 +11,7 @@ import { getFunctions, httpsCallable } from 'firebase/functions';
 import { app, auth, db } from '../firebase';
 import type { Impedimento, PedidoNaTorre, ServicosPrivacidade } from '../context/privacidadeContexto';
 import { preferenciasDe } from '../lib/avisos';
+import type { ContatoEmergencia } from '../lib/perfilPessoal';
 
 const chamar = async <T = any>(nome: string, dados: Record<string, unknown>): Promise<T> => {
   const resultado = await httpsCallable(getFunctions(app), nome)(dados);
@@ -51,4 +52,28 @@ export const servicosPrivacidadeFirebase: ServicosPrivacidade = {
     return preferenciasDe(snap.exists() ? snap.data().preferenciasNotificacao : null);
   },
   salvarPreferenciasAvisos: async (preferencias) => { await chamar('salvarPreferenciasNotificacao', { preferencias }); },
+  async lerFoto(alvo) {
+    const r = await chamar<{ foto: { contentType: string; conteudoBase64: string } | null }>('lerFotoPerfil', alvo ? { uid: alvo.uid, ...(alvo.vagaId ? { vagaId: alvo.vagaId } : {}) } : {});
+    return r?.foto ? { dataUrl: `data:${r.foto.contentType};base64,${r.foto.conteudoBase64}` } : null;
+  },
+  salvarFoto: async (foto) => { await chamar('salvarFotoPerfil', { foto }); },
+  removerFoto: async () => { await chamar('salvarFotoPerfil', { remover: true }); },
+  async lerContatoEmergencia() {
+    const r = await chamar<{ contato: ContatoEmergencia | null }>('lerContatoEmergencia', {});
+    return r?.contato || null;
+  },
+  salvarContatoEmergencia: async (c) => {
+    await chamar('salvarContatoEmergencia', { contato: { nome: c.nome.trim(), telefone: c.telefone, relacao: c.relacao, consentimento: true } });
+  },
+  removerContatoEmergencia: async () => { await chamar('salvarContatoEmergencia', { remover: true }); },
+  async ativarAvisosNoAparelho() {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return 'falhou';
+    // Perfil 'cliente' do aparelho = todos os avisos que não são do transportador
+    // (o servidor manda os de Serviços e da empresa para esse perfil).
+    const { NotificationService } = await import('./notificationService');
+    const token = await NotificationService.solicitarPermissao(uid, 'cliente');
+    if (token) return 'ativado';
+    return typeof Notification !== 'undefined' && Notification.permission === 'denied' ? 'negado' : 'falhou';
+  },
 };

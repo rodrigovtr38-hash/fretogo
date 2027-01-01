@@ -78,6 +78,9 @@ function usuarioAnonimizado(agora) {
     frotasIds: [],
     // CONT-3: preferências de aviso não fazem sentido numa conta excluída.
     preferenciasNotificacao: null,
+    // UX-4c: foto e contato de emergência são apagados na exclusão.
+    foto: null,
+    temContatoEmergencia: false,
     excluido: true,
     excluidoEm: agora,
     atualizadoEm: agora,

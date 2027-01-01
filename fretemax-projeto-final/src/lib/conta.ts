@@ -48,6 +48,10 @@ export interface UsuarioResumo {
   frotas?: number;
   /** Fase E3 (T5): cadastro de motorista sem veículo (usuarios.atividades.motoristaSemVeiculo). */
   motoristaSemVeiculo?: { status: string };
+  /** UX-4c: versão da foto de perfil (usuarios.foto.versao), quando há foto. */
+  fotoVersao?: string;
+  /** UX-4c: há contato de emergência guardado (o contato em si nunca vem para cá). */
+  temContatoEmergencia?: boolean;
 }
 
 export interface ResumoConta {
@@ -95,6 +99,9 @@ export function resumirUsuario(dados: Record<string, any> | null | undefined): U
     // Só aparece quando há frota, para não mudar o resumo de quem não tem.
     ...(frotas > 0 ? { frotas } : {}),
     ...(semVeiculo?.habilitada === true ? { motoristaSemVeiculo: { status: texto(semVeiculo.status) || 'pendente' } } : {}),
+    // UX-4c: só aparecem quando existem (o resumo de quem não tem não muda).
+    ...(dados.foto && typeof dados.foto.versao === 'string' ? { fotoVersao: dados.foto.versao } : {}),
+    ...(dados.temContatoEmergencia === true ? { temContatoEmergencia: true } : {}),
   };
 }
 

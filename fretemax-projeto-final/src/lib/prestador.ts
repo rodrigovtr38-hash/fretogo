@@ -8,6 +8,9 @@
 
 export const FUNCOES_PRESTADOR = ['ajudante_geral', 'carga_descarga', 'conferente', 'separador', 'empilhadeira', 'motorista_auxiliar'] as const;
 export const TRANSPORTE_PRESTADOR = ['proprio', 'publico', 'fornecido_pela_empresa'] as const;
+/** UX-4c: como a pessoa se locomove, várias opções (cópia de functions/lib/cadastro-regras.js). */
+export const LOCOMOCAO_PRESTADOR = ['carro_proprio', 'moto_propria', 'bicicleta', 'transporte_publico', 'aplicativo', 'a_pe', 'so_transporte_da_empresa'] as const;
+export type Locomocao = typeof LOCOMOCAO_PRESTADOR[number];
 export const ALIMENTACAO_PRESTADOR = ['propria', 'fornecida_pela_empresa', 'indiferente'] as const;
 /** FEED-2: cópia de functions/lib/cadastro-regras.js (opcionais; perfil antigo = indiferente). */
 export const TURNO_PREFERIDO = ['diurno', 'noturno', 'indiferente'] as const;
@@ -48,6 +51,41 @@ export const NOME_TRANSPORTE: Record<typeof TRANSPORTE_PRESTADOR[number], string
   fornecido_pela_empresa: 'Preciso que a empresa forneça',
 };
 
+export const NOME_LOCOMOCAO: Record<Locomocao, string> = {
+  carro_proprio: 'Carro próprio',
+  moto_propria: 'Moto própria',
+  bicicleta: 'Bicicleta',
+  transporte_publico: 'Ônibus, metrô ou trem',
+  aplicativo: 'Carro de aplicativo',
+  a_pe: 'A pé',
+  so_transporte_da_empresa: 'Só se a empresa levar',
+};
+
+/** Cópia de transporteDaLocomocao (servidor): só com a empresa > veículo próprio > o resto. */
+export function transporteDaLocomocao(locomocao: readonly string[]): string {
+  if (locomocao.includes('so_transporte_da_empresa')) return 'fornecido_pela_empresa';
+  if (locomocao.includes('carro_proprio') || locomocao.includes('moto_propria')) return 'proprio';
+  return locomocao.length ? 'publico' : '';
+}
+
+/**
+ * Perfil antigo só tem `transporte`: sugere a locomoção equivalente, que a
+ * pessoa confere ao editar. "Próprio" não diz se é carro ou moto: carro.
+ */
+export function locomocaoDoPerfilAntigo(transporte: string): Locomocao[] {
+  if (transporte === 'fornecido_pela_empresa') return ['so_transporte_da_empresa'];
+  if (transporte === 'proprio') return ['carro_proprio'];
+  if (transporte === 'publico') return ['transporte_publico'];
+  return [];
+}
+
+/** Marcar/desmarcar uma opção: "Só se a empresa levar" é exclusiva. */
+export function alternarLocomocao(atual: readonly Locomocao[], opcao: Locomocao, marcado: boolean): Locomocao[] {
+  if (!marcado) return atual.filter(l => l !== opcao);
+  if (opcao === 'so_transporte_da_empresa') return ['so_transporte_da_empresa'];
+  return [...atual.filter(l => l !== 'so_transporte_da_empresa' && l !== opcao), opcao];
+}
+
 export const NOME_ALIMENTACAO: Record<typeof ALIMENTACAO_PRESTADOR[number], string> = {
   propria: 'Levo a minha',
   fornecida_pela_empresa: 'Preciso que a empresa forneça',
@@ -84,7 +122,7 @@ export interface PerfilPrestador {
   regiao: { cidade: string; uf: string; lat: number | null; lng: number | null };
   raioKm: number;
   disponibilidade: Disponibilidade;
-  preferencias: { transporte: string; alimentacao: string; turno: TurnoPreferido; duracao: DuracaoPreferida; feriados: boolean };
+  preferencias: { transporte: string; locomocao: Locomocao[]; alimentacao: string; turno: TurnoPreferido; duracao: DuracaoPreferida; feriados: boolean };
   vinculo: { tipo: 'autonomo' } | { tipo: 'organizacao'; organizacaoId: string };
   cpf: string;
 }
@@ -101,7 +139,7 @@ export const PERFIL_VAZIO: PerfilPrestador = Object.freeze({
   regiao: { cidade: '', uf: '', lat: null, lng: null },
   raioKm: 20,
   disponibilidade: {},
-  preferencias: { transporte: '', alimentacao: '', turno: 'indiferente', duracao: 'indiferente', feriados: false },
+  preferencias: { transporte: '', locomocao: [], alimentacao: '', turno: 'indiferente', duracao: 'indiferente', feriados: false },
   vinculo: { tipo: 'autonomo' },
   cpf: '',
 }) as PerfilPrestador;
@@ -138,6 +176,9 @@ export function lerPerfilPrestador(dados: Record<string, any> | null | undefined
       disponibilidade,
       preferencias: {
         transporte: textoOu(dados.preferencias?.transporte),
+        locomocao: Array.isArray(dados.preferencias?.locomocao)
+          ? dados.preferencias.locomocao.filter((l: string) => (LOCOMOCAO_PRESTADOR as readonly string[]).includes(l))
+          : locomocaoDoPerfilAntigo(textoOu(dados.preferencias?.transporte)),
         alimentacao: textoOu(dados.preferencias?.alimentacao),
         turno: (TURNO_PREFERIDO as readonly string[]).includes(dados.preferencias?.turno) ? dados.preferencias.turno : 'indiferente',
         duracao: (DURACAO_PREFERIDA as readonly string[]).includes(dados.preferencias?.duracao) ? dados.preferencias.duracao : 'indiferente',
@@ -173,7 +214,7 @@ export function problemasDoPerfil(perfil: PerfilPrestador): string[] {
       }
     }
   }
-  if (!perfil.preferencias.transporte) problemas.push('Diga como você vai até o local.');
+  if (!perfil.preferencias.locomocao.length) problemas.push('Diga como você vai até o local.');
   if (!perfil.preferencias.alimentacao) problemas.push('Diga sua preferência de alimentação.');
   if (perfil.vinculo.tipo === 'organizacao' && !perfil.vinculo.organizacaoId) problemas.push('Escolha a empresa prestadora.');
   return [...new Set(problemas)];
@@ -193,7 +234,9 @@ export function paraEnvio(perfil: PerfilPrestador): Record<string, unknown> {
     raioKm: perfil.raioKm,
     disponibilidade,
     preferencias: {
-      transporte: perfil.preferencias.transporte,
+      // UX-4c: o servidor deriva o transporte da locomoção; mandamos os dois iguais.
+      transporte: transporteDaLocomocao(perfil.preferencias.locomocao),
+      locomocao: perfil.preferencias.locomocao,
       alimentacao: perfil.preferencias.alimentacao,
       turno: perfil.preferencias.turno,
       duracao: perfil.preferencias.duracao,
@@ -246,14 +289,17 @@ export interface ItemCompletude { id: string; texto: string; feito: boolean }
  * Lista do que deixa o perfil completo. Não muda quem pode se candidatar
  * (isso é a elegibilidade do servidor): só orienta a pessoa.
  */
-export function completudeDoPerfil(perfil: PerfilPrestador, situacao: SituacaoVerificacao, extra: { documentoEnviado: boolean; telefone: boolean }): ItemCompletude[] {
+export function completudeDoPerfil(perfil: PerfilPrestador, situacao: SituacaoVerificacao, extra: { documentoEnviado: boolean; telefone: boolean; foto?: boolean; contatoEmergencia?: boolean }): ItemCompletude[] {
   const temDias = Object.values(perfil.disponibilidade).some(l => l && l.length);
   return [
     { id: 'atividades', texto: 'Atividades que você faz', feito: perfil.funcoes.length > 0 },
     { id: 'regiao', texto: 'Região confirmada no mapa', feito: perfil.regiao.lat !== null && perfil.regiao.lng !== null },
     { id: 'dias', texto: 'Dias e horários disponíveis', feito: temDias },
-    { id: 'preferencias', texto: 'Preferências de transporte, alimentação, turno e duração', feito: Boolean(perfil.preferencias.transporte && perfil.preferencias.alimentacao) && (perfil.preferencias.turno !== 'indiferente' || perfil.preferencias.duracao !== 'indiferente' || perfil.preferencias.feriados) },
+    { id: 'preferencias', texto: 'Locomoção, alimentação, turno e duração', feito: Boolean(perfil.preferencias.locomocao.length && perfil.preferencias.alimentacao) && (perfil.preferencias.turno !== 'indiferente' || perfil.preferencias.duracao !== 'indiferente' || perfil.preferencias.feriados) },
     { id: 'telefone', texto: 'Telefone na sua conta', feito: extra.telefone },
+    // UX-4c: ficam na conta (/conta), valem para todas as atividades.
+    { id: 'foto', texto: 'Foto de perfil (em Minha conta)', feito: extra.foto === true },
+    { id: 'emergencia', texto: 'Contato de emergência (em Minha conta)', feito: extra.contatoEmergencia === true },
     { id: 'documento', texto: 'Documento enviado para a Torre', feito: extra.documentoEnviado || situacao.emAnalise || situacao.status === 'aprovada' },
     { id: 'aprovacao', texto: 'Cadastro aprovado pela Torre', feito: situacao.status === 'aprovada' },
   ];

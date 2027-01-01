@@ -112,7 +112,7 @@ describe('exclusão de conta: regras puras do servidor', () => {
 
   it('anonimização tira nome, e-mail, telefone, atividades e vínculos', () => {
     const u = exclusao.usuarioAnonimizado('AGORA');
-    expect(u).toEqual({ nome: 'Conta excluída', email: null, telefone: null, atividades: {}, organizacoesIds: [], frotasIds: [], preferenciasNotificacao: null, excluido: true, excluidoEm: 'AGORA', atualizadoEm: 'AGORA' });
+    expect(u).toEqual({ nome: 'Conta excluída', email: null, telefone: null, atividades: {}, organizacoesIds: [], frotasIds: [], preferenciasNotificacao: null, foto: null, temContatoEmergencia: false, excluido: true, excluidoEm: 'AGORA', atualizadoEm: 'AGORA' });
     expect(exclusao.motivoDecisaoRecusada(null, 'executar')).toMatch(/não encontrado/);
     expect(exclusao.motivoDecisaoRecusada({ status: 'concluida' }, 'executar')).toMatch(/já foi decidido/);
     expect(exclusao.motivoDecisaoRecusada({ status: 'pendente' }, 'apagar')).toMatch(/inválida/);

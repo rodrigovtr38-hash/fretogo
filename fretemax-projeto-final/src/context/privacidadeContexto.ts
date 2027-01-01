@@ -8,6 +8,10 @@
 import { createContext, useContext } from 'react';
 
 import type { PreferenciasAvisos } from '../lib/avisos';
+import type { ContatoEmergencia } from '../lib/perfilPessoal';
+
+/** UX-4c: foto pronta para mostrar (data URL) ou nenhuma. */
+export type FotoPerfil = { dataUrl: string } | null;
 
 export const FRASE_CONFIRMACAO = 'EXCLUIR';
 
@@ -46,6 +50,20 @@ export interface ServicosPrivacidade {
   /** CONT-3: preferências de aviso da contratação por período (usuarios/{uid}). */
   lerPreferenciasAvisos: () => Promise<PreferenciasAvisos>;
   salvarPreferenciasAvisos: (p: PreferenciasAvisos) => Promise<void>;
+  /** UX-4c: foto de perfil. Sem `uid`, a da própria pessoa; com `vagaId`, a de um candidato da vaga. */
+  lerFoto?: (alvo?: { uid: string; vagaId?: string }) => Promise<FotoPerfil>;
+  salvarFoto?: (foto: { contentType: string; conteudoBase64: string }) => Promise<void>;
+  removerFoto?: () => Promise<void>;
+  /** UX-4c: contato de emergência (só a própria pessoa e a Torre leem). */
+  lerContatoEmergencia?: () => Promise<ContatoEmergencia | null>;
+  salvarContatoEmergencia?: (c: ContatoEmergencia) => Promise<void>;
+  removerContatoEmergencia?: () => Promise<void>;
+  /**
+   * UX-4c: pede a permissão de aviso do navegador e registra este aparelho
+   * na conta (registrarDispositivo). Usado por quem não passa por /cliente
+   * nem /motorista (ajudante, motorista sem veículo, empresa).
+   */
+  ativarAvisosNoAparelho?: () => Promise<'ativado' | 'negado' | 'falhou'>;
 }
 
 const indisponivel = async (): Promise<never> => {

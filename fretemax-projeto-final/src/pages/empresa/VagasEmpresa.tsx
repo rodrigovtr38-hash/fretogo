@@ -12,6 +12,7 @@
 // Sem valores nem taxas (fase E5).
 // =========================================================
 
+import FotoDoCandidato from '../../components/FotoDoCandidato';
 import type { ResumoReputacao } from '../../context/contratosContexto';
 import { useReputacaoDosCandidatos } from '../../hooks/useReputacao';
 import { textoReputacao } from '../../lib/contrato';
@@ -173,13 +174,16 @@ function Candidato({ c, nota, podeDecidir, vagaAberta, ocupado, aoDecidir, aoMud
   return (
     <li aria-label={`Candidato ${p.nome || ''}`} className="flex flex-col gap-2 border-b border-slate-200 py-3 last:border-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3">
+          <FotoDoCandidato uid={c.profissionalUid} vagaId={c.vagaId} nome={p.nome} />
+          <div className="min-w-0">
           <p className="break-words font-semibold text-tinta">{p.nome || 'Motorista'}</p>
           <p className="text-xs text-slate-600">
             CNH {p.cnhCategoria}{p.ear ? ' com EAR' : ''} · {p.experienciaAnos} ano(s) de experiência{p.cidade ? ` · ${p.cidade}/${p.uf}` : ''}
           </p>
           {p.categoriasExperiencia.length > 0 && <p className="text-xs text-slate-600">Já dirigiu: {p.categoriasExperiencia.map(x => NOME_CATEGORIA[x] || x).join(', ')}</p>}
           {p.apresentacao && <p className="mt-1 text-sm text-slate-700">{p.apresentacao}</p>}
+          </div>
         </div>
         <Selo tom={tom}>{NOME_STATUS_CANDIDATURA[c.status]}</Selo>
       </div>

@@ -9,6 +9,10 @@ import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { registrarServiceWorker } from './pwa/registro';
+import { capturarPedidoDeInstalacao } from './pwa/instalacao';
+
+// UX-4c: guarda o pedido de instalação do navegador (dispara cedo, uma vez).
+capturarPedidoDeInstalacao();
 
 /* =========================================================
    GLOBAL RUNTIME FLAGS

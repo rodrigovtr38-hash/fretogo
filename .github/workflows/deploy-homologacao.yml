@@ -1,0 +1,218 @@
+# =========================================================
+# Deploy homologação: publica Functions, regras e índices do Firestore no
+# projeto Firebase de HOMOLOGAÇÃO. Nunca em produção.
+#
+# - Só roda por botão (Actions → "Deploy homologação" → Run workflow): nunca
+#   por push, PR ou agenda. O deploy.yml (produção) não é tocado.
+# - O código publicado é o da branch escolhida no botão. As travas vêm sempre
+#   da branch principal (.github/scripts/homologacao.mjs, checkout separado):
+#   uma branch não consegue afrouxá-las.
+# - Segredos e entradas só entram como variáveis de ambiente; nenhum valor é
+#   escrito direto nos comandos nem impresso nos logs.
+# - Sem --force: o deploy não apaga Function que exista no projeto e não exista
+#   no código. Para apagar de propósito: permitir_exclusao = sim (a lista sai no log).
+# - Arquivos temporários são apagados num passo que roda mesmo se o deploy falhar.
+#
+# Pré-requisitos (responsável):
+# - Acesso ao Google Cloud, um dos dois:
+#   a) Preferido, sem chave guardada (Workload Identity Federation): variáveis
+#      FIREBASE_WIF_PROVIDER (projects/<número>/locations/global/workloadIdentityPools/<pool>/providers/<provedor>)
+#      e FIREBASE_CONTA_DEPLOY_HOMOLOGACAO (e-mail da conta de publicação do projeto).
+#   b) Alternativa: segredo FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO com o JSON da
+#      conta de serviço DO PROJETO DE HOMOLOGAÇÃO (o project_id é conferido).
+#   Nos dois casos a conta firebase-adminsdk é recusada.
+# - Segredo APP_SECRET_HOMOLOGACAO: texto aleatório de 32+ caracteres,
+#   diferente do de produção (as Functions assinam a cotação do frete com ele).
+# - Opcional: segredo GOOGLE_MAPS_API_KEY_HOMOLOGACAO (chave do projeto de homologação,
+#   restrita às APIs de rota e geocodificação). Sem ela, a cotação de frete falha fechada.
+# - Variável FIREBASE_PROJETO_HOMOLOGACAO: id do projeto de homologação.
+# - Opcional: no ambiente "homologacao" (Settings → Environments), exigir
+#   aprovação de uma pessoa antes de cada execução.
+# =========================================================
+name: Deploy homologação
+
+on:
+  workflow_dispatch:
+    inputs:
+      alvo:
+        description: 'O que publicar'
+        required: true
+        default: 'functions,firestore'
+        type: choice
+        options:
+          - 'functions,firestore'
+          - 'functions'
+          - 'firestore'
+      confirmacao:
+        description: 'Digite HOMOLOGACAO para confirmar'
+        required: true
+        type: string
+      permitir_exclusao:
+        description: 'Apagar Functions que não existem mais no código?'
+        required: true
+        default: 'nao'
+        type: choice
+        options:
+          - 'nao'
+          - 'sim'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-homologacao
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publicar na homologação
+    runs-on: ubuntu-latest
+    environment: homologacao
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      # Só para a autenticação federada (token OIDC do GitHub); não dá escrita no repositório.
+      id-token: write
+    env:
+      PROJETO: ${{ vars.FIREBASE_PROJETO_HOMOLOGACAO }}
+      ALVO: ${{ inputs.alvo }}
+      CONFIRMACAO: ${{ inputs.confirmacao }}
+      PERMITIR_EXCLUSAO: ${{ inputs.permitir_exclusao }}
+      PROVEDOR: ${{ vars.FIREBASE_WIF_PROVIDER }}
+      CONTA_DEPLOY: ${{ vars.FIREBASE_CONTA_DEPLOY_HOMOLOGACAO }}
+      TRAVA: ${{ github.workspace }}/_controle/.github/scripts/homologacao.mjs
+      APP: ${{ github.workspace }}/app/fretemax-projeto-final
+    steps:
+      - name: Travas da branch principal
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: _controle
+          persist-credentials: false
+
+      - name: Código da branch escolhida
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: app
+          persist-credentials: false
+
+      - name: Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Conferir confirmação, projeto, regras e índices
+        run: |
+          node "$TRAVA" projeto
+          node "$TRAVA" indices "$APP"
+
+      - name: Escolher o acesso ao Google Cloud
+        id: acesso
+        run: node "$TRAVA" acesso
+
+      - name: Autenticação federada (sem chave guardada)
+        id: federada
+        if: steps.acesso.outputs.metodo == 'federacao'
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.FIREBASE_WIF_PROVIDER }}
+          service_account: ${{ vars.FIREBASE_CONTA_DEPLOY_HOMOLOGACAO }}
+          create_credentials_file: true
+          export_environment_variables: false
+
+      - name: Firebase CLI (mesma linha de versão da produção)
+        # O deploy.yml de produção instala a versão mais nova (16.x desde 16/12/2026).
+        # Aqui ela fica fixa; atualizar de propósito, conferindo as mensagens usadas abaixo.
+        run: npm install -g firebase-tools@16.0.1 --no-audit --no-fund
+
+      - name: Dependências das Functions
+        if: contains(inputs.alvo, 'functions')
+        run: npm ci --no-audit --no-fund
+        working-directory: app/fretemax-projeto-final/functions
+
+      - name: Credenciais temporárias (conferidas, sem imprimir)
+        env:
+          METODO: ${{ steps.acesso.outputs.metodo }}
+          ARQ_FEDERADA: ${{ steps.federada.outputs.credentials_file_path }}
+          CONTA_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_HOMOLOGACAO }}
+          APP_SECRET_H: ${{ secrets.APP_SECRET_HOMOLOGACAO }}
+          MAPS_H: ${{ secrets.GOOGLE_MAPS_API_KEY_HOMOLOGACAO }}
+        run: |
+          umask 077
+          if [[ "$METODO" == "federacao" ]]; then
+            node "$TRAVA" federada "$ARQ_FEDERADA"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$ARQ_FEDERADA" >> "$GITHUB_ENV"
+          else
+            node "$TRAVA" credencial "$RUNNER_TEMP/fg-conta.json"
+            echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/fg-conta.json" >> "$GITHUB_ENV"
+          fi
+          if [[ "$ALVO" == *functions* ]]; then
+            node "$TRAVA" appsecret "$APP/functions/.env.$PROJETO"
+            # Projeto novo: distância pela Routes API (as legadas Directions e Distance
+            # Matrix não ligam em projeto criado depois de 01/03/2025). Produção não recebe.
+            echo "MAPS_ROTAS=routes" >> "$APP/functions/.env.$PROJETO"
+          fi
+
+      - name: Conferir que nenhuma Function será apagada
+        if: contains(inputs.alvo, 'functions')
+        working-directory: app/fretemax-projeto-final
+        run: |
+          # Functions do código da branch (carrega o index.js sem chamar nada). Sem a credencial:
+          # a listagem não usa o Google, e o firebase-admin 12 recusa a credencial federada.
+          env -u GOOGLE_APPLICATION_CREDENTIALS node -e "process.env.GCLOUD_PROJECT=process.env.PROJETO; process.env.FIREBASE_CONFIG=JSON.stringify({projectId:process.env.PROJETO}); const f=require('./functions/index.js'); process.stdout.write(JSON.stringify(Object.keys(f).sort()))" > "$RUNNER_TEMP/fg-codigo.json"
+          # Functions publicadas no projeto (projeto novo: lista vazia).
+          if ! firebase functions:list --json --project "$PROJETO" > "$RUNNER_TEMP/fg-publicadas.json" 2>/dev/null; then
+            echo "::warning::Não foi possível listar as Functions publicadas (projeto novo?). O deploy segue sem forçar e recusa apagar qualquer Function."
+            echo '{}' > "$RUNNER_TEMP/fg-publicadas.json"
+          fi
+          node "$TRAVA" exclusoes "$RUNNER_TEMP/fg-publicadas.json" "$RUNNER_TEMP/fg-codigo.json"
+
+      - name: Publicar
+        working-directory: app/fretemax-projeto-final
+        run: |
+          # O firebase.json não declara índices (em produção eles ficam no painel). Uma cópia
+          # temporária os declara só aqui; o firebase.json do repositório não muda.
+          node -e "const c=require('./firebase.json'); c.firestore={...c.firestore, indexes:'firestore.indexes.json'}; require('fs').writeFileSync('firebase.homologacao.tmp.json', JSON.stringify(c))"
+          LISTA=""
+          if [[ "$ALVO" == *functions* ]]; then LISTA="functions"; fi
+          if [[ "$ALVO" == *firestore* ]]; then LISTA="${LISTA:+$LISTA,}firestore:rules,firestore:indexes"; fi
+          EXTRA=()
+          if [[ "$PERMITIR_EXCLUSAO" == "sim" && "$ALVO" == *functions* ]]; then EXTRA=(--force); fi
+          if [[ "$ALVO" == *functions* ]]; then
+            # Política de limpeza das imagens das Functions (só apaga imagens antigas de build).
+            # Sem ela, o deploy sem --force termina com erro depois de publicar. No primeiro
+            # deploy o repositório de imagens ainda não existe e o comando só avisa.
+            firebase functions:artifacts:setpolicy --days 1 --force --project "$PROJETO" --non-interactive || true
+          fi
+          set +e
+          firebase deploy --config firebase.homologacao.tmp.json --only "$LISTA" --project "$PROJETO" --non-interactive "${EXTRA[@]}" 2>&1 | tee "$RUNNER_TEMP/fg-deploy.log"
+          CODIGO=${PIPESTATUS[0]}
+          set -e
+          if [[ $CODIGO -ne 0 ]]; then
+            # Única falha tolerada: a do primeiro deploy, quando faltava só a política de limpeza.
+            # Erro de qualquer Function aparece antes no log ("had errors") e continua derrubando o job.
+            if grep -q "could not set up cleanup policy" "$RUNNER_TEMP/fg-deploy.log" \
+               && ! grep -q "Functions deploy had errors" "$RUNNER_TEMP/fg-deploy.log"; then
+              echo "Deploy concluído; só faltava a política de limpeza. Definindo agora."
+              firebase functions:artifacts:setpolicy --days 1 --force --project "$PROJETO" --non-interactive
+            else
+              exit "$CODIGO"
+            fi
+          fi
+
+      - name: Conferir que todas as Functions do código foram publicadas
+        if: contains(inputs.alvo, 'functions')
+        working-directory: app/fretemax-projeto-final
+        run: |
+          firebase functions:list --json --project "$PROJETO" > "$RUNNER_TEMP/fg-publicadas.json"
+          node "$TRAVA" publicadas "$RUNNER_TEMP/fg-publicadas.json" "$RUNNER_TEMP/fg-codigo.json"
+
+      - name: Apagar arquivos temporários (sempre)
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/fg-conta.json" "$RUNNER_TEMP/fg-codigo.json" "$RUNNER_TEMP/fg-publicadas.json" "$RUNNER_TEMP/fg-deploy.log" \
+                "$APP/firebase.homologacao.tmp.json"
+          if [[ -n "$PROJETO" ]]; then rm -f "$APP/functions/.env.$PROJETO"; fi
+          # Arquivo da federação (a action também o apaga no passo final dela).
+          if [[ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]]; then rm -f "$GOOGLE_APPLICATION_CREDENTIALS"; fi
+          echo "Temporários apagados."

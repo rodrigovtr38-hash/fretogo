@@ -2,7 +2,45 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
-## Última atualização: 30/12/2026, ADMIN-2b
+## Última atualização: 31/12/2026, especificação mestre e bloqueio do Preview
+- Feito:
+  - `docs/FRETOGO_ESPECIFICACAO_MESTRE.md`: fonte única do produto e do estado de cada item, com seis estados (implementado, só em branch, emulador, infraestrutura real, a desenvolver, aguardando decisão). Nenhum item está em infraestrutura real.
+  - Fretes de hoje explicados pelo código: tarifa no pagamento antecipado, conexão no aceite, sem negociação no app.
+  - Comercial: o que está em vigor e o que é proposta; divergências corrigidas em `decisoes-comerciais.md`, `modelo-comercial-fretogo.md` e `FRETOGO_PLANO_CONCLUSAO.md` (a matriz antiga virou histórico).
+  - Vercel: 5 variáveis de bloqueio criadas só no Preview da `claude/homologacao`. A branch não herda mais a credencial do Firebase de produção nem os tokens do Mercado Pago. As 14 existentes ficaram intactas (conferência independente).
+- Não veio na mensagem: `apiKey`, `appId` e VAPID pública. As 8 variáveis de configuração web esperam esses valores; o bucket já está fixo no script.
+- **Próximo passo exato:**
+  1. Com os 3 valores, rodo `scripts/vercel-homologacao.mjs --aplicar`.
+  2. Com os segredos do GitHub cadastrados e o merge do #61 autorizado, mesclo, confiro que o deploy de produção não rodou e acompanho "Deploy homologação" na `claude/homologacao`.
+  3. Depois, a validação dos cinco perfis no preview.
+
+## Última atualização: 31/12/2026, auditoria do ambiente real de homologação
+- Acessos desta sessão: GitHub (PRs e CI: sim; segredos, variáveis e disparo de fluxos: **não**, 403); Vercel (leitura e variáveis do projeto `fretogo`: sim); Google Cloud e Firebase: **não** (nenhuma credencial).
+- Feito pelo responsável (informado): Blaze, Firestore em `southamerica-east1`, Storage, app web, login Google, domínio do preview autorizado, FCM v1, chave VAPID.
+- Feito aqui: `scripts/vercel-homologacao.mjs` refeito para **não alterar nenhuma variável existente** (as 13 compartilhadas são sensíveis; mudar o ambiente delas não tem garantia de preservar o valor de Production). Agora cria variáveis de Preview presas à branch `claude/homologacao`: 8 de configuração e 5 de bloqueio, para a branch não herdar segredo de produção. Simulado: 14 existentes, nenhuma alterada, 13 a criar. Credencial da `api/` com menor privilégio definida (conta nova só com `roles/datastore.user`). Testes automáticos no preview: bypass para automação da Vercel, sem desligar a proteção.
+- Pendências verdadeiras: me passar `apiKey`, `appId` e a VAPID pública; conferir alerta de orçamento e região do Storage; criar as contas de serviço de publicação e de execução da `api/`; cadastrar os 2 segredos e a variável do GitHub; autorizar o merge do #61 e a aplicação do script; decidir o login por e-mail só na homologação.
+- **Próximo passo exato:** com os 3 valores públicos, aplico o script da Vercel; com os segredos do GitHub cadastrados e o merge do #61 autorizado, mesclo, confiro que o deploy de produção não rodou e acompanho "Deploy homologação" na `claude/homologacao`.
+
+## Última atualização: 31/12/2026, conferência da homologação (projeto `fretogo-homologacao` criado)
+- Feito: branch `claude/homologacao` (última etapa + `main`, Functions em Node 22); trava de Node 22; `deploy.yml` de produção com filtro de caminhos (só publica quando mudam `functions/**` ou `firebase.json`), no #61; homologação com `firebase-tools` 16.0.1 fixo; `scripts/vercel-homologacao.mjs` (separação do Preview, simulação); auditoria do `deploy.yml` com proposta; documento de preparação corrigido com o que falta cadastrar.
+- Testes: 666 unitários, 87 regras, 59 Functions, 194 integração; `actionlint` sem problemas.
+- Pendências do responsável: Firebase (Blaze com alerta, Firestore, Storage, login Google e domínio do preview, app web, VAPID, conta de serviço de publicação); GitHub (2 segredos e 1 variável); autorizar o merge do #61 e a separação do Preview na Vercel; decidir o acesso dos testes automáticos ao preview; autorizar a correção do nome do segredo do webhook em produção.
+- **Próximo passo exato:** o responsável cadastra Firebase e GitHub e autoriza o #61; depois do merge, confere-se que o deploy de produção não rodou, e o responsável roda "Deploy homologação" na `claude/homologacao` com `functions,firestore`.
+
+## 30/12/2026, UX-4c
+
+**UX-4c, perfil pessoal e locomoção (30/12/2026)**: branch `claude/ux-4c-perfil-pessoal` (base: ADMIN-2b, #59).
+- Locomoção do ajudante com várias opções (carro, moto, bicicleta, ônibus, aplicativo, a pé, "só se a empresa levar"); o servidor deriva o campo antigo `transporte`, então candidatura, contrato e Torre não mudaram, e os perfis antigos continuam válidos.
+- Foto de perfil na conta (`/conta`), guardada sem link público; aparece no cartão do candidato só para a empresa da vaga; iniciais quando não há foto.
+- Contato de emergência na conta, com consentimento escrito e versionado; só a pessoa e a Torre leem (Torre com motivo, auditado). A empresa não vê.
+- Completude do perfil do ajudante ganhou foto e contato. A exclusão de conta apaga os dois. Exports 94 → 98.
+- Testes: type-check ok, build ok, unitários 620, regras 87, funções 59, integração da UX-4c 8/8 (mais a exclusão e o cadastro), homologação pelas telas 43/43 (etapa nova: foto e contato com consentimento; a empresa vê a foto do candidato). Evidência em `docs/evidencias/ux-4c/`.
+- **Auditoria do PWA e dos avisos:** as áreas novas não ofereciam instalação nem orientação para iPhone; agora a `/conta` oferece as duas (opcional, sem bloquear nada). **Falha corrigida:** ajudante, motorista sem veículo e empresa nunca registravam o aparelho (só `/cliente` e `/motorista` faziam isso), então não recebiam push; agora "Ativar avisos neste aparelho" na `/conta`. WhatsApp: não há integração oficial (só um envio genérico para `WHATSAPP_API_URL` nos fretes agendados); o que falta está documentado, sem simular envio.
+- **Homologação preparada no código:** matriz dos cinco perfis, lista de variáveis por nome e fluxo `.github/workflows/deploy-homologacao.yml` (só por botão, recusa produção). Tudo em `docs/preparacao-homologacao.md`.
+- **Decisão pendente (produto e jurídico):** a empresa deve ver o contato de emergência durante um contrato confirmado? Hoje não vê.
+- **Próximo passo exato (depende do responsável):** criar o projeto Firebase de homologação e cadastrar o segredo, a variável do GitHub e as variáveis do Preview da Vercel (`docs/preparacao-homologacao.md`, seção 3). Em paralelo, no código: E5-3 (pagamento de teste) e o feed nacional de transportadores.
+
+## 30/12/2026, ADMIN-2b
 
 **ADMIN-2b, resumos diários da Torre (30/12/2026)**: branch `claude/admin-2b-resumos` (base: UX-4b, #58).
 - "Desde o início" deixa de contar o histórico inteiro a cada atualização: os dias com mais de 35 dias vêm de resumos diários (`torre_resumos`), e os últimos 35 dias continuam ao vivo. Os outros períodos não mudaram.

@@ -2,6 +2,7 @@
 
 ## Retomar o trabalho (ler primeiro)
 1. Ler `docs/FRETOGO_PLANO_CONCLUSAO.md` (estado real, matriz única, grupos de integração e fases até o lançamento), `docs/FRETOGO_PLANO_UNICO.md` (estado real, modalidades, modelo comercial, ordem dos PRs e publicação) e `docs/FRETOGO_CURRENT_STATUS.md` (último passo concluído, pendências do responsável e o **próximo passo exato**).
+1b. **Estado de cada funcionalidade e o que é proposta ou decisão:** `docs/FRETOGO_ESPECIFICACAO_MESTRE.md` (fonte única; substitui a matriz do plano de conclusão). Atualizar ao mudar o estado de um item.
 2. Ler `docs/FRETOGO_MASTER_PLAN.md` (fases E0 a E7, pontos de aprovação) e, conforme a tarefa, `FRETOGO_PRODUCT_MAP.md`, `FRETOGO_SCREEN_MAP.md`, `FRETOGO_DATA_ARCHITECTURE.md`, `FRETOGO_INTEGRATIONS.md`, `FRETOGO_COMMERCIAL_MODEL.md`, `FRETOGO_TEST_PLAN.md`.
 3. Conferir no GitHub os PRs abertos, a base de cada um e o CI (`gh api repos/rodrigovtr38-hash/fretogo/pulls?state=open`). Nunca depender só do histórico da conversa.
 4. Ao terminar cada etapa: atualizar `FRETOGO_CURRENT_STATUS.md` (feito, arquivos, testes, decisões, pendências, próximo passo) e `FRETOGO_CHANGELOG.md`.
@@ -101,7 +102,7 @@ npm run test:pwa        # dois builds com Firebase falso + Chromium (Playwright)
 ```
 Exige Java 21 e firebase-tools 15 (a 16 pede Java 25). O `test:pwa` usa o Chromium do Playwright no modo sem tela novo (`channel: 'chromium'`); no CI ele é instalado com `npx playwright install --with-deps chromium`. Projeto de teste: `demo-fretogo` (nunca um projeto real).
 Testes de telas e rotas: arquivos `tests/unit/*.test.tsx` com `// @vitest-environment jsdom` e `@testing-library/react`; as páginas antigas entram como marcadores (`vi.mock`), sem Firebase.
-`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 94). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
+`tests/unit/functions-exports.test.ts` fixa a lista exata de exports (hoje 98). Mudar essa lista é decisão consciente: o `deploy.yml` usa `--force` e apaga em produção a função que sumir do código.
 Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI verde; os de A1–A3 viraram testes obrigatórios na etapa 0.5.
 
 ## Fluxo de trabalho
@@ -212,7 +213,7 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - Exclusão de conta (LGPD): a pessoa pede em `/conta` (`src/pages/MinhaConta.tsx`, link no `/inicio`) escrevendo `EXCLUIR`; a Torre decide na aba Frota (`src/pages/torre/FilaExclusoes.tsx`). Functions em `functions/modulos/conta.js` (`solicitarExclusaoConta`, `cancelarExclusaoConta`, `listarSolicitacoesExclusao`, `decidirExclusaoConta`); regras puras em `functions/lib/exclusao-conta.js`. Contexto `src/context/privacidadeContexto.ts` (real: `src/services/privacidadeService.ts`).
 - Impedimentos (conferidos de novo na execução): frete em andamento (cliente ou motorista), contrato `confirmada`, única pessoa dona de empresa.
 - Executar apaga: `prestadores/{uid}`, `motoristas_sem_veiculo/{uid}`, arquivos pessoais em `verificacoes/{uid}/` (os de verificação de organização e veículo ficam), fotos em `contratos/*/{uid}/`, `dispositivos`, login. Anonimiza: `usuarios/{uid}` (nome "Conta excluída", sem e-mail e telefone), `perfil` das candidaturas, foto e posição da presença, vínculos de equipe e frota (`removido`). Guarda: fretes, pagamentos, auditoria e `motoristas_cadastros` (retido até validação jurídica; a Torre vê o aviso).
-- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1, 80 desde a CONT-2, 81 desde a CONT-2b, 83 desde a CONT-3, 86 desde a CONT-4, 87 desde a E5-1, 88 desde a ADMIN-1, 91 desde a E5-2, 92 desde a ADMIN-2, 94 desde a ADMIN-2b).
+- `solicitacoes_exclusao/{uid}`: a pessoa e a Torre leem; só o servidor grava. Exports: 72 (73 desde a FEED-2, 77 desde a CONT-1, 80 desde a CONT-2, 81 desde a CONT-2b, 83 desde a CONT-3, 86 desde a CONT-4, 87 desde a E5-1, 88 desde a ADMIN-1, 91 desde a E5-2, 92 desde a ADMIN-2, 94 desde a ADMIN-2b, 98 desde a UX-4c).
 - Homologação pelas telas: `node scripts/demo-homologacao.mjs <pasta>` com o demo rodando (18 etapas dos cinco perfis, incluindo bloqueios e rotas antigas; altera os dados, então reinicie o demo antes de rodar de novo). Resultado e limites em `docs/homologacao-automatizada.md`. `DEMO_COMPUTADOR=1` captura em 1366×900. No demo, a localização da cidade usa a tabela `cidadeDemo` (`src/lib/ambienteDemo.ts`), porque não há chave do Maps.
 
 
@@ -281,3 +282,14 @@ Testes de falha conhecida (`it.fails`) não podem virar `skip` para obter CI ver
 - "Sem uso" só com alcançabilidade a partir das entradas (`main.tsx`, `pwa/sw.js`, `functions/index.js`, `api/*`, inclusive `import()` das rotas) **e** conferência pelo mapa do build; nunca só por busca de import.
 - Não remover `ClientContext`/`DriverContext` sem teste do retorno do Mercado Pago e da viagem ativa. A FTI antiga (`src/core/ai`, peças sem uso) fica para a etapa FTI/Gemini.
 
+
+## Perfil pessoal (UX-4c)
+- Foto de perfil e contato de emergência são **da conta** (valem para todas as atividades), editados em `/conta`; não criar campo igual em `prestadores` ou `motoristas_sem_veiculo`.
+- Functions em `functions/modulos/perfil-pessoal.js` (regras puras em `functions/lib/perfil-pessoal.js`, cópia em `src/lib/perfilPessoal.ts`, comparada em `tests/unit/ux-4c.test.tsx`): `salvarFotoPerfil`, `lerFotoPerfil`, `salvarContatoEmergencia`, `lerContatoEmergencia`.
+- Foto: `perfis/{uid}/foto-{hash12}.{ext}` pelo Admin SDK, sem link público; `usuarios/{uid}.foto` guarda só versão e tipo. Vê: a pessoa, a Torre e membro ativo da empresa da vaga a que a pessoa se candidatou (`vagaId` obrigatório). Cartão do candidato: `src/components/FotoDoCandidato.tsx` (iniciais sem foto).
+- Contato de emergência: `contatos_emergencia/{uid}` (fechado nas regras), com o texto e a versão do consentimento. Só a pessoa e a Torre leem; a Torre com motivo, auditado em `auditoria_torre` sem copiar o contato. **A empresa não vê** (liberar durante um contrato é decisão de produto e jurídica). `usuarios/{uid}.temContatoEmergencia` só diz que existe.
+- Exclusão de conta apaga a foto e o contato.
+- Locomoção do ajudante: `preferencias.locomocao` (várias opções, `LOCOMOCAO_PRESTADOR`; "Só se a empresa levar" é exclusiva). O servidor deriva o campo antigo `transporte` (usado por candidatura, contrato e Torre); perfil antigo sem `locomocao` continua válido.
+- Completude: foto e contato entram em `completudeDoPerfil`; só orientam, não mudam quem pode se candidatar.
+- PWA e avisos (UX-4c): instalação opcional oferecida em `/conta` (`src/pwa/instalacao.ts`; o `main.tsx` guarda o `beforeinstallprompt`; iPhone com passo a passo). "Ativar avisos neste aparelho" na `/conta` registra o aparelho com o perfil `cliente`, que é o perfil para onde o servidor manda os avisos de Serviços e da empresa. Nunca bloquear o uso por falta de instalação ou de permissão.
+- Homologação: `.github/workflows/deploy-homologacao.yml` (manual, recusa `fretemax-4b257`, sem `--force`), travas em `.github/scripts/homologacao.mjs` (sempre a cópia da `main`), testes em `tests/unit/workflow-homologacao.test.ts`; nunca colocar `${{ }}` dentro de `run:`. `firestore.indexes.json` só é publicado pela homologação (o `firebase.json` não o declara). CI roda `actionlint` em todos os fluxos. Projeto de homologação: `fretogo-homologacao`; publicar sempre a branch `claude/homologacao` (última etapa + `main`). O `deploy.yml` de produção só roda quando o push na `main` muda `functions/**` ou `firebase.json` (teste em `workflow-homologacao.test.ts`); o resto do `deploy.yml` (`--force`, credencial, versões) só muda com aprovação (proposta na seção 4 do documento). Vercel: nunca mudar o ambiente das variáveis sensíveis existentes; a homologação usa variáveis de Preview presas à branch `claude/homologacao` (`scripts/vercel-homologacao.mjs`, segredos de produção substituídos por bloqueio). Lista do ambiente, o que falta cadastrar e matriz dos perfis em `docs/preparacao-homologacao.md`.

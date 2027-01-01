@@ -179,6 +179,10 @@ module.exports = function criarModuloConta({ functions, admin, db, FieldValue, i
       }
     }
 
+    // UX-4c: foto de perfil.
+    const [fotosPerfil] = await bucket().getFiles({ prefix: `perfis/${uid}/` });
+    for (const f of fotosPerfil) { await f.delete().catch(() => undefined); resumo.arquivos += 1; }
+
     // 2) Firestore, em lotes (cada lote até 400 operações).
     let lote = db.batch();
     let operacoes = 0;
@@ -232,6 +236,8 @@ module.exports = function criarModuloConta({ functions, admin, db, FieldValue, i
     const aparelhos = await db.collection('dispositivos').where('uid', '==', uid).get();
     for (const a of aparelhos.docs) { await gravar(b => b.delete(a.ref)); resumo.aparelhos += 1; }
     await gravar(b => b.delete(db.collection('prestadores').doc(uid)));
+    // UX-4c: contato de emergência (dado de terceiro).
+    await gravar(b => b.delete(db.collection('contatos_emergencia').doc(uid)));
     await gravar(b => b.delete(db.collection('motoristas_sem_veiculo').doc(uid)));
     await gravar(b => b.set(col.usuarios().doc(uid), exclusao.usuarioAnonimizado(agora), { merge: true }));
     if (operacoes > 0) await lote.commit();

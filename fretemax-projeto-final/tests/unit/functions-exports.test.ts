@@ -145,6 +145,11 @@ const EXPORTS_CONTRATOS = [
   // ADMIN-2b: resumos diários (gerência pela Torre e tarefa das 00:20).
   'resumosTorre',
   'resumirTorreDiario',
+  // UX-4c: foto de perfil e contato de emergência.
+  'salvarFotoPerfil',
+  'lerFotoPerfil',
+  'salvarContatoEmergencia',
+  'lerContatoEmergencia',
 ];
 
 const EXPORTS_ESPERADOS = [...EXPORTS_ORIGINAIS, ...EXPORTS_CADASTRO, ...EXPORTS_DISPOSITIVOS, ...EXPORTS_FROTA, ...EXPORTS_VAGAS, ...EXPORTS_FRETES_FROTA, ...EXPORTS_VAGAS_AJUDANTE, ...EXPORTS_CONTRATOS].sort();
@@ -163,7 +168,7 @@ describe('Cloud Functions: contrato de exports', () => {
     expect(modulo).toBeTruthy();
   });
 
-  it('exporta exatamente as 94 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota + 5 das vagas de ajudante + 4 dos contratos + 4 da exclusão de conta + 1 da reputação + 4 do contrato digital + 3 da presença comprovada + 1 da limpeza do trajeto + 2 dos lembretes + 3 do documento fiscal + 1 do extrato + 1 da limpeza de testes + 3 do livro financeiro + 1 do painel da Torre + 2 dos resumos da Torre)', () => {
+  it('exporta exatamente as 98 funções (32 originais + 12 do cadastro + 2 dos aparelhos + 5 da frota + 6 das vagas + 2 dos fretes da frota + 5 das vagas de ajudante + 4 dos contratos + 4 da exclusão de conta + 1 da reputação + 4 do contrato digital + 3 da presença comprovada + 1 da limpeza do trajeto + 2 dos lembretes + 3 do documento fiscal + 1 do extrato + 1 da limpeza de testes + 3 do livro financeiro + 1 do painel da Torre + 2 dos resumos da Torre + 4 do perfil pessoal)', () => {
     expect(EXPORTS_ORIGINAIS).toHaveLength(32);
     expect(Object.keys(modulo).sort()).toEqual(EXPORTS_ESPERADOS);
   });
