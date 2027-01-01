@@ -79,6 +79,6 @@ describe('vercel-homologacao: configuração do Preview', () => {
     const ok = m.configuracaoMaps({ HML_VITE_GOOGLE_MAPS_KEY: 'AIza' + 'C'.repeat(35) });
     expect(ok.problemas).toEqual([]);
     const plano = m.planoDaBranch([{ id: '1', key: 'VITE_GOOGLE_MAPS_KEY', target: ['production'] }], ok.valores);
-    expect(plano.criar.filter((c: { origem: string }) => c.origem === 'config').map((c: { key: string }) => c.key)).toEqual(['VITE_GOOGLE_MAPS_KEY']);
+    expect(plano.criar.filter((c: { origem: string }) => c.origem === 'config').map((c: { key: string }) => c.key)).toEqual(['VITE_GOOGLE_MAPS_KEY', 'VITE_MAPS_NOVO']);
   });
 });

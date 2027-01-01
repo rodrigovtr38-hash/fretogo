@@ -7,6 +7,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { GoogleMap, Marker, Polyline, DirectionsRenderer, useJsApiLoader } from '@react-google-maps/api';
+import { usarMapsNovo } from '../lib/mapsNavegador';
 
 type Coordinates = { lat: number; lng: number; };
 
@@ -163,8 +164,11 @@ function MapaCliente({
   useEffect(() => {
      if (!isLoaded || !window.google) return;
      
-     // 1. Fallback: Se não há rota viária disponível (estourou waypoints), limpar lixo de rota anterior
-     if (!activeRouting) {
+     // 1. Fallback: Se não há rota viária disponível (estourou waypoints), limpar lixo de rota anterior.
+     // Caminho atual (VITE_MAPS_NOVO=true): o DirectionsService é legado e não liga em projeto
+     // novo; o mapa usa a linha entre os pontos e a estimativa local (os mesmos já usados
+     // quando o Google recusa a rota). A distância e o preço do frete vêm do servidor.
+     if (!activeRouting || usarMapsNovo()) {
          setDirectionsResult(null);
          lastRouteRequestRef.current = null;
          return;
