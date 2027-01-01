@@ -172,7 +172,13 @@ O script confere o número do projeto (`1019790136177`) e recusa qualquer outro;
 
 Em projeto novo as duas ficam indisponíveis. O mapa e o `Geocoder` funcionam; a cotação não depende delas, porque é feita no servidor. A troca por Places (New) e pelo desenho da rota do servidor é a próxima etapa, testada no preview com a chave já criada. Sem ela, a chave do navegador não recebe Places nem Routes.
 
-**Ciclo de Fretes:** além do Maps, depende da `api/pagamento` da Vercel. O frete nasce "aguardando pagamento" e só vai para os motoristas depois da confirmação, inclusive no pagamento simulado da QA. Hoje essa rota está bloqueada na homologação, pela credencial da `api/` e pela proteção do preview.
+**Ciclo de Fretes:** além do Maps, depende da `api/pagamento` da Vercel. O frete nasce "aguardando pagamento" e só vai para os motoristas depois da confirmação.
+- **Caminho escolhido: pagamento simulado da QA** (`isQAToken`, sem dinheiro). O frete fica `isQA: true`, isolado do feed e do financeiro reais.
+  - `bash homologacao-gcloud.sh --qa-teste` simula;
+  - `bash homologacao-gcloud.sh --qa-teste --aplicar` soma `isQA` só em `empresa-hml` e `transportador-hml`, mantendo as permissões que já existem.
+- **Mercado Pago em modo teste: não fecha o ciclo hoje.** O aviso de pagamento que o Mercado Pago manda (webhook) bate na proteção do preview. Só com a homologação num endereço sem essa proteção, a decidir.
+- **A `api/pagamento` precisa, no Preview da branch:** `FIREBASE_ADMIN_CREDENTIAL` da `vercel-api-homologacao` (hoje é o bloqueio). Para o caminho da QA, `MERCADO_PAGO_ACCESS_TOKEN` não é usado.
+- Em 01/01/2027 a publicação (run 53147640547) registrou "sem chave do Maps": `MAPS_H` chegou vazio, enquanto o `APP_SECRET_H` do mesmo passo chegou mascarado. O segredo `GOOGLE_MAPS_API_KEY_HOMOLOGACAO` não está visível para o fluxo, que roda no ambiente `homologacao`. Conferir o nome exato e se foi salvo como segredo, não como variável.
 
 Produção: o `deploy.yml` não entrega `GOOGLE_MAPS_API_KEY`, `APP_SECRET` nem `GEMINI_API_KEY` às Functions, e não há `.env` no repositório. De onde a produção tira esses valores **não foi conferido** (sem acesso ao projeto).
 

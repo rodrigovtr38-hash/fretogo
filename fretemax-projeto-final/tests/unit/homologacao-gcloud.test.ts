@@ -175,5 +175,37 @@ exit 0
       expect(r.status).toBe(1);
       expect(atualizacoes(r.chamadas)).toEqual([]);
     });
+
+    it('--qa-teste simula sem alterar e procura só as duas contas fictícias', () => {
+      const r = rodar(['--qa-teste'], { CONTA_FALSA: conta() });
+      expect(r.status).toBe(0);
+      expect(r.stdout).toContain('Simulação: nada foi alterado');
+      expect(atualizacoes(r.chamadas)).toEqual([]);
+      const lookups = r.chamadas.filter(x => x.includes('accounts:lookup'));
+      expect(lookups).toHaveLength(2);
+      expect(lookups[0]).toContain('empresa-hml@exemplo.test');
+      expect(lookups[1]).toContain('transportador-hml@exemplo.test');
+      for (const l of lookups) expect(l).toContain('projects/fretogo-homologacao/');
+    });
+
+    it('--qa-teste --aplicar: soma isQA e mantém as permissões que a conta já tem', () => {
+      const r = rodar(['--qa-teste', '--aplicar'], { CONTA_FALSA: conta('{"outra": 1}') });
+      expect(r.status).toBe(0);
+      const up = atualizacoes(r.chamadas);
+      expect(up).toHaveLength(2);
+      for (const u of up) {
+        expect(u).toContain('projects/fretogo-homologacao/accounts:update');
+        expect(u).toContain('\\"isQA\\": true');
+        expect(u).toContain('\\"outra\\": 1');
+        expect(u).not.toContain('admin');
+        expect(u).not.toContain('fretemax-4b257');
+      }
+    });
+
+    it('--qa-teste não repete quando a conta já tem isQA', () => {
+      const ja = rodar(['--qa-teste', '--aplicar'], { CONTA_FALSA: conta('{"isQA": true}') });
+      expect(ja.status).toBe(0);
+      expect(atualizacoes(ja.chamadas)).toEqual([]);
+    });
   });
 });
