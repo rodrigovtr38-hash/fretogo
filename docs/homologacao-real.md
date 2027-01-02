@@ -143,6 +143,41 @@ Novidade: o **motorista sem veículo** completou o ciclo inteiro numa vaga de ho
 
 Extrato do motorista: ele vê R$ 200,00. A empresa vê a taxa proposta de 15% (R$ 30,00), total de R$ 230,00, e `sem_cobranca`. As Functions foram publicadas com a cotação já preparada para a Routes API (run 53057352061: 98 de 98, nenhuma apagada). A cotação segue bloqueada **só** pela falta da chave do servidor.
 
+## Fase B, terceira rodada com o repasse manual (2027-01-02 01:40 UTC): 72 aprovadas, 0 reprovadas, 1 bloqueada
+
+Publicação antes da rodada: "Deploy homologação" 53228813556 (`2eaafda`, alvo `functions,firestore`, sem exclusão): 108 Functions publicadas, nenhuma apagada.
+
+Achado e corrigido nesta rodada (PR #64): às 22h16 de Brasília a vaga para **hoje** era recusada ("A data de início já passou") porque o servidor usava a data em UTC. Na primeira tentativa da noite a publicação das vagas falhou por isso; depois da correção, passou.
+
+Ciclo do repasse manual, no servidor real, com o motorista sem veículo fictício (dia de R$ 200; taxa de 15% só calculada):
+
+| Verificação | Resultado |
+|---|---|
+| Empresa não simula o próprio pagamento | recusado (só a Torre) |
+| Torre simula o pagamento da empresa (só homologação) | total 23000 centavos, 1 dia criado |
+| Dia trabalhado vira um pagamento | `aguardando_confirmacao`, 20000 centavos |
+| Profissional não vê a taxa | campos sem taxa |
+| Motorista não aprova o próprio dia | recusado |
+| Empresa não lê a chave Pix | recusado |
+| Empresa aprova o dia | ok |
+| Sem chave Pix o dia espera | `aguardando_dados_pagamento` |
+| Motorista cadastra a chave Pix | ok |
+| Dia entra na fila da Torre | `pronto_para_repasse`, chave mascarada |
+| Fila não mostra a chave inteira | ok |
+| Torre lê a chave com motivo (auditado) | ok |
+| Pix com valor diferente do devido | recusado |
+| Motorista não registra Pix | recusado |
+| Torre registra o Pix fictício com comprovante | ok |
+| Segundo registro do mesmo dia | recusado ("aguardando conferência") |
+| Profissional não vê "pago" antes da conferência | "O Pix foi registrado e está em conferência." |
+| Torre confere e marca pago | ok |
+| Profissional vê pago e abre o comprovante | ok, PDF |
+| Dia pago não é pago de novo | recusado |
+
+Nenhum dinheiro foi transferido: o Pix é fictício e o pagamento da empresa é simulado. As telas ainda não foram validadas no preview (depende do link de compartilhamento).
+
+Bloqueado: Fretes, porque a cotação depende da chave do Maps no servidor (`GOOGLE_MAPS_API_KEY_HOMOLOGACAO` ainda vazia).
+
 ## Ainda não testado em ambiente real
 - **Telas no preview:** fechadas pela proteção da Vercel; é preciso um link "Share" de 24 h, gerado pelo responsável.
 - **Celular:** Android e iPhone.

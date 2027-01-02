@@ -238,6 +238,8 @@ module.exports = function criarModuloConta({ functions, admin, db, FieldValue, i
     await gravar(b => b.delete(db.collection('prestadores').doc(uid)));
     // UX-4c: contato de emergência (dado de terceiro).
     await gravar(b => b.delete(db.collection('contatos_emergencia').doc(uid)));
+    // E5-3a: chave Pix. A cópia gravada em cada repasse já criado fica (registro financeiro).
+    await gravar(b => b.delete(db.collection('dados_pagamento').doc(uid)));
     await gravar(b => b.delete(db.collection('motoristas_sem_veiculo').doc(uid)));
     await gravar(b => b.set(col.usuarios().doc(uid), exclusao.usuarioAnonimizado(agora), { merge: true }));
     if (operacoes > 0) await lote.commit();

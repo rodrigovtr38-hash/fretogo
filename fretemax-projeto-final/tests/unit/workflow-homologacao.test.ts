@@ -209,6 +209,17 @@ describe('rotas pela Routes API só na homologação', () => {
   });
 });
 
+describe('simulação do pagamento da empresa só na homologação (E5-3a)', () => {
+  it('o fluxo de homologação grava FRETOGO_AMBIENTE=homologacao no .env temporário', () => {
+    const texto = fs.readFileSync(FLUXO, 'utf8');
+    expect(texto).toContain('echo "FRETOGO_AMBIENTE=homologacao" >> "$APP/functions/.env.$PROJETO"');
+  });
+  it('o deploy de produção nunca liga a simulação', () => {
+    const producao = fs.readFileSync(path.join(RAIZ, '.github/workflows/deploy.yml'), 'utf8');
+    expect(producao).not.toContain('FRETOGO_AMBIENTE');
+  });
+});
+
 describe('listagem das Functions do código', () => {
   it('carrega o index.js sem a credencial (o firebase-admin 12 recusa a federada)', () => {
     const texto = fs.readFileSync(FLUXO, 'utf8');
@@ -407,12 +418,13 @@ describe('travas: índices, exclusões e publicação', () => {
     expect(t.conferirIndices('firestore', dir)).toEqual({ necessario: true, quantidade: 2 });
   });
 
-  it('o firestore.indexes.json desta branch passa na trava e tem os dois índices do código', () => {
+  it('o firestore.indexes.json desta branch passa na trava e tem os três índices do código', () => {
     const app = path.resolve(__dirname, '../..');
-    expect(t.conferirIndices('firestore', app)).toEqual({ necessario: true, quantidade: 2 });
+    expect(t.conferirIndices('firestore', app)).toEqual({ necessario: true, quantidade: 3 });
     const j = JSON.parse(fs.readFileSync(path.join(app, 'firestore.indexes.json'), 'utf8'));
     const campos = j.indexes.map((i: { fields: { fieldPath: string }[] }) => i.fields.map(f => f.fieldPath).join(','));
-    expect(campos).toEqual(['status,dispatchStatus,ofertaExpiraEm', 'status,dataAgendada']);
+    // E5-3a: repasses (estado + liberaEmMs) para a liberação depois de 24 h.
+    expect(campos).toEqual(['status,dispatchStatus,ofertaExpiraEm', 'status,dataAgendada', 'estado,liberaEmMs']);
   });
 
   it('recusa Functions em Node abaixo de 22 (o 20 foi desativado)', () => {

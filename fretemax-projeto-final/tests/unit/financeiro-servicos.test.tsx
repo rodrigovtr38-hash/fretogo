@@ -149,6 +149,16 @@ describe('tela do extrato', () => {
     expect(screen.getByText(/ainda não cobrada/)).toBeTruthy();
   });
 
+  it('E5-3a: contrato pré-pago não diz "não cobra nem paga" e aponta o pagamento por dia', async () => {
+    const extrato = app.extratoDoContrato({ valorDiaria: 150, diasPrevistos: 7, diasCompletos: 1, politicaVersao: 'servicos-v1', papel: 'empresa' });
+    comExtrato({ papel: 'empresa', origemDiaria: 'contrato', status: 'confirmada', extrato, pagoAntecipado: true }, <ExtratoContrato vagaId="v1" uid="aj1" papel="empresa" />);
+    expect(await screen.findByText('Taxa FRETOGO (15%)')).toBeTruthy();
+    expect(screen.getByText('Pago antecipadamente pela empresa')).toBeTruthy();
+    expect(screen.getByText(app.AVISO_PRE_PAGO)).toBeTruthy();
+    expect(screen.queryByText(/não cobra nem paga/)).toBeNull();
+    expect(screen.queryByText(/ainda não cobrada/)).toBeNull();
+  });
+
   it('sem diária registrada mostra o motivo; falha do servidor mostra erro sem quebrar', async () => {
     comExtrato({ papel: 'empresa', origemDiaria: 'vaga', status: 'confirmada', extrato: { disponivel: false, motivo: 'Esta contratação não tem diária registrada no FRETOGO.' } }, <ExtratoContrato vagaId="v1" uid="m1" papel="empresa" />);
     expect(await screen.findByText(/não tem diária registrada/)).toBeTruthy();

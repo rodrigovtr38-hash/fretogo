@@ -46,6 +46,7 @@ O resumo só é regravado quando algo financeiro muda (`chave`).
 ### Estados
 - **Cobrança**: `sem_cobranca` (hoje: a política é proposta), `pendente`, `recebida`, `estornada`, `em_analise`.
 - **Repasse**: `fora_da_plataforma` (hoje: a empresa paga o profissional direto), `aguardando_execucao`, `aguardando_pagamento`, `em_analise`, `a_repassar`, `autorizado`, `pago`, `nao_se_aplica`. Os caminhos depois de `sem_cobranca` estão prontos e testados para a E5-3, mas nada leva a eles ainda.
+- **E5-3a (02/01/2027):** a cobrança passa para `recebida` quando `candidaturas/{id}.pagamentoEmpresa.status === 'confirmado'` (hoje só pela simulação da homologação). O pagamento de cada dia fica em `repasses/{candidaturaId}_{dia}`, fora do livro, e nunca é somado ao de Fretes (`E5-3-4-arquitetura-financeira-comercial.md`).
 - **Fiscal**: `nao_exigido_ainda`, `pendente`, `em_conferencia`, `conferido`, `recusado`. Ele vem do documento da CONT-4. A falta do documento conferido aparece como pendência, mas **não bloqueia nada**: a exigência para pagar depende da decisão contábil C1.
 
 ### Quem vê

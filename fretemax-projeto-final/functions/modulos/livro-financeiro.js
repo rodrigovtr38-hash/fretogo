@@ -89,7 +89,9 @@ module.exports = function criarModuloLivroFinanceiro({ functions, db, FieldValue
     }
     return livroServicos.planoServicos({
       candidaturaId, cand, vaga, versoes,
-      cobranca: gravado && gravado.cobranca, repasse: gravado && gravado.repasse,
+      // E5-3a: pagamento da empresa confirmado (Pix do contrato ou simulação da homologação).
+      cobranca: cand.pagamentoEmpresa && cand.pagamentoEmpresa.status === 'confirmado' ? 'recebida' : (gravado && gravado.cobranca),
+      repasse: gravado && gravado.repasse,
     });
   }
 
