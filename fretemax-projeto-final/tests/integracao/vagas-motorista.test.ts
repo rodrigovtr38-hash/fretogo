@@ -64,7 +64,9 @@ async function enviar(uid: string, tipo: string) {
   return { tipo, caminho: r.caminho };
 }
 
-const daquiA = (dias: number) => new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
+// Datas contadas a partir de hoje no Brasil (mesmo fuso do servidor).
+const hojeSP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const daquiA = (dias: number) => new Date(Date.parse(`${hojeSP}T12:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
 
 const PERFIL = (extra: Record<string, unknown> = {}) => ({
   cnh: { categoria: 'E', validade: daquiA(900), ear: true },
