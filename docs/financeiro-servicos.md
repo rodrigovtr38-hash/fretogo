@@ -71,3 +71,7 @@ O extrato de um contrato usa:
   - só leitura.
 - `tests/integracao/vagas-motorista.test.ts`: diária opcional e faixa de R$ 1 a R$ 10.000.
 - Homologação pelas telas: etapas 2, 7 e 8. Capturas em `docs/evidencias/e5-1/`.
+
+## E5-3a: repasse manual por diária (02/01/2027)
+
+O cálculo desta página (diária, taxa em pontos-base, política versionada) é o mesmo usado por cada dia a pagar: valor do dia = diária do contrato assinado; taxa do dia = `taxaEmCentavos(diária, taxa da política da vaga)`, guardada à parte e nunca descontada do profissional. Fluxo, travas e telas: `E5-3-4-arquitetura-financeira-comercial.md`. A política `servicos-v1` continua `proposta`, sem cobrança ativa.

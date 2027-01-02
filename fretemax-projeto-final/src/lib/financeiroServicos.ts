@@ -27,6 +27,8 @@ export const POLITICAS_SERVICOS: readonly PoliticaServicos[] = Object.freeze([
 
 export const SITUACOES_PAGAMENTO = Object.freeze({ sem_cobranca: 'Sem cobrança nesta fase' });
 export const AVISO_EXTRATO = 'Valores previstos. Nesta fase o FRETOGO não cobra nem paga: o pagamento é combinado entre a empresa e o profissional.';
+/** E5-3a: contrato pago antecipadamente pela empresa. */
+export const AVISO_PRE_PAGO = 'A empresa já pagou este contrato. Cada dia trabalhado é pago ao profissional por Pix depois da confirmação: veja "Pagamento por dia".';
 export const AVISO_TAXA = 'Taxa FRETOGO proposta, ainda não cobrada.';
 
 export function politicaVigente(): PoliticaServicos {

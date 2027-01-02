@@ -71,6 +71,8 @@ Um PR por etapa, empilhados (cada um parte do anterior). Nenhum foi mesclado at�
 | Maps: Routes API no servidor | `functions/lib/rotas.js`; ligada só com `MAPS_ROTAS=routes` (homologação); a mesma cotação pelos dois caminhos; chaves só com APIs atuais |
 | Homologação real, fase B (2ª rodada) | motorista sem veículo com ciclo inteiro e extrato; 0 reprovadas |
 | #59 | ADMIN-2b: resumos diários da Torre ("Desde o início" = resumos dos dias com mais de 35 dias + janela ao vivo; conferência semanal; reconstrução auditada; medição no emulador). Exports 92 → 94 | aberto |
+| #64 | Correção: data de "hoje" das vagas no fuso do Brasil | aberto |
+| (este) | E5-3a: repasse manual por diária (chave Pix, fila da Torre, comprovante) | aberto |
 | E4-0 | Ambiente de demonstração local (emuladores + dados fictícios + tour visual) e correção da tela de carregamento infinita do `/motorista` | aberto |
 | UX-3 | Áreas logadas no novo padrão: casca com menu inferior por atividade, tema claro da marca nas telas novas, FTI só nas rotas antigas, `/inicio` com prioridade e feeds do ajudante e do motorista sem veículo com abas, filtros e detalhe (X1 a X4) | aberto |
 | E4-1 | "Meu contrato" (ajudante e motorista sem veículo): entrada e saída com hora do servidor, foto e localização opcionais e privadas, distância do local, desistência bloqueada depois de começar, conclusão pela empresa com confirmação, avaliação dos dois lados e reputação fechada; 4 funções novas (68 no total) | aberto |

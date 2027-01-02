@@ -2,6 +2,17 @@
 
 Atualizar ao fim de cada etapa: o que foi feito, arquivos, testes, decisões, pendências e o próximo passo exato.
 
+## Última atualização: 02/01/2027, E5-3a repasse manual por diária
+- Feito (PR da branch `claude/e5-repasse-manual`, base `claude/maps-navegador`):
+  - Chave Pix do profissional em `/conta` ("Dados para receber (Pix)"), privada; a empresa nunca vê; a Torre lê só com motivo, auditado.
+  - Cada dia trabalhado de um contrato pré-pago vira um pagamento (`repasses/{candidaturaId}_{dia}`). A empresa aprova ou contesta em 24 h; sem resposta, entra na fila sozinho.
+  - Torre: aba **Repasses** com números, fila, "Registrar pagamento manual" (valor igual ao devido, data, identificação do Pix, provedor, comprovante) e conferência (pago ou falha). Mesmo Pix não vale para dois dias.
+  - Simulação do pagamento da empresa só na homologação (`FRETOGO_AMBIENTE=homologacao`, gravada só pelo deploy de homologação).
+  - CM5 passou de 48 h para 24 h por dia (uma só regra). Documento: `docs/E5-3-4-arquitetura-financeira-comercial.md`.
+  - Correção à parte (PR #64): data de "hoje" das vagas em UTC recusava a vaga de hoje depois das 21 h.
+- Testes: unitários 737, Functions 59, regras 87, integração 199 (+ 17 das vagas com a correção), build, type-check, actionlint. Homologação real: **72 aprovadas, 0 reprovadas, 1 bloqueada** (Maps). 108 Functions publicadas na homologação, nenhuma apagada.
+- Não feito: cobrança Pix real (E5-3b), Fretes (E5-4), ANTT, telas validadas no preview.
+- **Próximo passo exato:** E5-3b, cobrança Pix por contrato no Mercado Pago em sandbox (webhook assinado, consulta no servidor, idempotência, reembolso). Depende das credenciais de **teste** do Mercado Pago no ambiente de homologação.
 ## Última atualização: 01/01/2027, auditoria dos bloqueios e Maps no navegador
 - **Auditoria** (tabela em `docs/preparacao-homologacao.md`, sem exibir valores):
   - site da branch ligado só ao `fretogo-homologacao`;

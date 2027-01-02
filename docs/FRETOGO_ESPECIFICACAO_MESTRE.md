@@ -69,7 +69,9 @@ Teste verde nunca é REAL.
 | Documento fiscal (envio e conferência, sem emitir nota) | BR + EMU | DEC contábil (C1) |
 | Valores e extrato (taxa **proposta**, cobrança desligada) | BR + EMU | DEC comercial (CD1, CD2, CM3) |
 | Livro financeiro de Serviços | BR + EMU | — |
-| Cobrança da empresa e repasse ao profissional | DEV | E5-3/E5-4 + DEC (CM3, CM4, J4) |
+| Repasse manual por diária (Serviços): chave Pix, fila da Torre, comprovante, conferência | **REAL** no servidor da homologação (02/01, 72/0/1); telas só em BR | E5-3a |
+| Cobrança da empresa por contrato (Pix Mercado Pago) | DEV | E5-3b + DEC (CM3, CM4, J4) + Mercado Pago |
+| Repasse do transportador (Fretes) e taxa progressiva | DEV | E5-4 + DEC (CM1, CM2) |
 
 ### 3.3 Serviços: motorista sem veículo
 | Item | Estado | Depende de |
