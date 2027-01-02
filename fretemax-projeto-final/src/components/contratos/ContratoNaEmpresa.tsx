@@ -13,6 +13,7 @@
 // =========================================================
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useParams } from 'react-router-dom';
 
 import FormularioAvaliacao, { AvaliacaoFeita } from './FormularioAvaliacao';
 import ContratoDigital from './ContratoDigital';
@@ -25,6 +26,7 @@ import {
 import { mensagemDeErro } from '../../lib/empresa';
 import { estiloBotao } from '../../pages/empresa/ui';
 import DocumentoFiscal from './DocumentoFiscal';
+import DiasDoContrato from '../repasses/DiasDoContrato';
 import ExtratoContrato from './ExtratoContrato';
 
 
@@ -109,6 +111,7 @@ export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome
   aoMudar: () => void;
 }) {
   const servicos = useServicosContratos();
+  const { orgId } = useParams();
   // Valores: mesmo critério do servidor (operacoes.publicar ou financeiro.ver).
   const podeVerValores = podeConferirFiscal ?? podeGerir;
   const [dias, setDias] = useState<PresencaDoDia[] | null>(null);
@@ -287,6 +290,8 @@ export default function ContratoNaEmpresa({ tipo = 'ajudante', vagaId, uid, nome
       {status === 'concluida' && contrato.avaliacaoDoProfissional && <AvaliacaoFeita rotulo={`${nome} avaliou a empresa`} avaliacao={contrato.avaliacaoDoProfissional} />}
       {podeVerValores && ['confirmada', 'concluida'].includes(status) && <ExtratoContrato vagaId={vagaId} uid={uid} papel="empresa" />}
       {status === 'concluida' && <DocumentoFiscal vagaId={vagaId} uid={uid} papel="empresa" tipoVaga={tipo} podeConferir={podeConferirFiscal ?? podeGerir} aoMudar={aoMudar} />}
+      {/* E5-3a: pagamento de cada dia (só aparece no contrato pré-pago). */}
+      {podeVerValores && orgId && ['confirmada', 'concluida'].includes(status) && <DiasDoContrato vagaId={vagaId} papel="empresa" organizacaoId={orgId} profissionalUid={uid} podeDecidir={podeGerir} />}
     </div>
   );
 }

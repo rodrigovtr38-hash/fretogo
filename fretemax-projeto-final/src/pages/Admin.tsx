@@ -31,9 +31,13 @@ import { PALAVRA_CONFIRMACAO, textoDaSimulacao, textoDoResultado, type Resultado
 import { servicosTorreFirebase } from '../services/torreService';
 // ADMIN-2: painel e financeiro calculados pelo servidor, carregados sob demanda.
 import { PainelTorreContexto } from '../context/painelTorreContexto';
+import { RepassesContexto } from '../context/repassesContexto';
+import { servicosRepassesFirebase } from '../services/repassesService';
 import { servicosPainelTorreFirebase } from '../services/painelTorreService';
 const PainelTorre = lazy(() => import('./torre/PainelTorre'));
 const FinanceiroTorre = lazy(() => import('./torre/FinanceiroTorre'));
+// E5-3a: fila do repasse manual por diária.
+const RepassesTorre = lazy(() => import('./torre/RepassesTorre'));
 
 const CATEGORIAS_FROTA = [
   { id: 'moto', label: 'Moto', icon: '🏍️' },
@@ -56,7 +60,7 @@ const formatCategory = (cat: string) => {
 
 export default function Admin() {
   const [authUser, setAuthUser] = useState<any>(null);
-  const [tab, setTab] = useState<'dashboard' | 'motoristas' | 'corridas'>('dashboard');
+  const [tab, setTab] = useState<'dashboard' | 'motoristas' | 'corridas' | 'repasses'>('dashboard');
   const [fretes, setFretes] = useState<any[]>([]);
   const [motoristasPendentes, setMotoristasPendentes] = useState<any[]>([]);
   const [motoristasAprovados, setMotoristasAprovados] = useState<any[]>([]);
@@ -399,7 +403,7 @@ export default function Admin() {
              </div>
           </div>
           <nav className="flex flex-wrap bg-slate-900/50 p-1.5 rounded-2xl gap-1 border border-white/5">
-            {[{ id: 'dashboard', label: 'Dashboard', icon: Activity }, { id: 'motoristas', label: 'Frota', icon: Users, badge: motoristasPendentes.length }, { id: 'corridas', label: 'Operação', icon: MapIcon }].map(i => (
+            {[{ id: 'dashboard', label: 'Dashboard', icon: Activity }, { id: 'motoristas', label: 'Frota', icon: Users, badge: motoristasPendentes.length }, { id: 'corridas', label: 'Operação', icon: MapIcon }, { id: 'repasses', label: 'Repasses', icon: Activity }].map(i => (
               <button key={i.id} onClick={() => setTab(i.id as any)} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black uppercase transition-all ${tab === i.id ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'}`}>
                 <i.icon size={16} /> {i.label}
                 {i.badge ? <span className="bg-red-500 text-white w-5 h-5 rounded-full flex items-center justify-center text-[10px]">{i.badge}</span> : null}
@@ -672,6 +676,15 @@ export default function Admin() {
               <div className="mt-8"><FilaExclusoes /></div>
             </PrivacidadeContexto.Provider>
           </TorreContexto.Provider>
+        )}
+
+        {/* E5-3a: Financeiro e Repasses (Pix manual registrado e conferido pela Torre) */}
+        {tab === 'repasses' && (
+          <RepassesContexto.Provider value={servicosRepassesFirebase}>
+            <Suspense fallback={<p className="text-sm text-slate-400">Carregando os repasses…</p>}>
+              <RepassesTorre />
+            </Suspense>
+          </RepassesContexto.Provider>
         )}
 
         {/* === OUTRAS ABAS MANTIDAS (Dashboard e Motoristas) === */}
