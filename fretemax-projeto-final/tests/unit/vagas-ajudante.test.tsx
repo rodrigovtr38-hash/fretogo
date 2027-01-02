@@ -80,7 +80,9 @@ vi.mock('../../src/context/ContaLayout', async () => {
 import AppRoutes from '../../src/routes/AppRoutes';
 
 const abrir = (caminho: string) => render(<MemoryRouter initialEntries={[caminho]}><AppRoutes /></MemoryRouter>);
-const daquiA = (dias: number) => new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
+// Datas contadas a partir de hoje no Brasil (mesmo fuso do servidor).
+const hojeSP = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const daquiA = (dias: number) => new Date(Date.parse(`${hojeSP}T12:00:00Z`) + dias * 86400000).toISOString().slice(0, 10);
 const TODOS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sab', 'dom'] as const;
 
 const conta = (extra: Partial<ResumoConta> = {}): ResumoConta => ({

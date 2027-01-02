@@ -150,6 +150,51 @@ function esperarSucesso(rel, ciclo, verificacao, r, detalhe = '') {
   return r.ok;
 }
 
+// E5-3a: repasse manual do dia trabalhado pelo motorista sem veículo.
+// Pagamento da empresa simulado (só a homologação aceita); o Pix é fictício:
+// nada é transferido, só o registro e a conferência são testados.
+const COMPROVANTE = { contentType: 'application/pdf', conteudoBase64: Buffer.from('%PDF-1.4 comprovante ficticio da homologacao').toString('base64') };
+async function cicloRepasse(rel, c, vagaId) {
+  const C = 'Repasse manual';
+  esperarRecusa(rel, 'Segurança', 'empresa não simula o próprio pagamento', await chamar('simularPagamentoEmpresa', { vagaId, uid: c.motorista.uid }, c.empresa), ['PERMISSION_DENIED']);
+  const sim = await chamar('simularPagamentoEmpresa', { vagaId, uid: c.motorista.uid }, c.torre);
+  if (!esperarSucesso(rel, C, 'Torre simula o pagamento da empresa (homologação)', sim, sim.ok ? JSON.stringify(sim.resultado) : '')) return;
+  const listaE = await chamar('listarRepasses', { vagaId }, c.motorista);
+  const meu = listaE.ok ? listaE.resultado.itens[0] : null;
+  rel.registrar(C, 'dia trabalhado vira um pagamento', meu ? 'aprovado' : 'reprovado', meu ? `${meu.id.replace(/^[^_]+_[^_]+_/, 'dia ')} · ${meu.valorCentavos} centavos · ${meu.estado}` : JSON.stringify(listaE));
+  if (!meu) return;
+  rel.registrar(C, 'profissional não vê a taxa', meu.taxaCentavos === undefined ? 'aprovado' : 'reprovado', Object.keys(meu).join(','));
+  esperarRecusa(rel, 'Segurança', 'motorista não aprova o próprio dia', await chamar('decidirDiaRepasse', { repasseId: meu.id, acao: 'aprovar' }, c.motorista), ['PERMISSION_DENIED']);
+  esperarRecusa(rel, 'Segurança', 'empresa não lê a chave Pix', await chamar('lerDadosPagamento', { repasseId: meu.id, motivo: 'tentativa da empresa' }, c.empresa), ['PERMISSION_DENIED']);
+  esperarSucesso(rel, C, 'empresa aprova o dia', await chamar('decidirDiaRepasse', { repasseId: meu.id, acao: 'aprovar' }, c.empresa));
+  const semChave = await chamar('listarRepasses', { vagaId }, c.motorista);
+  const dados = await chamar('lerDadosPagamento', {}, c.motorista);
+  if (!dados.ok || !dados.resultado.existe) {
+    rel.registrar(C, 'sem chave Pix o dia espera', semChave.ok && semChave.resultado.itens[0].estado === 'aguardando_dados_pagamento' ? 'aprovado' : 'reprovado', semChave.ok ? semChave.resultado.itens[0].estado : '');
+  }
+  // CPF fictício válido (gerador de teste), o mesmo do titular.
+  esperarSucesso(rel, C, 'motorista cadastra a chave Pix', await chamar('salvarDadosPagamento', { tipoChave: 'cpf', chave: '52998224725', nomeTitular: 'Motorista Ficticio HML', documentoTitular: '52998224725' }, c.motorista));
+  const fila = await chamar('listarRepasses', { todos: true, limite: 100 }, c.torre);
+  const naFila = fila.ok ? fila.resultado.itens.find(i => i.id === meu.id) : null;
+  rel.registrar(C, 'dia entra na fila da Torre', naFila && naFila.estado === 'pronto_para_repasse' ? 'aprovado' : 'reprovado', naFila ? `${naFila.estado} · Pix ${naFila.beneficiario?.chaveMascarada}` : JSON.stringify(fila).slice(0, 200));
+  rel.registrar(C, 'fila não mostra a chave inteira', fila.ok && !JSON.stringify(fila.resultado).includes('52998224725') ? 'aprovado' : 'reprovado', 'lista sem a chave');
+  esperarSucesso(rel, C, 'Torre lê a chave com motivo (auditado)', await chamar('lerDadosPagamento', { repasseId: meu.id, motivo: 'Pix manual da homologação' }, c.torre));
+  const idPix = `EHML${Date.now()}`;
+  const reg = (extra = {}) => chamar('registrarRepasseManual', { repasseId: meu.id, valorCentavos: meu.valorCentavos, dataHora: new Date().toISOString(), idTransacao: idPix, provedor: 'Banco fictício HML', comprovante: COMPROVANTE, ...extra }, c.torre);
+  esperarRecusa(rel, 'Segurança', 'Pix com valor diferente do devido é recusado', await reg({ valorCentavos: meu.valorCentavos - 1 }), ['INVALID_ARGUMENT'], /igual ao devido/);
+  esperarRecusa(rel, 'Segurança', 'motorista não registra Pix', await chamar('registrarRepasseManual', { repasseId: meu.id }, c.motorista), ['PERMISSION_DENIED']);
+  esperarSucesso(rel, C, 'Torre registra o Pix manual com comprovante', await reg());
+  esperarRecusa(rel, 'Segurança', 'segundo registro do mesmo dia é recusado', await reg({ idTransacao: `${idPix}X` }), ['FAILED_PRECONDITION'], /conferência/);
+  const antes = await chamar('listarRepasses', { vagaId }, c.motorista);
+  rel.registrar(C, 'profissional não vê "pago" antes da conferência', antes.ok && antes.resultado.itens[0].estado === 'em_processamento' ? 'aprovado' : 'reprovado', antes.ok ? antes.resultado.itens[0].texto : '');
+  esperarSucesso(rel, C, 'Torre confere e marca pago', await chamar('conferirRepasseManual', { repasseId: meu.id, decisao: 'confirmar' }, c.torre));
+  const depois = await chamar('listarRepasses', { vagaId }, c.motorista);
+  rel.registrar(C, 'profissional vê pago e conferido', depois.ok && depois.resultado.itens[0].estado === 'pago' ? 'aprovado' : 'reprovado', depois.ok ? `${depois.resultado.itens[0].texto} · ${depois.resultado.itens[0].valorCentavos} centavos` : '');
+  const comp = await chamar('lerComprovanteRepasse', { repasseId: meu.id }, c.motorista);
+  rel.registrar(C, 'profissional abre o comprovante', comp.ok && Buffer.from(comp.resultado.conteudoBase64, 'base64').toString().startsWith('%PDF') ? 'aprovado' : 'reprovado', comp.ok ? comp.resultado.contentType : `${comp.codigo}`);
+  esperarRecusa(rel, 'Segurança', 'dia pago não é pago de novo', await reg({ idTransacao: `${idPix}Y` }), ['FAILED_PRECONDITION'], /já foi pago/);
+}
+
 async function contas(rel) {
   const segredo = senha();
   const c = {};
@@ -407,6 +452,7 @@ async function faseB(pasta) {
       esperarSucesso(rel, 'Financeiro', 'extrato do motorista sem veículo (profissional)', ext, ext.ok ? JSON.stringify(ext.resultado || {}) : '');
       const extE = await chamar('lerExtratoContrato', { vagaId: vagaM, uid: c.motorista.uid }, c.empresa);
       esperarSucesso(rel, 'Financeiro', 'extrato do motorista sem veículo (empresa)', extE, extE.ok ? JSON.stringify(extE.resultado || {}) : '');
+      if (vagaMHoje) await cicloRepasse(rel, c, vagaM);
     }
   }
 
