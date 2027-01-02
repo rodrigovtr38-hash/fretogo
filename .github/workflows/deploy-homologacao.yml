@@ -151,6 +151,9 @@ jobs:
             # Projeto novo: distância pela Routes API (as legadas Directions e Distance
             # Matrix não ligam em projeto criado depois de 01/03/2025). Produção não recebe.
             echo "MAPS_ROTAS=routes" >> "$APP/functions/.env.$PROJETO"
+            # E5-3a: libera a simulação do pagamento da empresa (simularPagamentoEmpresa).
+            # Produção nunca recebe esta linha: lá a função recusa sempre.
+            echo "FRETOGO_AMBIENTE=homologacao" >> "$APP/functions/.env.$PROJETO"
           fi
 
       - name: Conferir que nenhuma Function será apagada

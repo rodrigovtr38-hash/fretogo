@@ -3304,3 +3304,11 @@ Object.assign(exports, require('./modulos/livro-financeiro')({
   });
   Object.assign(exports, { salvarFotoPerfil, lerFotoPerfil, salvarContatoEmergencia, lerContatoEmergencia });
 }
+
+// E5-3a: repasse manual por diária da contratação por período. A Torre faz o
+// Pix fora do app e registra; o servidor controla o que é devido, a fila, a
+// contestação de 24 h, a conferência e impede pagamento em dobro. Fretes não usa.
+Object.assign(exports, require('./modulos/repasses')({
+  functions, admin, db, FieldValue, runtimeOpts, isAdminAuth,
+  enviarPush: sendPushInternal,
+}).funcoes);

@@ -20,6 +20,7 @@ import {
   type ContatoEmergencia, type RelacaoEmergencia,
 } from '../lib/perfilPessoal';
 import type { FotoPerfil } from '../context/privacidadeContexto';
+import DadosPagamento from '../components/repasses/DadosPagamento';
 import { comoInstalar, estaInstalado, ouvirPedidoDeInstalacao, pedirInstalacao, temPedidoDeInstalacao } from '../pwa/instalacao';
 
 const NOME_ESTADO: Record<PedidoDeExclusao['status'], string> = {
@@ -490,6 +491,9 @@ export default function MinhaConta() {
       </Secao>
       <Secao titulo="Foto de perfil">
         <FotoDePerfil nome={conta.usuario?.nome || conta.nomeExibicao} />
+      </Secao>
+      <Secao titulo="Dados para receber (Pix)">
+        <DadosPagamento />
       </Secao>
       <Secao titulo="Contato de emergência">
         <ContatoDeEmergencia />

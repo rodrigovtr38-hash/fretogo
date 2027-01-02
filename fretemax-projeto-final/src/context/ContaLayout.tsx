@@ -7,6 +7,7 @@
 // Etapa 1.4: e as do perfil do prestador e do envio de documentos.
 // Fase E3 (T4): e as da frota (veículos e motoristas vinculados).
 // Fase E3 (T5 e T9): e as das vagas de motorista e das vagas de ajudante.
+// E5-3a: e as do repasse manual (chave Pix, dias a receber, fila da Torre).
 // Etapa UX-3: tudo dentro da casca visual clara (src/components/AreaLogada.tsx).
 // =========================================================
 
@@ -29,6 +30,8 @@ import { ContratosContexto } from './contratosContexto';
 import { servicosContratosFirebase } from '../services/contratosService';
 import { FinanceiroContexto } from './financeiroContexto';
 import { servicosFinanceiroFirebase } from '../services/financeiroService';
+import { RepassesContexto } from './repassesContexto';
+import { servicosRepassesFirebase } from '../services/repassesService';
 
 export default function ContaLayout() {
   return (
@@ -41,9 +44,11 @@ export default function ContaLayout() {
                 <ContratosContexto.Provider value={servicosContratosFirebase}>
                   <PrivacidadeContexto.Provider value={servicosPrivacidadeFirebase}>
                     <FinanceiroContexto.Provider value={servicosFinanceiroFirebase}>
-                      <AreaLogada>
-                        <Outlet />
-                      </AreaLogada>
+                      <RepassesContexto.Provider value={servicosRepassesFirebase}>
+                        <AreaLogada>
+                          <Outlet />
+                        </AreaLogada>
+                      </RepassesContexto.Provider>
                     </FinanceiroContexto.Provider>
                   </PrivacidadeContexto.Provider>
                 </ContratosContexto.Provider>
