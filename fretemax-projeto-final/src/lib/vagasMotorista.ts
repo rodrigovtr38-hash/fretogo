@@ -125,7 +125,8 @@ export function motivoDeInelegibilidade(
 
 export const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split('-').reverse().join('/') : iso);
 export const periodo = (v: { inicio: string; fim: string }) => (v.inicio === v.fim ? dataBr(v.inicio) : `${dataBr(v.inicio)} a ${dataBr(v.fim)}`);
-const hoje = () => new Date().toISOString().slice(0, 10);
+// Data de hoje no Brasil (igual ao servidor), nunca em UTC.
+const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const HORARIO = /^([01]\d|2[0-3]):[0-5]\d$/;
 
