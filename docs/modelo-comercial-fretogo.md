@@ -74,8 +74,8 @@ Simulações completas em `modelo-financeiro.md`.
 | CM2 | Tabela regressiva de Fretes (faixas, mínimo, teto) | A da seção 2, revisada com o contador |
 | CM3 | Taxa da M2 (motorista sem veículo) | 15% / 10% promocional, igual a Serviços |
 | CM4 | Créditos pré-pagos ou pagamento por operação | Por operação no início (já existe); créditos depois do jurídico (J4) |
-| CM5 | Prazo de confirmação tácita da conclusão | 48 h |
+| CM5 | Prazo de confirmação tácita da conclusão | **24 h por dia trabalhado** (direção do responsável em 01/01/2027, implementada na E5-3a em `functions/lib/repasses.js`, `PRAZO_CONTESTACAO_MS`). Substitui os 48 h antigos; não existe outra regra. Precisa constar no contrato antes do uso real |
 | CM6 | Plano mensal opcional | Só depois de ter volume |
 | CM7 | Exigir CNPJ/MEI do motorista sem veículo, como a PX | DEPENDE DE VALIDAÇÃO JURÍDICA (C2, J3) |
 | CM8 | Frete atendido pela frota de uma empresa (T6): o repasse vai para a empresa (conta da organização) ou para o motorista designado? | Para a empresa, com chave de recebimento cadastrada no perfil da organização; até a decisão, a Torre confere `frota.repasse = 'a_definir'` antes de pagar |
-| CM9 | Piso mínimo da ANTT: só aviso ou bloqueio da publicação abaixo do piso? | Aviso no início; bloqueio depois da revisão jurídica (`classificacao-antt.md`) |
+| CM9 | Piso mínimo da ANTT: só aviso ou bloqueio da publicação abaixo do piso? | Direção de 01/01/2027: **bloquear** a publicação abaixo do piso quando a operação estiver sujeita à PNPM-TRC e houver dados para calcular; sem dados, não declarar conformidade. Enquadramento de moto, carro e utilitário depende do jurídico (`classificacao-antt.md`). Implementação na etapa ANTT, depois da E5-3b |
