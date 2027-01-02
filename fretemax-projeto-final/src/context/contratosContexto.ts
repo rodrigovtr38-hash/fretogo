@@ -162,7 +162,7 @@ export interface ServicosContratos {
 }
 
 /** E5-1: resposta de lerExtratoContrato. */
-export type ExtratoLido = { papel: 'profissional' | 'empresa'; origemDiaria: 'vaga' | 'contrato'; status: string; extrato: Extrato };
+export type ExtratoLido = { papel: 'profissional' | 'empresa'; origemDiaria: 'vaga' | 'contrato'; status: string; extrato: Extrato; /** E5-3a */ pagoAntecipado?: boolean };
 
 const indisponivel = () => Promise.reject(new Error('Contratos indisponíveis.'));
 

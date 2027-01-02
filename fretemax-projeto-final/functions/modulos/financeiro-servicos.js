@@ -71,7 +71,9 @@ module.exports = function criarModuloFinanceiroServicos({ functions, db, runtime
       politicaVersao: vaga.politicaServicos || null,
       papel,
     });
-    return { success: true, papel, origemDiaria, status: cand.status, extrato };
+    // E5-3a: contrato pago antecipadamente pela empresa (hoje só a simulação da homologação).
+    const pagoAntecipado = !!(cand.pagamentoEmpresa && cand.pagamentoEmpresa.status === 'confirmado');
+    return { success: true, papel, origemDiaria, status: cand.status, pagoAntecipado, extrato };
   });
 
   return { lerExtratoContrato };

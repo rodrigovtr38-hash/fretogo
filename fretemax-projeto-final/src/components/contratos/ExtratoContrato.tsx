@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { Wallet } from 'lucide-react';
 
 import { useServicosContratos, type ExtratoLido } from '../../context/contratosContexto';
-import { SITUACOES_PAGAMENTO, percentualDeBp, reaisDeCentavos } from '../../lib/financeiroServicos';
+import { AVISO_PRE_PAGO, SITUACOES_PAGAMENTO, percentualDeBp, reaisDeCentavos } from '../../lib/financeiroServicos';
 import { mensagemDeErro } from '../../lib/empresa';
 
 function Linha({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?: boolean }) {
@@ -37,6 +37,8 @@ export default function ExtratoContrato({ vagaId, uid, papel }: { vagaId: string
   }, [servicos, vagaId, uid, papel]);
 
   const e = dados?.extrato;
+  // E5-3a: no contrato pré-pago, o aviso "não cobra nem paga" não vale.
+  const pago = dados?.pagoAntecipado === true;
   return (
     <section aria-label="Valores do contrato" className="rounded-2xl border border-slate-200 bg-white p-4">
       <h3 className="mb-2 flex items-center gap-2 font-titulo text-base font-bold text-marinho">
@@ -55,16 +57,16 @@ export default function ExtratoContrato({ vagaId, uid, papel }: { vagaId: string
             <Linha rotulo={papel === 'empresa' ? 'Valor do profissional pelos dias registrados' : 'Pelos dias registrados'} valor={reaisDeCentavos(e.realizadoProfissionalCentavos)} />
             {papel === 'empresa' && e.taxaBp !== undefined && (
               <>
-                <Linha rotulo={`Taxa FRETOGO (${percentualDeBp(e.taxaBp)}, proposta)`} valor={reaisDeCentavos(e.previstoTaxaCentavos ?? 0)} />
+                <Linha rotulo={`Taxa FRETOGO (${percentualDeBp(e.taxaBp)}${pago ? '' : ', proposta'})`} valor={reaisDeCentavos(e.previstoTaxaCentavos ?? 0)} />
                 <Linha rotulo="Total previsto para a empresa" valor={reaisDeCentavos(e.previstoTotalCentavos ?? 0)} forte />
               </>
             )}
           </dl>
           <p className="mt-3 inline-flex rounded-full bg-marinho-100 px-3 py-1 text-xs font-semibold text-marinho">
-            {SITUACOES_PAGAMENTO[e.situacaoPagamento]}
+            {pago ? 'Pago antecipadamente pela empresa' : SITUACOES_PAGAMENTO[e.situacaoPagamento]}
           </p>
-          <p className="mt-2 text-xs text-slate-600">{e.aviso}</p>
-          {papel === 'empresa' && e.avisoTaxa && (
+          <p className="mt-2 text-xs text-slate-600">{pago ? AVISO_PRE_PAGO : e.aviso}</p>
+          {papel === 'empresa' && e.avisoTaxa && !pago && (
             <p className="mt-1 text-xs text-slate-600">
               {e.avisoTaxa} {e.politicaOrigem === 'simulacao' ? 'Vaga publicada antes da política: valores simulados com a política atual.' : `Política ${e.politicaVersao}, gravada na publicação da vaga.`}
             </p>

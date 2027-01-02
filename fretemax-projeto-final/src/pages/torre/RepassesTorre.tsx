@@ -102,6 +102,7 @@ function RegistroManual({ item, aoConcluir }: { item: ItemRepasse; aoConcluir: (
 function ItemFila({ item, aoMudar }: { item: ItemRepasse; aoMudar: () => void }) {
   const servicos = useServicosRepasses();
   const [registrando, setRegistrando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -136,7 +137,8 @@ function ItemFila({ item, aoMudar }: { item: ItemRepasse; aoMudar: () => void })
       {(item.estado === 'pronto_para_repasse' || item.estado === 'falha') && !registrando && (
         <button type="button" className={`${BOTAO} mt-3 bg-cyan-600 text-white`} onClick={() => setRegistrando(true)}>Registrar pagamento manual</button>
       )}
-      {registrando && <RegistroManual item={item} aoConcluir={() => { setRegistrando(false); aoMudar(); }} />}
+      {registrando && <RegistroManual item={item} aoConcluir={() => { setRegistrando(false); setAviso('Pix registrado. Agora confira em "Em conferência".'); aoMudar(); }} />}
+      {aviso && <p role="status" className="mt-2 text-xs text-emerald-300">{aviso}</p>}
 
       {item.estado === 'em_processamento' && (
         <div className="mt-3 flex flex-wrap gap-2">
