@@ -81,7 +81,11 @@ function listaDe(valor, permitidos, campo, { minimo = 0, mensagem } = {}) {
   return permitidos.filter(v => unicos.includes(v)); // ordem fixa
 }
 
-const hojeIso = (hoje = new Date()) => hoje.toISOString().slice(0, 10);
+// Data de hoje no Brasil (America/Sao_Paulo), nunca em UTC: depois das 21 h
+// o UTC já é o dia seguinte e recusava a vaga de hoje e a CNH que vence hoje.
+function hojeIso(hoje = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(hoje);
+}
 
 /** Datas de `inicio` a `fim` que caem nos dias da semana escolhidos. */
 function diasDeTrabalho(inicio, fim, diasDaSemana) {

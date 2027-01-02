@@ -235,7 +235,8 @@ export const VAGA_AJUDANTE_VAZIA: FormularioVagaAjudante = {
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const HORARIO = /^([01]\d|2[0-3]):[0-5]\d$/;
-const hoje = () => new Date().toISOString().slice(0, 10);
+// Data de hoje no Brasil (igual ao servidor), nunca em UTC.
+const hoje = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const numeroDoTexto = (v: string) => Number(v.replace(/\./g, '').replace(',', '.'));
 
 /** Dias de trabalho e remuneração do formulário (null enquanto faltar dado). */
